@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = ["crates/app", "crates/nucleo"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+publish = false
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+
+# Só as linhas nos símbolos: o arquivo de depuração completo do GPUI enche o disco e a memória
+# do linker sem ajudar em nada aqui.
+[profile.dev]
+debug = "line-tables-only"
+
+# Das dependências, nem as linhas: menos memória para compilar.
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+strip = "symbols"

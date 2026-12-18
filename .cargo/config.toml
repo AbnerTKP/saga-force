@@ -1,0 +1,4 @@
+# O WebRTC do LiveKit é compilado com o C do sistema embutido (crt-static), e os dois lados têm
+# de combinar na hora de ligar. Já fica assim antes de o LiveKit entrar: mudar depois recompila tudo.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
