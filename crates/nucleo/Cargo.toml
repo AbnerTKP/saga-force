@@ -1,0 +1,9 @@
+[package]
+name = "nucleo"
+description = "O que o SAGA FORCE sabe sem precisar de tela"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
