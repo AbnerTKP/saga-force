@@ -1,6 +1,7 @@
 //! As peças que se repetem nas telas.
 
 use crate::{
+    camadas,
     icones::{self, NaCorDoTexto, icone},
     imagens::{self, Acervo, Como},
 };
@@ -147,19 +148,20 @@ pub fn elo(id: impl Into<ElementId>, texto: impl Into<SharedString>) -> Stateful
 struct Dica(SharedString);
 
 impl Render for Dica {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .font_family("Figtree")
-            .max_w(px(320.))
-            .px(px(10.))
-            .py(px(6.))
-            .rounded(px(8.))
-            .bg(rgb(0x000000))
-            .border_1()
-            .border_color(rgb(tema::BORDA))
-            .text_size(px(12.5))
-            .text_color(rgb(tema::TEXTO_FORTE))
-            .child(self.0.clone())
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().when(camadas::cabe_uma_dica(cx), |d| {
+            d.font_family("Figtree")
+                .max_w(px(320.))
+                .px(px(10.))
+                .py(px(6.))
+                .rounded(px(8.))
+                .bg(rgb(0x000000))
+                .border_1()
+                .border_color(rgb(tema::BORDA))
+                .text_size(px(12.5))
+                .text_color(rgb(tema::TEXTO_FORTE))
+                .child(self.0.clone())
+        })
     }
 }
 

@@ -176,10 +176,8 @@ impl Chat {
             self._pergunta = lugar.map(|lugar| self.perguntar(lugar, cx));
             if lugar.is_some() {
                 use gpui::Focusable;
-                let foco = self.campo.focus_handle(cx);
-                if !self.comum.camadas.read(cx).tem_caixa() {
-                    foco.focus(window, cx);
-                }
+                let (foco, camadas) = (self.campo.focus_handle(cx), &self.comum.camadas);
+                camadas.update(cx, |c, cx| c.teclado_para(foco, window, cx));
             }
         }
         self.acertar_o_campo(cx);

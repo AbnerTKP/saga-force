@@ -90,7 +90,7 @@ impl Janela {
             endereco,
             tela: Tela::Abrindo { erro: None },
             estreia: None,
-            camadas: cx.new(|_| Camadas::default()),
+            camadas: cx.new(Camadas::nova),
             heranca: None,
             aposentou: false,
             _ve_a_versao: cx.observe_in(&atualiza, window, Self::andou_a_versao),

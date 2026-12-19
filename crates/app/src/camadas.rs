@@ -7,9 +7,9 @@ use crate::{
     pecas::{botao_de_icone, elo},
 };
 use gpui::{
-    AnyView, App, ClickEvent, Context, DismissEvent, FocusHandle, MouseButton, Pixels, Point,
-    SharedString, Subscription, Window, actions, anchored, deferred, div, prelude::*, px, rgb,
-    rgba,
+    AnyView, App, ClickEvent, Context, DismissEvent, FocusHandle, Global, MouseButton, Pixels,
+    Point, SharedString, Subscription, WeakEntity, Window, actions, anchored, deferred, div,
+    prelude::*, px, rgb, rgba,
 };
 use nucleo::tema;
 use std::{rc::Rc, time::Duration};
@@ -33,6 +33,7 @@ struct Aberto {
     onde: Point<Pixels>,
     vista: AnyView,
     foco: FocusHandle,
+    antes: Option<FocusHandle>,
     _fecha: Option<Subscription>,
 }
 
@@ -58,7 +59,23 @@ pub struct Camadas {
     pub canto_ocupado: Option<Pixels>,
 }
 
+/// As camadas da tela que se vê.
+struct DaTela(WeakEntity<Camadas>);
+
+impl Global for DaTela {}
+
+/// Com um menu aberto, uma dica taparia as linhas dele.
+pub fn cabe_uma_dica(cx: &App) -> bool {
+    let camadas = cx.try_global::<DaTela>().and_then(|c| c.0.upgrade());
+    camadas.is_none_or(|c| !c.read(cx).tem_menu())
+}
+
 impl Camadas {
+    pub fn nova(cx: &mut Context<Self>) -> Self {
+        cx.set_global(DaTela(cx.weak_entity()));
+        Self::default()
+    }
+
     pub fn abrir_menu(
         &mut self,
         onde: Point<Pixels>,
@@ -67,19 +84,46 @@ impl Camadas {
         cx: &mut Context<Self>,
     ) {
         let menu = cx.new(|_| menu.sem_sobra());
+        let fecha = cx.subscribe_in(&menu, window, |this, _, _: &DismissEvent, window, cx| {
+            this.fechar_o_menu(window, cx);
+        });
+        self.por_menu(onde, menu.into(), Some(fecha), window, cx);
+    }
+
+    fn por_menu(
+        &mut self,
+        onde: Point<Pixels>,
+        vista: AnyView,
+        fecha: Option<Subscription>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let antes = match self.menu.take() {
+            Some(outro) => outro.antes,
+            None => window.focused(cx),
+        };
         let foco = cx.focus_handle();
         foco.focus(window, cx);
-        let fecha = cx.subscribe(&menu, |this, _, _: &DismissEvent, cx| {
-            this.menu = None;
-            cx.notify();
-        });
         self.menu = Some(Aberto {
             onde,
-            vista: menu.into(),
+            vista,
             foco,
-            _fecha: Some(fecha),
+            antes,
+            _fecha: fecha,
         });
         cx.notify();
+    }
+
+    /// O teclado volta a quem estava com ele.
+    fn fechar_o_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(menu) = self.menu.take() else {
+            return false;
+        };
+        if let Some(antes) = menu.antes {
+            antes.focus(window, cx);
+        }
+        cx.notify();
+        true
     }
 
     /// Um cartão solto, que fecha como um menu: com Esc ou clicando fora.
@@ -90,15 +134,7 @@ impl Camadas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let foco = cx.focus_handle();
-        foco.focus(window, cx);
-        self.menu = Some(Aberto {
-            onde,
-            vista: vista.into(),
-            foco,
-            _fecha: None,
-        });
-        cx.notify();
+        self.por_menu(onde, vista.into(), None, window, cx);
     }
 
     pub fn abrir_caixa(
@@ -117,7 +153,7 @@ impl Camadas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.menu = None;
+        self.fechar_o_menu(window, cx);
         let antes = window.focused(cx);
         let foco = cx.focus_handle();
         foco.focus(window, cx);
@@ -132,20 +168,32 @@ impl Camadas {
 
     /// Fecha o que estiver mais em cima. Devolve se havia o que fechar.
     pub fn fechar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.menu.take().is_none() {
-            let segura = self.caixas.last().and_then(|c| c.segura.clone());
-            if segura.is_some_and(|segura| segura(cx)) {
-                return true;
-            }
-            let Some(caixa) = self.caixas.pop() else {
-                return false;
-            };
-            if let Some(antes) = caixa.antes {
-                antes.focus(window, cx);
-            }
+        if self.fechar_o_menu(window, cx) {
+            return true;
+        }
+        let segura = self.caixas.last().and_then(|c| c.segura.clone());
+        if segura.is_some_and(|segura| segura(cx)) {
+            return true;
+        }
+        let Some(caixa) = self.caixas.pop() else {
+            return false;
+        };
+        if let Some(antes) = caixa.antes {
+            antes.focus(window, cx);
         }
         cx.notify();
         true
+    }
+
+    /// Dá o teclado a quem pede. Com um menu aberto, só quando ele fechar; com uma caixa, não dá.
+    pub fn teclado_para(&mut self, foco: FocusHandle, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tem_caixa() {
+            return;
+        }
+        match &mut self.menu {
+            Some(menu) => menu.antes = Some(foco),
+            None => foco.focus(window, cx),
+        }
     }
 
     pub fn tem_menu(&self) -> bool {
@@ -282,9 +330,8 @@ impl Render for Camadas {
                             .occlude()
                             .track_focus(&m.foco)
                             .key_context("Caixa")
-                            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                                this.menu = None;
-                                cx.notify();
+                            .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+                                this.fechar_o_menu(window, cx);
                             }))
                             .child(m.vista.clone()),
                     ),

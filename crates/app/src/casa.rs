@@ -81,7 +81,7 @@ impl Casa {
             sobreposta: cx.new(|_| Sobreposta::nova()),
             dados,
             chamada,
-            camadas: cx.new(|_| Camadas::default()),
+            camadas: cx.new(Camadas::nova),
             musica,
         };
         let ouve = vec![
