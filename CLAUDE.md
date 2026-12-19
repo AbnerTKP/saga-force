@@ -29,10 +29,11 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
 - **Uma call de verdade, com gente dos dois lados.** Nada de som, microfone, câmera ou live foi
   confirmado por uma pessoa, e a regra do dono continua valendo: se a voz não for e voltar sem eco e a
   live não aparecer em 1080p, o caminho muda antes da troca.
-- **O Mac e o Linux com alguém na frente.** No GitHub, o AppImage abre e desenha num Fedora, no X11 e no
-  Wayland, e a captura da tela chega a 1080p com 60 quadros nos dois, tudo sem placa de vídeo. O `.dmg`
-  abre num Mac de lá, desenha, e a janela anda pela faixa; a captura da tela no Mac nunca rodou. Nenhum
-  dos dois foi aberto por uma pessoa.
+- **O Mac com alguém na frente.** No GitHub, o `.dmg` abre, desenha, a janela anda pela faixa, e a live leva
+  a tela a 57 quadros e o som sem o nosso. Lá não há câmera, e nenhuma pessoa o abriu ainda.
+- **O Linux está parado a pedido do dono** (19/12/2026). O AppImage abre e desenha num Fedora, no X11 e no
+  Wayland, e captura a 1080p com 60 quadros. Colar lista e ficar ausente sozinho foram escritos e nunca
+  rodaram.
 - **O dia da troca**, que tem roteiro em `docs/dia-da-troca.md` e só começa com o sim do dono.
 
 ## Como a call está montada
