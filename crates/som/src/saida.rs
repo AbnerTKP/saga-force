@@ -172,6 +172,10 @@ impl Tocando {
     }
 }
 
+/// Quantas vezes se tenta a saída escolhida antes de tocar na do sistema. Ligada e sem abrir, ela
+/// costuma estar presa por outro programa.
+const INSISTE: u32 = 2;
+
 /// A thread que abre, fecha e troca o aparelho. Parada, não gasta nada.
 fn cuidar(
     tocador: &Arc<Tocador>,
@@ -180,7 +184,7 @@ fn cuidar(
 ) {
     let mut escolhido: Option<String> = None;
     let mut aberta: Option<SaidaAberta> = None;
-    let mut parada = 0;
+    let (mut parada, mut falhas) = (0, 0);
     loop {
         let querendo = !tocador.mesa().vazia();
         let ordem = if aberta.is_some() || querendo {
@@ -194,6 +198,7 @@ fn cuidar(
                 if escolhido != id {
                     escolhido = id;
                     aberta = None;
+                    falhas = 0;
                 }
             }
             Ok(Ordem::Caiu) => aberta = None,
@@ -212,16 +217,20 @@ fn cuidar(
         if aberta.is_none() && !tocador.mesa().vazia() {
             let toca = tocador.clone();
             let abriu = aparelhos::abrir_saida(
-                escolhido.as_deref(),
+                escolhido.as_deref().filter(|_| falhas < INSISTE),
                 move |saida| toca.encher(saida),
                 caiu.clone(),
             );
             let erro = match abriu {
                 Ok(fluxo) => {
                     aberta = Some(fluxo);
+                    falhas = 0;
                     None
                 }
-                Err(erro) => Some(erro),
+                Err(erro) => {
+                    falhas += 1;
+                    Some(erro)
+                }
             };
             let dele = &tocador.erro;
             *dele.lock().unwrap_or_else(PoisonError::into_inner) = erro;
@@ -261,5 +270,25 @@ mod testes {
         assert!(som.acabou());
         let quantas: usize = ouvidas.try_iter().sum();
         assert!(quantas > 80_000, "{quantas}");
+    }
+
+    /// Perguntar pela escolhida a cada segundo não pode interromper o que toca na de reserva.
+    #[test]
+    #[ignore = "abre a placa de som"]
+    fn sem_a_escolhida_toca_na_do_sistema() {
+        let saida = Saida::nova();
+        saida.escolher(Some("wasapi:{0.0.0.00000000}.{nenhuma}".into()));
+        let (manda, ouvidas) = mpsc::channel();
+        saida.escutar(Some(Box::new(move |som| {
+            let _ = manda.send(som.len());
+        })));
+        let _som = saida.tocar(&Som::de_amostras(vec![0.; 4 * 96_000]), 1.);
+        // Abrir demora o que o computador quiser; o que se conta é daí em diante.
+        std::thread::sleep(Duration::from_millis(1_200));
+        let _ = ouvidas.try_iter().count();
+        std::thread::sleep(Duration::from_secs(2));
+        assert_eq!(saida.erro(), None);
+        let quantas: usize = ouvidas.try_iter().sum();
+        assert!(quantas > 180_000, "{quantas}");
     }
 }

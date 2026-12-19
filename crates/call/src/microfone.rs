@@ -22,6 +22,9 @@ const DE_NOVO: [Duration; 4] = [
     Duration::from_secs(5),
     Duration::from_secs(10),
 ];
+/// Quantas vezes se tenta o microfone escolhido antes de falar pelo do sistema. Ligado e sem abrir, ele
+/// costuma estar preso por outro programa, e esperar por ele seria ficar mudo.
+const INSISTE: usize = 2;
 /// Uns vinte desenhos por segundo, que é o que o medidor mostra.
 const BLOCOS_POR_MEDIDA: u32 = 5;
 
@@ -175,7 +178,7 @@ impl Voz {
                 }
                 Ok(Ordem::Ajustar(ajustes)) => {
                     if ajustes.aparelho != self.ajustes.aparelho {
-                        self.fechar();
+                        self.largar();
                     }
                     if ajustes.supressao != self.ajustes.supressao {
                         self.tratamento = None;
@@ -209,7 +212,7 @@ impl Voz {
             self.medida.send_if_modified(|m| m.take().is_some());
         }
         if self.para.is_none() && !self.medindo {
-            self.fechar();
+            self.largar();
             return;
         }
         if self.captura.is_some() || self.de_novo.is_some() {
@@ -221,8 +224,10 @@ impl Voz {
             return self.falhou(erro);
         }
         let (geracao, entrega, avisa) = (self.geracao, self.eu.clone(), self.eu.clone());
+        let escolhido = self.ajustes.aparelho.as_deref();
+        let qual = escolhido.filter(|_| self.tentativas < INSISTE);
         let abriu = Captura::abrir(
-            self.ajustes.aparelho.as_deref(),
+            qual,
             move |voz| {
                 let _ = entrega.send(Ordem::Bloco(Box::new(*voz)));
             },
@@ -232,9 +237,10 @@ impl Voz {
         );
         match abriu {
             Ok(captura) => {
-                let qual = match self.ajustes.aparelho {
-                    Some(_) => "o escolhido",
-                    None => "o do sistema",
+                let qual = match (qual, escolhido) {
+                    (Some(_), _) => "o escolhido",
+                    (None, Some(_)) => "o do sistema, porque o escolhido não abre",
+                    (None, None) => "o do sistema",
                 };
                 let filtros = if captura.cru { "sem" } else { "com" };
                 diario::anotar(format!(
@@ -273,6 +279,13 @@ impl Voz {
             self.saida.escutar(None);
             self.tratamento = None;
         }
+    }
+
+    /// Fecha sem guardar o que já deu errado: da próxima vez, a primeira falha se diz de novo.
+    fn largar(&mut self) {
+        self.fechar();
+        self.tentativas = 0;
+        self.ja_abriu = false;
     }
 
     fn bloco(&mut self, mut voz: Box<[f32; BLOCO]>) {
@@ -434,6 +447,19 @@ mod testes {
         assert_eq!(avisos(false, 1), 1, "o que nunca abriu se diz logo");
         assert_eq!(avisos(true, DE_NOVO.len() - 1), 0);
         assert_eq!(avisos(true, DE_NOVO.len()), 1, "o que não volta se diz");
+    }
+
+    /// Sem isto, quem ficou sem microfone numa call não era avisado na seguinte.
+    #[test]
+    fn na_proxima_call_a_falha_se_diz_de_novo() {
+        let (eu, _) = mpsc::channel();
+        let (noticias, mut recebidas) = tokio_mpsc::unbounded_channel();
+        let mut voz = Voz::nova(eu, Saida::muda(), noticias, watch::channel(None).0);
+        (0..6).for_each(|_| voz.falhou("sumiu".into()));
+        while recebidas.try_recv().is_ok() {}
+        voz.acertar();
+        voz.falhou("sumiu".into());
+        assert!(matches!(recebidas.try_recv(), Ok(Noticia::NaoAbre(_))));
     }
 
     #[test]
