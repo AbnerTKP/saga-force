@@ -12,6 +12,7 @@ use crate::{
         contagem, dica, explica, nome, quadro_do_servidor,
     },
     regua::{Mexeu, Regua},
+    viva::viva,
 };
 use call::Situacao;
 use gpui::{
@@ -320,8 +321,8 @@ impl Lateral {
         let live = o.live;
         let dono = p.identidade.clone();
         let apagado = |desenho| icone(desenho, 14.).text_color(rgb(tema::TEXTO_APAGADO));
-        div()
-            .id(id)
+        let linha = div()
+            .id(id.clone())
             .flex()
             .items_center()
             .gap(px(9.))
@@ -400,8 +401,8 @@ impl Lateral {
             .when(o.surdo, |d| d.child(apagado(icones::FONE_DESLIGADO)))
             .when(o.mudo && !o.surdo, |d| {
                 d.child(apagado(icones::MICROFONE_MUDO))
-            })
-            .into_any_element()
+            });
+        viva(SharedString::from(format!("vivo {id}")), linha).into_any_element()
     }
 
     /// O bot, que aparece no fim da lista como mais um dentro da sala.
@@ -757,7 +758,7 @@ impl Lateral {
 
     fn conversa(&self, c: &Conversa, aberta: bool, cx: &Context<Self>) -> AnyElement {
         let id = c.id;
-        div()
+        let linha = div()
             .id(("conversa", id as u64))
             .flex()
             .items_center()
@@ -804,8 +805,8 @@ impl Lateral {
                 this.comum
                     .dados
                     .update(cx, |d, cx| d.abrir(Aberto::Conversa(id), cx));
-            }))
-            .into_any_element()
+            }));
+        viva(("viva", id as u64), linha).into_any_element()
     }
 
     fn lista_de_conversas(&self, dados: &Dados, cx: &Context<Self>) -> Vec<AnyElement> {

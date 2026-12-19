@@ -1,6 +1,7 @@
 //! A conversa: as mensagens, a linha de quem transmite e o campo de escrever.
 
 mod bot;
+mod selecao;
 
 use crate::{
     campo::{self, Campo},
@@ -9,21 +10,22 @@ use crate::{
     dialogos::{apagar_mensagem, resumo, ver_imagem},
     gifs,
     icones::{self, icone},
-    imagens::{Acervo, Como, Pedido},
+    imagens::{self, Acervo, Como, Pedido},
     menu::{Menu, fazer},
     musica::avatar_do_bot,
     pecas::{
         FORTE, NEGRITO, PRETO, TENUE, avatar, botao_de_icone, botao_miudo, dica, explica, nome,
     },
+    viva::viva,
 };
 use gpui::{
-    AnyElement, App, Context, Div, Entity, ExternalPaths, FollowMode, HighlightStyle, ImageSource,
-    InteractiveText, ListAlignment, ListState, MouseButton, MouseDownEvent, ObjectFit,
-    PathPromptOptions, SharedString, Stateful, StyledImage, StyledText, Subscription, Task,
-    UnderlineStyle, Window, div, img, list, prelude::*, px, rgb, rgba,
+    AnyElement, App, ClipboardItem, Context, Div, Entity, ExternalPaths, FollowMode,
+    HighlightStyle, ImageSource, ListAlignment, ListState, MouseButton, MouseDownEvent, ObjectFit,
+    PathPromptOptions, SharedString, Stateful, StyledImage, StyledText, Subscription, Task, Window,
+    div, img, list, prelude::*, px, rgb, rgba,
 };
 use nucleo::{
-    conversa::{self, continua, juntar, links, mudou_de_dia, quem_digita},
+    conversa::{self, continua, juntar, mudou_de_dia, quem_digita},
     musica::Comando,
     permissoes::{Lugar, pode_apagar},
     pessoas::{Live, NaLive, Pessoa, lives, plateia_em_texto},
@@ -32,6 +34,7 @@ use nucleo::{
 };
 use servidor::Erro;
 use std::{
+    collections::HashMap,
     path::PathBuf,
     sync::{
         Arc,
@@ -68,10 +71,13 @@ pub struct Chat {
     lives: Vec<Live>,
     campo: Entity<Campo>,
     anexo: Option<Anexo>,
+    /// O que ficou escrito em cada lugar de onde saí sem mandar.
+    rascunhos: HashMap<Onde, (String, Option<Anexo>)>,
+    selecao: selecao::Selecao,
     enviando: Option<Arc<AtomicU32>>,
     contei: Option<Instant>,
     com_menu: Option<i64>,
-    salvando: std::collections::HashMap<i64, &'static str>,
+    salvando: HashMap<i64, &'static str>,
     comando_escolhido: usize,
     /// Quantas respostas do bot só eu vi: cada uma tem um número negativo só dela.
     locais: i64,
@@ -108,8 +114,7 @@ impl Chat {
                         this.digitei(cx);
                     }
                     campo::Evento::ColouImagem(imagem) => {
-                        let nome = format!("imagem.{}", extensao_da_colada(imagem.format));
-                        this.anexar(nome, imagem.bytes.clone(), cx);
+                        this.colar_imagem(imagem.bytes.clone(), cx);
                     }
                     campo::Evento::ColouArquivos(arquivos) => {
                         this.ler_o_arquivo(arquivos.paths().first().cloned(), cx);
@@ -130,6 +135,8 @@ impl Chat {
             lives: Vec::new(),
             campo,
             anexo: None,
+            rascunhos: HashMap::new(),
+            selecao: Default::default(),
             enviando: None,
             contei: None,
             com_menu: None,
@@ -148,7 +155,9 @@ impl Chat {
     fn conferir_o_lugar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let lugar = self.comum.dados.read(cx).lugar();
         if lugar != self.lugar {
+            self.trocar_o_rascunho(lugar, cx);
             self.lugar = lugar;
+            self.selecao.esquecer();
             self.mensagens.clear();
             self.digitando.clear();
             self.salvando.clear();
@@ -156,11 +165,9 @@ impl Chat {
             self.apagadas_desde = 0;
             self.carregou = false;
             self.erro = None;
-            self.anexo = None;
             self.contei = None;
             self.lives.clear();
             self.lista = nova_lista();
-            self.campo.update(cx, |c, cx| c.por("", cx));
             self._pergunta = lugar.map(|lugar| self.perguntar(lugar, cx));
             if lugar.is_some() {
                 use gpui::Focusable;
@@ -173,6 +180,21 @@ impl Chat {
         self.acertar_o_campo(cx);
         // A janela voltou para a frente: o que chegou enquanto isso conta como lido agora.
         self.marcar_lidas(cx);
+    }
+
+    /// O que se estava escrevendo fica guardado no lugar dele, e volta com ele.
+    fn trocar_o_rascunho(&mut self, para: Option<Onde>, cx: &mut Context<Self>) {
+        let anexo = self.anexo.take();
+        if let Some(daqui) = self.lugar {
+            let texto = self.campo.read(cx).texto().to_owned();
+            if !texto.trim().is_empty() || anexo.is_some() {
+                self.rascunhos.insert(daqui, (texto, anexo));
+            }
+        }
+        let guardado = para.and_then(|p| self.rascunhos.remove(&p));
+        let (texto, anexo) = guardado.unwrap_or_default();
+        self.anexo = anexo;
+        self.campo.update(cx, |c, cx| c.por(texto, cx));
     }
 
     fn bloqueada(&self, cx: &App) -> bool {
@@ -353,8 +375,10 @@ impl Chat {
                 Ok(mensagem) => this.chegou_a_minha(lugar, mensagem, cx),
                 Err(erro) => {
                     // O que a pessoa escreveu volta para o campo, se ela não começou outra.
-                    if this.lugar == Some(lugar) && this.campo.read(cx).vazio() {
-                        this.campo.update(cx, |c, cx| c.por(&volta, cx));
+                    if this.lugar != Some(lugar) {
+                        this.rascunhos.entry(lugar).or_insert((volta, None));
+                    } else if this.campo.read(cx).vazio() {
+                        this.campo.update(cx, |c, cx| c.por(volta, cx));
                     }
                     this.comum.recado(Tipo::Erro, erro.texto, cx);
                 }
@@ -426,6 +450,8 @@ impl Chat {
                 if self.lugar == Some(lugar) {
                     self.anexo = None;
                     self.campo.update(cx, |c, cx| c.por("", cx));
+                } else {
+                    self.rascunhos.remove(&lugar);
                 }
                 self.chegou_a_minha(lugar, mensagem, cx);
             }
@@ -433,7 +459,13 @@ impl Chat {
                 self.comum.dados.update(cx, |d, cx| d.deu_errado(erro, cx));
             }
             Err(erro) => {
-                if let Some(anexo) = &mut self.anexo {
+                let anexo = if self.lugar == Some(lugar) {
+                    self.anexo.as_mut()
+                } else {
+                    let guardado = self.rascunhos.get_mut(&lugar);
+                    guardado.and_then(|(_, anexo)| anexo.as_mut())
+                };
+                if let Some(anexo) = anexo {
                     anexo.erro = Some(erro.texto);
                 }
             }
@@ -474,6 +506,21 @@ impl Chat {
                 Err(_) => this
                     .comum
                     .recado(Tipo::Erro, format!("Não consegui abrir {nome}."), cx),
+            });
+        })
+        .detach();
+    }
+
+    /// O PrintScreen do Windows chega como BMP, que ninguém aceita como imagem: vai como PNG.
+    fn colar_imagem(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let pronta = cx.background_spawn(async move { imagens::para_mandar(bytes) });
+            let pronta = pronta.await;
+            let _ = this.update(cx, |this, cx| match pronta {
+                Some((nome, bytes)) => this.anexar(nome.into(), bytes, cx),
+                None => this
+                    .comum
+                    .recado(Tipo::Erro, "Não consegui abrir a imagem colada.", cx),
             });
         })
         .detach();
@@ -523,7 +570,14 @@ impl Chat {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.pode_apagar(m, cx) {
+        let marcado = self.selecao.texto(&self.mensagens);
+        let copia = match marcado {
+            Some(texto) => Some(("Copiar o que marquei", texto)),
+            None if m.texto.is_empty() => None,
+            None => Some(("Copiar mensagem", m.texto.clone())),
+        };
+        let apaga = self.pode_apagar(m, cx);
+        if copia.is_none() && !apaga {
             return;
         }
         self.com_menu = Some(m.id);
@@ -532,11 +586,20 @@ impl Chat {
         let minha = m.autor_id == Some(comum.dados.read(cx).minha_conta());
         let mensagem = m.clone();
         let quem = if minha { "Sua mensagem" } else { &m.nome };
-        let menu = Menu::novo(220.)
+        let mut menu = Menu::novo(220.)
             .titulo(quem.to_owned())
             .dica(format!("{} · {}", tempo::hora(m.criado_em), resumo(m)))
-            .risco()
-            .fazer(
+            .risco();
+        if let Some((rotulo, texto)) = copia {
+            menu = menu.fazer(
+                fazer(rotulo, move |_, cx| {
+                    cx.write_to_clipboard(ClipboardItem::new_string(texto.clone()));
+                })
+                .com(icones::COPIAR),
+            );
+        }
+        if apaga {
+            menu = menu.fazer(
                 fazer("Apagar mensagem", move |window, cx| {
                     let eu = eu.clone();
                     apagar_mensagem(&comum, mensagem.clone(), window, cx, move |id, cx| {
@@ -546,6 +609,7 @@ impl Chat {
                 .com(icones::LIXEIRA)
                 .de_perigo(),
             );
+        }
         self.comum.abrir_menu(onde, menu, window, cx);
         cx.notify();
     }
@@ -686,10 +750,10 @@ impl Chat {
                         ),
                 )
             })
-            .when(!m.texto.is_empty(), |d| d.child(texto_da_mensagem(m)))
+            .when(!m.texto.is_empty(), |d| d.child(self.texto_da_mensagem(m)))
             .children(m.imagem.as_deref().map(|i| self.imagem(id, i, cx)))
             .children(m.arquivo.is_some().then(|| self.arquivo(m, cx)));
-        div()
+        let linha = div()
             .id(("mensagem", id as u64))
             .group(grupo)
             .flex()
@@ -707,8 +771,8 @@ impl Chat {
                 }),
             )
             .child(lado)
-            .child(corpo)
-            .into_any_element()
+            .child(corpo);
+        viva(("viva", id as u64), linha).into_any_element()
     }
 
     /// O nome e o rosto de quem escreveu: esquerdo abre o perfil, direito abre as ações.
@@ -1110,15 +1174,6 @@ fn ultima(mensagens: &[Mensagem]) -> Option<i64> {
     mensagens.iter().rev().map(|m| m.id).find(|id| *id > 0)
 }
 
-fn extensao_da_colada(formato: gpui::ImageFormat) -> &'static str {
-    match formato {
-        gpui::ImageFormat::Jpeg => "jpg",
-        gpui::ImageFormat::Gif => "gif",
-        gpui::ImageFormat::Webp => "webp",
-        _ => "png",
-    }
-}
-
 fn separa_o_dia(ms: i64) -> Div {
     let linha = || div().flex_1().h(px(1.)).bg(rgb(tema::REALCE));
     div()
@@ -1134,63 +1189,6 @@ fn separa_o_dia(ms: i64) -> Div {
         .child(linha())
         .child(tempo::rotulo_do_dia(tempo::dia(ms), tempo::dia(tempo::agora())).to_uppercase())
         .child(linha())
-}
-
-fn texto_da_mensagem(m: &Mensagem) -> AnyElement {
-    let d = div().text_color(rgb(tema::TEXTO)).line_height(px(21.75));
-    let Some(linhas) = conversa::linhas_com_lista(&m.texto) else {
-        return d.child(com_links(m.id, 0, &m.texto)).into_any_element();
-    };
-    let linhas = linhas.iter().enumerate().map(|(i, l)| match l {
-        conversa::Linha::Texto(texto) => div()
-            .min_h(px(21.75))
-            .child(com_links(m.id, i, texto))
-            .into_any_element(),
-        conversa::Linha::Item {
-            nivel,
-            marcador,
-            texto,
-        } => div()
-            .flex()
-            .pl(px(*nivel as f32 * 19.5))
-            .child(
-                div()
-                    .flex_none()
-                    .min_w(px(19.5))
-                    .child(format!("{marcador} ")),
-            )
-            .child(div().flex_1().min_w_0().child(com_links(m.id, i, texto)))
-            .into_any_element(),
-    });
-    d.children(linhas).into_any_element()
-}
-
-/// O texto com os endereços clicáveis, que abrem no navegador de sempre.
-fn com_links(mensagem: i64, linha: usize, texto: &str) -> AnyElement {
-    let achados = links(texto);
-    if achados.is_empty() {
-        return texto.to_owned().into_any_element();
-    }
-    let cor = rgb(tema::ACENTO_TEXTO).into();
-    let estilo = HighlightStyle {
-        color: Some(cor),
-        underline: Some(UnderlineStyle {
-            thickness: px(1.),
-            color: Some(rgba(0xff8a7a66).into()),
-            wavy: false,
-        }),
-        ..Default::default()
-    };
-    let faixas: Vec<_> = achados.iter().map(|l| l.onde.clone()).collect();
-    let enderecos: Vec<_> = achados.into_iter().map(|l| l.href).collect();
-    let realces: Vec<_> = faixas.iter().map(|f| (f.clone(), estilo)).collect();
-    let id = SharedString::from(format!("texto {mensagem} {linha}"));
-    InteractiveText::new(
-        id,
-        StyledText::new(texto.to_owned()).with_highlights(realces),
-    )
-    .on_click(faixas, move |i, _, cx| cx.open_url(&enderecos[i]))
-    .into_any_element()
 }
 
 /// Cobre a conversa enquanto um arquivo passa por cima dela.
@@ -1262,6 +1260,7 @@ impl Render for Chat {
         if self.com_menu.is_some() && !self.comum.camadas.read(cx).tem_menu() {
             self.com_menu = None;
         }
+        self.selecao.redesenhar();
         let eu = cx.entity();
         let nomes: Vec<_> = self.digitando.iter().map(String::as_str).collect();
         let frase = quem_digita(&nomes);
@@ -1279,8 +1278,9 @@ impl Render for Chat {
                     this.ler_o_arquivo(arquivos.paths().first().cloned(), cx);
                 }))
             })
+            .on_action(cx.listener(Self::copiar_o_marcado))
             .child(
-                div()
+                self.que_marca(div(), cx)
                     .relative()
                     .flex()
                     .flex_col()

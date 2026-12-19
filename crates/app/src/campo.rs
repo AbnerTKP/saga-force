@@ -268,6 +268,12 @@ impl Campo {
         cx.notify();
     }
 
+    pub fn desmarcar(&mut self, cx: &mut Context<Self>) {
+        let cursor = self.cursor();
+        self.marcado = cursor..cursor;
+        cx.notify();
+    }
+
     pub fn dizer(&mut self, dica: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.dica = dica.into();
         cx.notify();
@@ -564,6 +570,9 @@ impl Campo {
         if self.tipo != Tipo::Senha && !self.marcado.is_empty() {
             let pedaco = self.texto[self.marcado.clone()].to_owned();
             cx.write_to_clipboard(ClipboardItem::new_string(pedaco));
+        } else {
+            // Nada marcado aqui: pode ser o texto de uma mensagem.
+            cx.propagate();
         }
     }
 

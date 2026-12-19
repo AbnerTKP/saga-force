@@ -47,6 +47,7 @@ mod sons;
 mod soundboard;
 mod trilha;
 mod uma_so;
+mod viva;
 mod voz;
 
 use futures::StreamExt;

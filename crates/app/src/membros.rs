@@ -5,6 +5,7 @@ use crate::{
     comum::Comum,
     icones::{self, icone},
     pecas::{FORTE, PRETO, avatar, cabecalho, com_presenca, cor_do_cargo, dica, nome},
+    viva::viva,
 };
 use gpui::{Context, MouseButton, MouseDownEvent, Window, div, prelude::*, px, rgb};
 use nucleo::{
@@ -38,7 +39,7 @@ impl Membros {
         }
         let pessoa = Pessoa::from(m);
         let alvo = pessoa.clone();
-        div()
+        let linha = div()
             .id(("membro", m.id as u64))
             .flex()
             .items_center()
@@ -89,7 +90,8 @@ impl Membros {
                         .text_color(rgb(tema::TEXTO_APAGADO))
                         .child("você"),
                 )
-            })
+            });
+        viva(("vivo", m.id as u64), linha)
     }
 }
 

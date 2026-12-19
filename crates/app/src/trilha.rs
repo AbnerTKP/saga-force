@@ -5,6 +5,7 @@ use crate::{
     dialogos,
     icones::{self, icone},
     pecas::{NEGRITO, contagem, dica, quadro_do_servidor},
+    viva::viva,
 };
 use gpui::{
     ClickEvent, Context, Div, ElementId, MouseButton, MouseDownEvent, Stateful, Window, div,
@@ -33,7 +34,8 @@ impl Trilha {
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
         let id = s.id;
-        quadrado(("servidor", id as u64))
+        let linha = quadrado(("servidor", id as u64))
+            .hover(|s| s)
             .tooltip(dica(format!(
                 "{} — botão direito para o menu e as configurações",
                 s.nome
@@ -59,7 +61,8 @@ impl Trilha {
                         .update(cx, |d, cx| d.trocar_servidor(id, cx));
                     this.comum.menu_do_servidor(e.position, window, cx);
                 }),
-            )
+            );
+        viva(("vivo", id as u64), linha)
     }
 }
 

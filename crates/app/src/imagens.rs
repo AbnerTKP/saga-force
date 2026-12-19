@@ -1,6 +1,7 @@
 //! As fotos, as capas e os GIFs que vêm do servidor: baixados uma vez, guardados no disco e
 //! desenhados já do tamanho em que aparecem.
 
+use crate::viva::mexe;
 use gpui::{App, Asset, Global, ImageCacheError, ImageSource, RenderImage, SharedString};
 use image::{AnimationDecoder, DynamicImage, Frame, ImageDecoder, RgbaImage, imageops};
 use nucleo::protocolo::Enquadramento;
@@ -119,6 +120,24 @@ impl Pedido {
     }
 }
 
+/// Parada, e mexendo-se com o mouse na linha dela. Enquanto a que se mexe não fica pronta, a parada
+/// continua no lugar.
+pub fn parada_ou_viva(url: SharedString, como: Como) -> ImageSource {
+    let pedido = move |anima| Pedido {
+        url: url.clone(),
+        como,
+        anima,
+    };
+    ImageSource::Custom(Arc::new(move |window, cx| {
+        let anima = [".gif", ".webp"]
+            .iter()
+            .any(|f| pedido(false).url.ends_with(f));
+        let viva = (anima && mexe()).then(|| window.use_asset::<Carregar>(&pedido(true), cx));
+        viva.flatten()
+            .or_else(|| window.use_asset::<Carregar>(&pedido(false), cx))
+    }))
+}
+
 impl Hash for Pedido {
     fn hash<H: Hasher>(&self, estado: &mut H) {
         self.url.hash(estado);
@@ -171,18 +190,29 @@ fn aleatorio() -> u128 {
 pub fn decodificar(bytes: &[u8], como: Como, anima: bool) -> image::ImageResult<Vec<Frame>> {
     let formato = image::guess_format(bytes)?;
     let cursor = || Cursor::new(bytes);
-    let animados = match formato {
-        _ if !anima => None,
-        image::ImageFormat::Gif => {
-            Some(image::codecs::gif::GifDecoder::new(cursor())?.into_frames())
-        }
-        image::ImageFormat::WebP => {
-            let webp = image::codecs::webp::WebPDecoder::new(cursor())?;
-            webp.has_animation().then(|| webp.into_frames())
-        }
-        _ => None,
+    let animados = || -> image::ImageResult<Option<image::Frames<'_>>> {
+        Ok(match formato {
+            image::ImageFormat::Gif => {
+                Some(image::codecs::gif::GifDecoder::new(cursor())?.into_frames())
+            }
+            image::ImageFormat::WebP => {
+                let webp = image::codecs::webp::WebPDecoder::new(cursor())?;
+                webp.has_animation().then(|| webp.into_frames())
+            }
+            _ => None,
+        })
     };
-    if let Some(quadros) = animados {
+    if !anima && let Some(quadros) = animados()? {
+        // Parada, vale a do meio: há foto que entra aparecendo, e o primeiro quadro é todo branco.
+        // São duas leituras para nunca ter todos os quadros na memória.
+        let quantos = quadros.take(QUADROS).map_while(Result::ok).count();
+        let do_meio = animados()?.and_then(|mut q| q.nth(quantos / 2)?.ok());
+        if let Some(quadro) = do_meio {
+            let imagem = DynamicImage::ImageRgba8(quadro.into_buffer());
+            return Ok(vec![Frame::new(preparar(imagem, como))]);
+        }
+    }
+    if anima && let Some(quadros) = animados()? {
         let prontos: Vec<Frame> = quadros
             .take(QUADROS)
             .map_while(Result::ok)
@@ -202,6 +232,24 @@ pub fn decodificar(bytes: &[u8], como: Como, anima: bool) -> image::ImageResult<
     let mut imagem = DynamicImage::from_decoder(leitor)?;
     imagem.apply_orientation(virada);
     Ok(vec![Frame::new(preparar(imagem, como))])
+}
+
+/// Uma imagem colada, no formato em que a conversa a mostra, e o nome que ela leva.
+pub fn para_mandar(bytes: Vec<u8>) -> Option<(&'static str, Vec<u8>)> {
+    match nucleo::conversa::tipo_de_imagem(&bytes) {
+        Some("image/jpeg") => Some(("imagem.jpg", bytes)),
+        Some("image/gif") => Some(("imagem.gif", bytes)),
+        Some("image/webp") => Some(("imagem.webp", bytes)),
+        Some(_) => Some(("imagem.png", bytes)),
+        None => {
+            let mut png = Vec::new();
+            image::load_from_memory(&bytes)
+                .ok()?
+                .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
+                .ok()?;
+            Some(("imagem.png", png))
+        }
+    }
 }
 
 fn preparar(imagem: DynamicImage, como: Como) -> RgbaImage {
@@ -287,6 +335,39 @@ mod testes {
         assert_eq!(esquerda.get_pixel(5, 5).0, [0, 0, 255, 255]);
         let direita = pronta(Como::Encher(10, 10, q(100.)));
         assert_eq!(direita.get_pixel(5, 5).0, [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn parado_o_gif_mostra_o_quadro_do_meio() {
+        let mut gif = Vec::new();
+        let mut escrita = image::codecs::gif::GifEncoder::new(&mut gif);
+        let cor = |c: [u8; 4]| Frame::new(RgbaImage::from_pixel(8, 8, image::Rgba(c)));
+        let branco = [255, 255, 255, 255];
+        escrita
+            .encode_frames([cor(branco), cor([255, 0, 0, 255]), cor(branco)])
+            .unwrap();
+        drop(escrita);
+        let parado = decodificar(&gif, Como::Caber(8, 8), false).unwrap();
+        assert_eq!(parado.len(), 1);
+        assert_eq!(parado[0].buffer().get_pixel(4, 4).0, [0, 0, 255, 255]);
+        let vivo = decodificar(&gif, Como::Caber(8, 8), true).unwrap();
+        assert_eq!(vivo.len(), 3);
+    }
+
+    #[test]
+    fn o_print_do_windows_vira_png() {
+        let mut bmp = Vec::new();
+        image::load_from_memory(&duas_cores())
+            .unwrap()
+            .into_rgb8()
+            .write_to(&mut Cursor::new(&mut bmp), image::ImageFormat::Bmp)
+            .unwrap();
+        let (nome, png) = para_mandar(bmp).unwrap();
+        assert_eq!(nome, "imagem.png");
+        assert!(nucleo::conversa::vai_como_imagem(&png));
+        let volta = image::load_from_memory(&png).unwrap().into_rgb8();
+        assert_eq!(volta.get_pixel(5, 5).0, [255, 0, 0]);
+        assert_eq!(para_mandar(b"nada".to_vec()), None);
     }
 
     #[test]

@@ -11,6 +11,7 @@ use crate::{
         nome, rotulo, selo,
     },
     regua::Regua,
+    viva::sempre_viva,
 };
 use gpui::{
     App, ClickEvent, Context, Entity, SharedString, Window, div, linear_color_stop,
@@ -256,7 +257,7 @@ impl Render for Perfil {
                     .flex()
                     .flex_col()
                     .overflow_y_scroll()
-                    .child(self.capa(cx))
+                    .child(sempre_viva("capa-viva", self.capa(cx)))
                     .child(
                         div()
                             .flex()
@@ -264,7 +265,7 @@ impl Render for Perfil {
                             .gap(px(10.))
                             .px(px(20.))
                             .pb(px(20.))
-                            .child(self.foto(cx))
+                            .child(sempre_viva("foto-viva", self.foto(cx)))
                             .child(
                                 nome(&p.nome, p.id_exibido.as_deref(), p.turbo, None)
                                     .text_size(px(26.))

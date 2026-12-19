@@ -2,7 +2,7 @@
 
 use crate::{
     icones::{self, NaCorDoTexto, icone},
-    imagens::{Acervo, Como, Pedido},
+    imagens::{self, Acervo, Como},
 };
 use gpui::{
     AnyElement, AnyView, App, ClickEvent, Context, Div, ElementId, FontWeight, HighlightStyle,
@@ -217,14 +217,11 @@ pub fn figura(
     (largura, altura): (f32, f32),
     quadro: Option<Enquadramento>,
     sem: impl Fn() -> AnyElement + 'static,
-) -> gpui::Img {
+) -> Stateful<gpui::Img> {
     // O dobro do tamanho, para não borrar em tela de 150% ou 200%.
-    let pedido = Pedido {
-        url,
-        como: Como::Encher((largura * 2.) as u32, (altura * 2.) as u32, quadro),
-        anima: false,
-    };
-    img(pedido.fonte())
+    let como = Como::Encher((largura * 2.) as u32, (altura * 2.) as u32, quadro);
+    img(imagens::parada_ou_viva(url.clone(), como))
+        .id(url)
         .w(px(largura))
         .h(px(altura))
         .object_fit(ObjectFit::Fill)
