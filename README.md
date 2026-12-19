@@ -92,6 +92,10 @@ git fetch origin ci/linux && git show FETCH_HEAD:registro.txt
 No do Linux vão também as fotos das telas, tiradas por `ferramentas/provar-no-linux.sh`. Elas saem de um
 contêiner, porque no Ubuntu 22.04 do GitHub o Vulkan sem placa de vídeo não desenha programa nenhum.
 
+O do Mac só roda no ramo `mac` (`git push origin main:mac`) e nas versões, porque cada minuto dele conta por
+dez. No ramo, ele também roda os testes, fotografa as telas e abre o `.dmg` sem rede, com
+`ferramentas/provar-no-mac.sh`.
+
 Publicar é outra coisa, e chega a todo mundo: `ferramentas/publicar-servidor.sh` e
 `ferramentas/publicar-app.sh`, com o roteiro em `docs/dia-da-troca.md`.
 
