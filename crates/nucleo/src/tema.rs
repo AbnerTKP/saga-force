@@ -30,6 +30,22 @@ pub const ACENTO: Cor = 0xff4b3e;
 pub const BOTAO: Cor = 0xd1302a;
 pub const BOTAO_HOVER: Cor = 0xb32520;
 
+/// Estados, com significado fixo: verde deu certo ou está online, âmbar é impedimento.
+pub const VERDE: Cor = 0x2ea36a;
+pub const VERDE_TEXTO: Cor = 0x57d98a;
+pub const AMBAR: Cor = 0xe0a233;
+/// O cartão de recado inteiro tingido.
+pub const ERRO_FUNDO: Cor = 0x3a1715;
+pub const ERRO_BORDA: Cor = 0x6b2420;
+pub const ERRO_TEXTO: Cor = 0xff9a8c;
+
+/// O Berserk.
+pub const ROXO: Cor = 0xc084fc;
+pub const ROXO_TEXTO: Cor = 0xd8b4fe;
+pub const ROXO_FUNDO: Cor = 0x3a2748;
+/// O arco-íris do nome de quem é Berserk, no pedaço que aparece parado.
+pub const ARCO: [Cor; 4] = [0xffc371, 0xb3d57c, 0x6ee7b7, 0x66bfe0];
+
 /// O contraste entre duas cores pela conta do WCAG, de 1 (iguais) a 21 (preto e branco).
 pub fn contraste(a: Cor, b: Cor) -> f64 {
     let (a, b) = (luminancia(a), luminancia(b));
@@ -70,10 +86,19 @@ mod testes {
     #[test]
     fn todo_texto_se_le_em_toda_superficie() {
         for superficie in [FUNDO, LATERAL, CAIXA, REALCE] {
-            for texto in [TEXTO_FORTE, TEXTO, TEXTO_APAGADO, ACENTO_TEXTO] {
+            for texto in [
+                TEXTO_FORTE,
+                TEXTO,
+                TEXTO_APAGADO,
+                ACENTO_TEXTO,
+                VERDE_TEXTO,
+                ROXO_TEXTO,
+            ] {
                 let c = contraste(texto, superficie);
                 assert!(c >= LEGIVEL, "{texto:06x} sobre {superficie:06x}: {c:.2}");
             }
         }
+        assert!(contraste(ERRO_TEXTO, ERRO_FUNDO) >= LEGIVEL);
+        assert!(contraste(ROXO_TEXTO, ROXO_FUNDO) >= LEGIVEL);
     }
 }

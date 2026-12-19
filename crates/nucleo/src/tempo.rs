@@ -49,6 +49,13 @@ pub fn rotulo_do_dia(quando: NaiveDate, hoje: NaiveDate) -> String {
     }
 }
 
+/// "8 de set. de 2026".
+pub fn por_extenso(ms: i64) -> String {
+    let dia = dia(ms);
+    let mes = MESES[dia.month0() as usize];
+    format!("{} de {mes} de {}", dia.day(), dia.year())
+}
+
 pub fn ha_quanto_tempo(desde: i64, agora: i64) -> String {
     let passou = agora - desde;
     if passou < MINUTO {

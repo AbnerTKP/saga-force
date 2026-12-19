@@ -215,6 +215,54 @@ pub fn lives(salas: &[Sala]) -> Vec<Live> {
     achadas
 }
 
+/// O que clicar na live de alguém faz.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NaLive {
+    Minha,
+    Assistindo,
+    Assistir,
+    EntrarEAssistir,
+}
+
+impl NaLive {
+    pub fn de(
+        dono: &str,
+        eu: &str,
+        sala: i64,
+        na_voz: Option<i64>,
+        assistindo: Option<&str>,
+    ) -> Self {
+        if dono == eu {
+            return Self::Minha;
+        }
+        // Noutra sala, assistir é entrar na call: a imagem só chega para quem está dentro.
+        if na_voz != Some(sala) {
+            return Self::EntrarEAssistir;
+        }
+        if assistindo == Some(dono) {
+            Self::Assistindo
+        } else {
+            Self::Assistir
+        }
+    }
+
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            Self::Minha => "Você está transmitindo",
+            Self::Assistindo => "Sair da live",
+            Self::Assistir => "Assistir",
+            Self::EntrarEAssistir => "Entrar e assistir",
+        }
+    }
+}
+
+pub fn plateia_em_texto(quantos: usize) -> String {
+    match quantos {
+        0 => "ninguém assistindo ainda".into(),
+        n => format!("{n} assistindo"),
+    }
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -317,5 +365,14 @@ mod testes {
         let l = lives(&[sala]);
         assert_eq!(l.len(), 1);
         assert_eq!(l[0].plateia, ["U2", "U3"]);
+    }
+
+    #[test]
+    fn assistir_noutra_sala_e_entrar() {
+        let de = |dono, sala, assistindo| NaLive::de(dono, "u1", sala, Some(7), assistindo);
+        assert_eq!(de("u1", 7, None), NaLive::Minha);
+        assert_eq!(de("u2", 7, None), NaLive::Assistir);
+        assert_eq!(de("u2", 7, Some("u2")), NaLive::Assistindo);
+        assert_eq!(de("u2", 8, Some("u2")), NaLive::EntrarEAssistir);
     }
 }

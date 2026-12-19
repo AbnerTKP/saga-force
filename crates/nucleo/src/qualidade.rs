@@ -1,7 +1,9 @@
 //! As qualidades da transmissão de tela e quem alcança cada uma. Espelho do `qualidades.ts` e do
 //! `QUALIDADES` da Saga: o servidor reenvia a live para cada pessoa, então a banda é a mesma.
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Qualidade {
     P720Q30,
     P1080Q30,
