@@ -90,6 +90,11 @@ impl Casa {
             cx.observe_window_activation(window, |this, window, cx| {
                 let olhando = window.is_window_active();
                 this.comum.dados.update(cx, |d, cx| d.olhar(olhando, cx));
+                // Depois de dormir ou ficar sem rede, uma pergunta presa seguraria o app do jeito que ficou.
+                if olhando {
+                    this.comum.dados.update(cx, |d, cx| d.atualizar_salas(cx));
+                    this.chat.update(cx, |c, cx| c.perguntar_ja(cx));
+                }
             }),
             cx.observe(&comum.dados, |this, _, cx| {
                 this.passar_ajustes(cx);

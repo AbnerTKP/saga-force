@@ -173,7 +173,7 @@ impl Chat {
             self.contei = None;
             self.lives.clear();
             self.lista = nova_lista();
-            self._pergunta = lugar.map(|lugar| self.perguntar(lugar, cx));
+            self.perguntar_ja(cx);
             if lugar.is_some() {
                 use gpui::Focusable;
                 let (foco, camadas) = (self.campo.focus_handle(cx), &self.comum.camadas);
@@ -239,6 +239,10 @@ impl Chat {
     }
 
     // ---- as mensagens ----
+
+    pub fn perguntar_ja(&mut self, cx: &mut Context<Self>) {
+        self._pergunta = self.lugar.map(|lugar| self.perguntar(lugar, cx));
+    }
 
     /// De dois em dois segundos, como a Saga: só o que chegou depois da última que tenho.
     fn perguntar(&self, lugar: Onde, cx: &Context<Self>) -> Task<()> {
