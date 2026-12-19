@@ -7,6 +7,7 @@ pub mod codigo;
 pub mod colagem;
 pub mod conexao;
 pub mod conversa;
+pub mod cor;
 pub mod enquadramento;
 pub mod flutuante;
 pub mod guardado;

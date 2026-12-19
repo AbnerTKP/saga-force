@@ -7,7 +7,7 @@ use crate::{
     icones::{self, icone},
     pecas::{
         FORTE, Tom, avatar, botao, botao_miudo, cabecalho, com_presenca, como_se_le, explica,
-        rotulo,
+        recado, rotulo,
     },
 };
 use gpui::{
@@ -24,6 +24,9 @@ const ARMADO: Duration = Duration::from_secs(4);
 pub struct TelaDeAmigos {
     comum: Comum,
     campo: Entity<Campo>,
+    /// O servidor está vendo se o apelido existe; e por que o pedido não foi.
+    pedindo: bool,
+    erro: Option<String>,
     armado: Option<i64>,
     desarma: Option<Task<()>>,
     _pergunta: Task<()>,
@@ -34,8 +37,8 @@ impl TelaDeAmigos {
     pub fn nova(comum: Comum, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&comum.dados, |_, _, cx| cx.notify()).detach();
         let campo = cx.new(|cx| Campo::novo("Apelido de quem você quer adicionar", cx).ate(24));
-        let ouve = cx.subscribe(&campo, |this, _, e, cx| match e {
-            campo::Evento::Confirmou => this.enviar(cx),
+        let ouve = cx.subscribe_in(&campo, window, |this, _, e, window, cx| match e {
+            campo::Evento::Confirmou => this.enviar(window, cx),
             _ => cx.notify(),
         });
         campo.focus_handle(cx).focus(window, cx);
@@ -51,6 +54,8 @@ impl TelaDeAmigos {
         Self {
             comum,
             campo,
+            pedindo: false,
+            erro: None,
             armado: None,
             desarma: None,
             _pergunta: pergunta,
@@ -64,13 +69,31 @@ impl TelaDeAmigos {
             .update(cx, |d, cx| d.atualizar_amizades(cx));
     }
 
-    fn enviar(&mut self, cx: &mut Context<Self>) {
+    fn enviar(&mut self, window: &Window, cx: &mut Context<Self>) {
         let apelido = self.campo.read(cx).texto().trim().to_owned();
-        if apelido.is_empty() {
+        if apelido.is_empty() || self.pedindo {
             return;
         }
-        self.campo.update(cx, |c, cx| c.por("", cx));
-        self.comum.pedir_amizade(Quem::Apelido(apelido), cx);
+        self.pedindo = true;
+        self.erro = None;
+        self.comum.clone().perguntar(
+            move |s| s.pedir_amizade(&Quem::Apelido(apelido)),
+            |this: &mut Self, resposta, _, cx| {
+                this.pedindo = false;
+                match resposta {
+                    Ok((amigo, ja_e)) => {
+                        this.campo.update(cx, |c, cx| c.por("", cx));
+                        this.comum.pediu_amizade(&amigo.nome, ja_e, cx);
+                    }
+                    // O apelido fica no campo, para se consertar a letra que faltou.
+                    Err(erro) => this.erro = Some(erro.texto),
+                }
+                cx.notify();
+            },
+            window,
+            cx,
+        );
+        cx.notify();
     }
 
     fn agir(
@@ -276,12 +299,13 @@ impl Render for TelaDeAmigos {
                                     .child(
                                         botao("pedir", Tom::Principal, None, "Enviar pedido")
                                             .h(px(42.))
-                                            .when(vazio, |d| d.opacity(0.5))
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.enviar(cx);
+                                            .when(vazio || self.pedindo, |d| d.opacity(0.5))
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.enviar(window, cx);
                                             })),
                                     ),
                             )
+                            .children(self.erro.clone().map(recado))
                             .child(explica(
                                 "Precisa ser o apelido exato. Quem decide se aceita é ele.",
                             )),

@@ -2,6 +2,7 @@
 
 use super::{
     Config, Folha, Pendente,
+    cor::{EscolheCor, Escolheu},
     folha::{
         apertar, aviso, chave, com_nome, da_lista, folha, linha, linhas, lista_e_detalhe, miudo,
         secao, vazio,
@@ -11,11 +12,12 @@ use crate::{
     campo::{self, Campo},
     comum::Comum,
     dados::Tipo,
-    pecas::{Tom, cor_do_cargo, explica},
+    icones,
+    pecas::{Tom, botao_de_icone, cor_do_cargo, explica},
 };
 use gpui::{
-    AnyElement, App, Context, Div, Entity, Subscription, WeakEntity, Window, div, prelude::*, px,
-    rgb, rgba,
+    AnyElement, App, ClickEvent, Context, Div, Entity, Pixels, Point, Subscription, WeakEntity,
+    Window, div, prelude::*, px, rgb, rgba,
 };
 use nucleo::{
     permissoes::{destronados, empatados, nivel_para_cargo_novo, pode},
@@ -223,6 +225,20 @@ impl Cargos {
         cx.notify();
     }
 
+    fn escolher_cor(&mut self, onde: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let atual = self.editando.as_ref().and_then(|c| c.cor.as_deref());
+        let atual = cor_do_cargo(atual.or(Some(COR_DE_NINGUEM))).unwrap_or_default();
+        let cartao = cx.new(|_| EscolheCor::nova(atual));
+        cx.subscribe(&cartao, |this, _, Escolheu(cor), cx| {
+            this.cor.update(cx, |c, cx| c.por(cor, cx));
+            this.leu_os_campos(cx);
+        })
+        .detach();
+        self.comum
+            .camadas
+            .update(cx, |c, cx| c.abrir_cartao(onde, cartao, window, cx));
+    }
+
     fn meu<'a>(&self, cx: &'a App) -> Option<&'a Cargo> {
         self.comum.dados.read(cx).eu().cargo.as_ref()
     }
@@ -356,6 +372,21 @@ impl Cargos {
             .items_center()
             .gap(px(6.))
             .children(amostras)
+            .when(!travado, |d| {
+                let outra = cor_do_cargo(atual).filter(|_| {
+                    let mut prontas = CORES.iter();
+                    !prontas.any(|c| atual.is_some_and(|a| a.eq_ignore_ascii_case(c)))
+                });
+                d.child(
+                    botao_de_icone("outra-cor", icones::LAPIS, 28., "Outra cor")
+                        .rounded(px(6.))
+                        .bg(rgb(outra.unwrap_or(tema::REALCE)))
+                        .border_color(outra.map_or(rgba(0), |_| rgb(tema::TEXTO_FORTE)))
+                        .on_click(cx.listener(|this, e: &ClickEvent, window, cx| {
+                            this.escolher_cor(e.position(), window, cx);
+                        })),
+                )
+            })
             .child(div().w(px(104.)).ml(px(6.)).child(self.cor.clone()))
     }
 

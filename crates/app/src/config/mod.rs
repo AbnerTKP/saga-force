@@ -2,6 +2,9 @@
 
 mod atalhos;
 mod cargos;
+mod cor;
+#[cfg(feature = "foto")]
+pub use cor::EscolheCor;
 mod da_conta;
 mod do_jogo;
 mod do_servidor;
