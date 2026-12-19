@@ -6,6 +6,7 @@ use crate::{
     Aparelhos, Cameras, Comando, Estado, Fonte, Medida, Pessoa, Quadro, Situacao, Vitrine, camera,
     conexao,
     microfone::{Microfone, Noticia},
+    musica::{Musica, Tocador},
     som_do_pc,
     soundboard::Soundboard,
     tela,
@@ -97,6 +98,7 @@ struct SalaAberta {
     tela: Option<Transmissao>,
     camera: Option<Transmissao>,
     soundboard: Option<Soundboard>,
+    musica: Option<Musica>,
     ouvindo: HashMap<TrackSid, Ouvindo>,
     cameras: HashMap<TrackSid, Vendo>,
     assistindo: Option<String>,
@@ -269,6 +271,7 @@ impl Ator {
             tela: None,
             camera: None,
             soundboard: None,
+            musica: None,
             ouvindo: HashMap::new(),
             cameras: HashMap::new(),
             assistindo: None,
@@ -318,6 +321,16 @@ impl Ator {
                     soundboard.acabou(vez);
                 }
             }
+            Noticia::MusicaComecou(vez) => {
+                if let Some(musica) = self.musica() {
+                    musica.comecou(vez);
+                }
+            }
+            Noticia::MusicaAcabou { vez, erro } => {
+                if let Some(musica) = self.musica() {
+                    musica.acabou(vez, erro);
+                }
+            }
             Noticia::Camera { destino, abriu } => {
                 let Some(sala) = &mut self.sala else { return };
                 let Some(minha) = &mut sala.camera else {
@@ -340,6 +353,22 @@ impl Ator {
                 }
             }
         }
+    }
+
+    fn musica(&mut self) -> Option<&mut Musica> {
+        self.sala.as_mut()?.musica.as_mut()
+    }
+
+    /// A faixa da música na call, que fica enquanto houver música ou alguém a esperando.
+    async fn faixa_da_musica(&mut self) -> Option<&mut Musica> {
+        let sala = self.sala.as_mut()?;
+        if sala.musica.is_none() {
+            match Musica::publicar(&sala.room.local_participant()).await {
+                Ok(musica) => sala.musica = Some(musica),
+                Err(erro) => self.aviso = Some(format!("Música: {erro}")),
+            }
+        }
+        sala.musica.as_mut()
     }
 
     async fn conferir_transmissoes(&mut self) {
@@ -432,6 +461,27 @@ impl Ator {
                     soundboard.parar();
                 }
             }
+            Comando::PrepararMusica => {
+                self.faixa_da_musica().await;
+            }
+            Comando::TocarMusica(pedido) => {
+                let (saida, conta) = (self.saida.clone(), self.conta.clone());
+                if let Some(musica) = self.faixa_da_musica().await {
+                    musica.tocar(pedido, &saida, conta);
+                }
+            }
+            Comando::CalarMusica => {
+                if let Some(musica) = self.musica() {
+                    musica.parar();
+                }
+            }
+            Comando::PararMusica => {
+                if let Some(sala) = &mut self.sala
+                    && let Some(musica) = sala.musica.take()
+                {
+                    musica.tirar(&sala.room.local_participant()).await;
+                }
+            }
             Comando::Entrar { .. } | Comando::Sair => {}
         }
     }
@@ -473,8 +523,8 @@ impl Ator {
                     String::new()
                 },
             ),
-            // O bot de música ainda não toca aqui: sem dizer isso, a vez cairia neste app.
-            (TOCA_MUSICA.to_owned(), String::new()),
+            // O servidor só passa a vez da música a quem diz que sabe tocar.
+            (TOCA_MUSICA.to_owned(), "1".into()),
         ]);
         // Servidor que recusa o anúncio só perde as marcas; a call segue.
         let _ = sala
@@ -522,6 +572,9 @@ impl Ator {
         };
         if let Some(soundboard) = &sala.soundboard {
             soundboard.volume(volume(Som::Soundboard, ""));
+        }
+        if let Some(musica) = &sala.musica {
+            musica.volume(volume(Som::Musica, ""));
         }
 
         let mut no_palco = None;
@@ -673,6 +726,11 @@ impl Ator {
                 .as_ref()
                 .and_then(|s| s.soundboard.as_ref())
                 .is_some_and(Soundboard::tocando),
+            musica: self
+                .sala
+                .as_ref()
+                .and_then(|s| s.musica.as_ref())
+                .map_or(Tocador::Parado, |m| m.estado.clone()),
             sem_microfone: self.sem_microfone.clone(),
             assistindo: self.sala.as_ref().and_then(|s| s.assistindo.clone()),
             aviso: self.aviso.clone(),

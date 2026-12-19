@@ -5,6 +5,7 @@ mod ator;
 mod camera;
 mod conexao;
 mod microfone;
+mod musica;
 mod som_do_pc;
 mod soundboard;
 mod tela;
@@ -18,12 +19,15 @@ use nucleo::{
 use som::{Saida, Som};
 use std::{
     collections::BTreeMap,
+    path::PathBuf,
     sync::{Arc, Mutex, PoisonError},
+    time::Duration,
 };
 use tokio::sync::{mpsc, watch};
 
 pub use camera::{AparelhoDeCamera, cameras};
 pub use microfone::Medida;
+pub use musica::Tocador;
 pub use tela::{Fonte, TipoDeFonte, fontes};
 pub use vitrine::{Quadro, Vitrine};
 
@@ -62,6 +66,8 @@ pub struct Estado {
     pub camera: bool,
     /// Um som do soundboard que eu soltei está tocando.
     pub som_tocando: bool,
+    /// O bot de música, quando é este app que toca.
+    pub musica: Tocador,
     /// Por que a minha voz não está saindo, quando o aparelho não abre.
     pub sem_microfone: Option<String>,
     /// A identidade de quem eu escolhi assistir.
@@ -104,6 +110,10 @@ enum Comando {
     Volumes(Volumes),
     TocarSom(Som),
     PararSom,
+    PrepararMusica,
+    TocarMusica(musica::Pedido),
+    CalarMusica,
+    PararMusica,
 }
 
 /// Uma vitrine por câmera ligada, pela identidade de quem aparece nela.
@@ -255,6 +265,27 @@ impl Call {
 
     pub fn parar_som(&self) {
         self.mandar(Comando::PararSom);
+    }
+
+    /// Põe a faixa da música na call antes de haver música: quem ouve só a recebe depois de saber
+    /// dela, e perderia o começo.
+    pub fn preparar_musica(&self) {
+        self.mandar(Comando::PrepararMusica);
+    }
+
+    /// Toca este arquivo para a call inteira, a partir deste ponto.
+    pub fn tocar_musica(&self, arquivo: PathBuf, uid: String, de: Duration) {
+        self.mandar(Comando::TocarMusica(musica::Pedido { arquivo, uid, de }));
+    }
+
+    /// Para a música e deixa a faixa, para a próxima.
+    pub fn calar_musica(&self) {
+        self.mandar(Comando::CalarMusica);
+    }
+
+    /// Para a música e tira a faixa dela da call.
+    pub fn parar_musica(&self) {
+        self.mandar(Comando::PararMusica);
     }
 
     /// O estado de agora, e o aviso de cada mudança (`changed().await`, em qualquer executor).

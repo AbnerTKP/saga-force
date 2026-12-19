@@ -40,6 +40,11 @@ pub(crate) enum Noticia {
     NaoAbre(String),
     /// O som de número tal do soundboard chegou ao fim.
     SomAcabou(u32),
+    MusicaComecou(u32),
+    MusicaAcabou {
+        vez: u32,
+        erro: bool,
+    },
     /// A câmera que se pediu abriu, ou disse por que não.
     Camera {
         destino: Destino,

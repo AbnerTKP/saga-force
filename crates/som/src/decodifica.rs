@@ -8,6 +8,7 @@ use symphonia::core::{
     formats::{FormatOptions, FormatReader, TrackType, probe::Hint},
     io::{MediaSource, MediaSourceStream},
     meta::MetadataOptions,
+    packet::Packet,
 };
 
 #[derive(Debug)]
@@ -75,6 +76,8 @@ pub struct Leitor {
     decodificador: Decodificador,
     /// Com a taxa de que ela parte: alguns arquivos só a contam no primeiro pedaço.
     reamostra: Option<(u32, Reamostra)>,
+    /// Lido ao avançar, e ainda por tocar.
+    guardado: Option<Packet>,
     cru: Vec<f32>,
     pronto: Vec<f32>,
 }
@@ -109,25 +112,56 @@ impl Leitor {
             arquivo,
             decodificador,
             reamostra: None,
+            guardado: None,
             cru: Vec::new(),
             pronto: Vec::new(),
         })
     }
 
-    /// O próximo pedaço, ou `None` no fim.
-    pub fn proximo(&mut self) -> Result<Option<&[f32]>, Erro> {
+    /// Passa à frente até este ponto, sem decodificar. O próximo pedaço é o que toca nessa hora.
+    pub fn avancar(&mut self, ate: Duration) -> Result<(), Erro> {
+        if ate.is_zero() {
+            return Ok(());
+        }
+        let faixas = self.arquivo.tracks().iter();
+        let passo = faixas
+            .filter(|f| f.id == self.faixa)
+            .find_map(|f| f.time_base);
+        let passo = passo.ok_or_else(|| Erro::Quebrado("arquivo sem relógio".into()))?;
+        while let Some(pacote) = self.pacote()? {
+            let fim = passo.calc_time_saturating(pacote.pts.saturating_add(pacote.dur));
+            if fim.as_secs_f64() > ate.as_secs_f64() {
+                self.guardado = Some(pacote);
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// O próximo pedaço do arquivo que é desta faixa, ou `None` no fim.
+    fn pacote(&mut self) -> Result<Option<Packet>, Erro> {
+        if let Some(guardado) = self.guardado.take() {
+            return Ok(Some(guardado));
+        }
         loop {
-            let pacote = match self.arquivo.next_packet() {
-                Ok(Some(pacote)) => pacote,
+            match self.arquivo.next_packet() {
+                Ok(Some(pacote)) if pacote.track_id == self.faixa => return Ok(Some(pacote)),
+                Ok(Some(_)) => {}
                 Ok(None) | Err(DeLa::ResetRequired) => return Ok(None),
                 Err(DeLa::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
                     return Ok(None);
                 }
                 Err(erro) => return Err(Erro::Quebrado(erro.to_string())),
-            };
-            if pacote.track_id != self.faixa {
-                continue;
             }
+        }
+    }
+
+    /// O próximo pedaço, ou `None` no fim.
+    pub fn proximo(&mut self) -> Result<Option<&[f32]>, Erro> {
+        loop {
+            let Some(pacote) = self.pacote()? else {
+                return Ok(None);
+            };
             let (taxa, canais) = match &mut self.decodificador {
                 Decodificador::Comum(de_la) => match de_la.decode(&pacote) {
                     Ok(som) => {
@@ -246,6 +280,25 @@ mod testes {
         let som = Som::de_arquivo(wav(44_100, 1, &[8_000; 22_050])).unwrap();
         assert!((som.duracao().as_secs_f32() - 0.5).abs() < 0.001);
         assert!((som.amostras()[1_000] - 8_000. / 32_768.).abs() < 0.001);
+    }
+
+    #[test]
+    fn avancar_cai_no_ponto_pedido() {
+        let taxa = 48_000;
+        let rampa: Vec<i16> = (0..taxa).map(|n| (n / 4) as i16).collect();
+        let mut leitor = Leitor::novo(std::io::Cursor::new(wav(taxa, 1, &rampa))).unwrap();
+        leitor.avancar(Duration::from_millis(500)).unwrap();
+        let mut resto = Vec::new();
+        while let Some(pedaco) = leitor.proximo().unwrap() {
+            resto.extend_from_slice(pedaco);
+        }
+        let falta = resto.len() as f32 / CANAIS as f32 / taxa as f32;
+        // O ponto cai no pedaço que o contém, e um pedaço dura alguns centésimos.
+        assert!((0.5..0.55).contains(&falta), "sobraram {falta} s");
+        let n = taxa as f32 * (1. - falta) / 4. / 32_768.;
+        assert!((resto[0] - n).abs() < 0.001);
+        leitor.avancar(Duration::from_secs(9)).unwrap();
+        assert!(leitor.proximo().unwrap().is_none());
     }
 
     #[test]
