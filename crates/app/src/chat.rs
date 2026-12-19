@@ -810,7 +810,7 @@ impl Chat {
             .child(
                 img(Pedido {
                     url,
-                    como: Como::Caber(640, 480),
+                    como: Como::Caber(320, 240),
                     anima,
                 }
                 .fonte())

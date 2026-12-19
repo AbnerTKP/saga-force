@@ -6,7 +6,7 @@ use crate::{
     dados::{Dados, Tipo},
     dialogos::miolo,
     gifs,
-    imagens::{Acervo, Carregar, Como, Pedido},
+    imagens::{self, Acervo, Chave, Como},
     pecas::{Tom, caixa, elo, explica, figura, pe_da_caixa, recado},
     regua::{Mexeu, Regua},
 };
@@ -341,12 +341,11 @@ impl Enquadrar {
 
     fn quadro(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let (largura, altura) = self.caixa();
-        let pedido = Pedido {
+        let chave = Chave {
             url: self.url.clone(),
             como: Como::Caber(1200, 1200),
-            anima: false,
         };
-        let imagem = window.use_asset::<Carregar>(&pedido, cx);
+        let imagem = imagens::pronta(chave, window, cx);
         let dentro = match imagem {
             Some(Ok(imagem)) => {
                 let medida = imagem.size(0);

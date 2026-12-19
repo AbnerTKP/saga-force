@@ -89,7 +89,6 @@ impl EscolherGif {
             gif.titulo.clone()
         };
         let gif = gif.clone();
-        let lado = (LADO * 2.) as u32;
         div()
             .id(("gif", i))
             .size(px(LADO))
@@ -103,7 +102,7 @@ impl EscolherGif {
             .child(
                 img(Pedido {
                     url: SharedString::from(url),
-                    como: Como::Encher(lado, lado, None),
+                    como: Como::encher(LADO, LADO, None),
                     anima: true,
                 }
                 .fonte())

@@ -6,6 +6,7 @@
 //! passa 100 200      aperta 100 200     solta 100 200
 //! rola 100 200 -300  digita oi, gente   tecla ctrl-a
 //! espera 500         janela 1280 800    foto fotos/casa.png
+//! marca parado
 //! ```
 
 use crate::janela::Janela;
@@ -46,6 +47,8 @@ pub async fn seguir(
                         .await;
                 }
             }
+            // Para quem mede de fora saber em que passo está.
+            "marca" => println!("marca: {resto}"),
             "foto" => {
                 desenhar(janela, cx)?;
                 crate::guardar_foto(janela, Path::new(resto), cx).await?;

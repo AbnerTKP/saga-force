@@ -42,7 +42,7 @@ fn quadro(url: Option<String>, (largura, altura): (f32, f32), raio: f32) -> Div 
         .child(match url {
             Some(url) => img(Pedido {
                 url: url.into(),
-                como: Como::Encher((largura * 2.) as u32, (altura * 2.) as u32, None),
+                como: Como::encher(largura, altura, None),
                 anima: false,
             }
             .fonte())

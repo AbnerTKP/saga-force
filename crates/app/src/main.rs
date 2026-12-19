@@ -20,6 +20,7 @@ mod entrar;
 mod escolha;
 mod estreia;
 mod falta_email;
+mod filmes;
 mod gifs;
 mod heranca;
 mod icones;

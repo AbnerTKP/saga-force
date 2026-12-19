@@ -581,7 +581,7 @@ fn capa(url: &str, (largura, altura): (f32, f32), raio: f32) -> impl IntoElement
     };
     let pedido = Pedido {
         url: url.to_owned().into(),
-        como: Como::Encher((largura * 2.) as u32, (altura * 2.) as u32, None),
+        como: Como::encher(largura, altura, None),
         anima: false,
     };
     img(pedido.fonte())

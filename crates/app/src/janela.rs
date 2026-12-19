@@ -638,6 +638,7 @@ fn botao_da_janela(
 
 impl Render for Janela {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::imagens::desenhando(cx);
         div()
             .flex()
             .flex_col()

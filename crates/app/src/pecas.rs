@@ -228,8 +228,7 @@ pub fn figura(
     quadro: Option<Enquadramento>,
     sem: impl Fn() -> AnyElement + 'static,
 ) -> Stateful<gpui::Img> {
-    // O dobro do tamanho, para não borrar em tela de 150% ou 200%.
-    let como = Como::Encher((largura * 2.) as u32, (altura * 2.) as u32, quadro);
+    let como = Como::encher(largura, altura, quadro);
     img(imagens::parada_ou_viva(url.clone(), como))
         .id(url)
         .w(px(largura))

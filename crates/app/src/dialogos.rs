@@ -789,10 +789,9 @@ impl Render for VerImagem {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let tela = window.viewport_size();
         let (largura, altura) = (tela.width * 0.92, tela.height * 0.88);
-        let pontos = |p: gpui::Pixels| (f32::from(p) * window.scale_factor()) as u32;
         let pedido = Pedido {
             url: self.url.clone(),
-            como: Como::Caber(pontos(largura), pontos(altura)),
+            como: Como::Caber(f32::from(largura) as u32, f32::from(altura) as u32),
             anima: true,
         };
         let comum = self.comum.clone();
