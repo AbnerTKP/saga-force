@@ -67,7 +67,8 @@ pub struct Dados {
     pub conversas: Vec<Conversa>,
     pub resumo: ResumoDosAmigos,
     pub grupo: DadosDoServidor,
-    pub amizades: Amizades,
+    /// `None` até o servidor dizer quem são: ninguém é diferente de não saber.
+    pub amizades: Option<Amizades>,
     pub aberto: Aberto,
     /// A conversa que está aberta, com quem é e se ainda se pode escrever.
     pub conversa: Option<ConversaAberta>,
@@ -119,7 +120,7 @@ impl Dados {
             conversas: Vec::new(),
             resumo: ResumoDosAmigos::default(),
             grupo: DadosDoServidor::default(),
-            amizades: Amizades::default(),
+            amizades: None,
             aberto: Aberto::Nada,
             conversa: None,
             sala_de_antes: None,
@@ -223,26 +224,26 @@ impl Dados {
 
     /// Amigo, pedido ou conversa: gente que pode não ser deste servidor.
     fn conhecido(&self, conta: i64) -> Option<&Conta> {
-        let a = &self.amizades;
-        a.amigos
-            .iter()
-            .chain(&a.recebidos)
-            .chain(&a.enviados)
+        let a = self.amizades.iter();
+        a.flat_map(|a| a.amigos.iter().chain(&a.recebidos).chain(&a.enviados))
             .chain(self.conversas.iter().map(|c| &c.com))
             .chain(self.conversa.iter().map(|c| &c.com))
             .find(|c| c.id == conta)
     }
 
     pub fn amizade_com(&self, conta: i64) -> Option<Amizade> {
-        let ids = |contas: &[Conta]| contas.iter().map(|c| c.id).collect::<Vec<_>>();
-        let mut amigos = ids(&self.amizades.amigos);
+        let ids = |quais: fn(&Amizades) -> &Vec<Conta>| {
+            let contas = self.amizades.iter().flat_map(quais);
+            contas.map(|c| c.id).collect::<Vec<_>>()
+        };
+        let mut amigos = ids(|a| &a.amigos);
         amigos.extend(&self.resumo.ids);
         Amizade::com(
             conta,
             self.minha_conta(),
             &amigos,
-            &ids(&self.amizades.enviados),
-            &ids(&self.amizades.recebidos),
+            &ids(|a| &a.enviados),
+            &ids(|a| &a.recebidos),
         )
     }
 
@@ -761,9 +762,13 @@ impl Dados {
 
     pub fn atualizar_amizades(&mut self, cx: &mut Context<Self>) {
         self.pedir(
-            |s| s.amigos(),
+            |s| match s.amigos() {
+                // Pergunta-se de novo daqui a pouco, e um recado a cada vez encheria a tela.
+                Err(erro) if erro.passa() => Ok(None),
+                resposta => resposta.map(Some),
+            },
             |this, amizades, cx| {
-                if trocar(&mut this.amizades, amizades) {
+                if amizades.is_some() && trocar(&mut this.amizades, amizades) {
                     cx.notify();
                 }
             },

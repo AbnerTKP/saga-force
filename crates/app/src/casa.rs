@@ -587,11 +587,11 @@ pub mod de_mentira {
             },
             sala(3, "Só música", "voz", Some(2)),
         ];
-        d.amizades = Amizades {
+        d.amizades = Some(Amizades {
             amigos: vec![conta(2, "Ana", "online"), conta(6, "Edu", "offline")],
             recebidos: vec![conta(20, "Gil", "online")],
             enviados: vec![conta(21, "Helô", "offline")],
-        };
+        });
         d.conversas = vec![
             Conversa {
                 id: 1,

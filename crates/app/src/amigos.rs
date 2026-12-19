@@ -258,11 +258,15 @@ fn grupo(titulo: &str, linhas: Vec<AnyElement>) -> gpui::Div {
 
 impl Render for TelaDeAmigos {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let a = &self.comum.dados.read(cx).amizades;
+        let amizades = &self.comum.dados.read(cx).amizades;
+        let a = amizades.clone().unwrap_or_default();
         let recebidos: Vec<_> = a.recebidos.iter().map(|c| self.recebido(c, cx)).collect();
         let enviados: Vec<_> = a.enviados.iter().map(|c| self.enviado(c, cx)).collect();
         let amigos: Vec<_> = a.amigos.iter().map(|c| self.amigo(c, cx)).collect();
-        let ninguem = amigos.is_empty();
+        let nenhum = amigos.is_empty().then_some(match amizades {
+            Some(_) => "Ninguém ainda. Adicione alguém pelo apelido aqui em cima.",
+            None => "Carregando seus amigos…",
+        });
         let vazio = self.campo.read(cx).vazio();
         div()
             .flex()
@@ -316,12 +320,10 @@ impl Render for TelaDeAmigos {
                     .when(!enviados.is_empty(), |d| {
                         d.child(grupo("ESPERANDO RESPOSTA", enviados))
                     })
-                    .child(grupo("AMIGOS", amigos).when(ninguem, |d| {
-                        d.child(
-                            explica("Ninguém ainda. Adicione alguém pelo apelido aqui em cima.")
-                                .px(px(8.)),
-                        )
-                    })),
+                    .child(
+                        grupo("AMIGOS", amigos)
+                            .children(nenhum.map(|texto| explica(texto).px(px(8.)))),
+                    ),
             )
     }
 }
