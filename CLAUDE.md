@@ -58,7 +58,21 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
 - **Escolhido, um microfone ou uma saída de som vale de novo assim que reconecta.** Enquanto está fora, vale
   o do sistema. No microfone é o Windows que avisa (`aparelhos/windows.rs`); na saída, pergunta-se a cada
   segundo, e só enquanto se toca na de reserva (`saida.rs`). Sem isso, um fone que piscava deixava a pessoa
-  no microfone do notebook até sair da call. Nunca exercido desligando um aparelho de verdade.
+  no microfone do notebook até sair da call. O que está ligado e não abre (preso por outro programa) também
+  cede o lugar ao do sistema, na terceira tentativa. Nunca exercido desligando um aparelho de verdade.
+- **O mudo do moderador vale até a própria pessoa abrir o microfone.** A faixa fica muda sem ninguém daqui
+  ter pedido, e é assim que se percebe. Antes, acertar a sala a reabria em meio segundo, e "Mutar para
+  todos" não fazia nada com quem está no FORCE.
+- **Guarde a faixa, nunca o número dela (`sid`).** Depois de uma queda inteira o SDK põe as mesmas faixas no
+  ar com outro número. Parar a live com o número velho não parava nada, e os outros continuavam vendo. Na
+  volta, o que se contava aos outros (a quem assisto, sem fone) também precisa ser contado de novo.
+- **Quem está falando se mede aqui** (`call/src/fala.rs`), do som que passa pela mesa. O aviso do servidor
+  chega uns 130 ms depois, medido na Saga. Ele só vale para quem está sem fone, quando não há som a medir.
+- **A live escolhida vale mais um minuto depois de sair do ar** (`call/src/assistindo.rs`): quem transmite
+  troca de janela ou cai e volta, e ninguém clica em "Assistir" de novo. A própria live se vê direto da
+  captura, sem dar a volta pela internet.
+- **Quem é movido vai na hora**: o servidor da Saga manda um aviso pela call, e ele só faz o app perguntar
+  já. O aviso não é a ordem, porque qualquer um da call pode forjar um igual.
 - **O som que sai é de uma mesa nossa** (`crates/som/src/mesa.rs`), porque o SDK só sabe calar uma faixa:
   sem ela não haveria volume por pessoa.
 - **Quem cai volta sozinho, sem limite de tentativas** (`chamada.rs`): a cada 3 s no começo, a cada 30 s
@@ -105,6 +119,16 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
   `o_certificado_da_producao_e_aceito` cobre as duas sem entrar em nada.
 - **O quadro da live fica fora do fluxo** (`absolute`). Dentro dele, a proporção da imagem empurra a
   coluna e os botões para fora da janela.
+
+## Como o app conversa com o servidor
+
+- **O chat pergunta a partir da última mensagem que uma pergunta trouxe, e não da última da tela**
+  (`trazida`, em `chat.rs`). A minha aparece na hora, com o número dela: se um amigo escreveu um instante
+  antes, o número dele é menor, e a dele nunca chegaria. A Saga teve o mesmo defeito (23/09/2026).
+- **Trocar de servidor não espera o `/eu`.** As salas pedem por si e insistem quando a rede falha. Antes, uma
+  falha nessa hora deixava o app vazio até alguém o reabrir.
+- **O menu de um servidor só abre depois que ele chega.** O que se pode fazer lá é o cargo de lá que diz, e
+  aberto na hora ele mostrava as permissões do servidor de antes.
 
 ## O bot de música
 
