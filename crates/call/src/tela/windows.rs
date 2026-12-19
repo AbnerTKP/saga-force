@@ -117,6 +117,7 @@ struct Viagem {
 
 struct Gravacao {
     placa: Placa,
+    aparelho: IDirect3DDevice,
     piscina: Direct3D11CaptureFramePool,
     sessao: GraphicsCaptureSession,
     tamanho: SizeInt32,
@@ -160,10 +161,15 @@ impl Gravacao {
         // Em notebook com duas placas, trazer o quadro da outra custa caro.
         let dona = saidas.iter().find(|(_, saida)| saida.Monitor == monitor);
         let placa = Placa::de(dona.map(|(placa, _)| placa), abertas)?;
+        let dela = placa.placa.cast::<IDXGIDevice>()?;
+        // SAFETY: é a mesma placa, na cara que a captura pede, e ela a segura viva.
+        let aparelho: IDirect3DDevice =
+            unsafe { CreateDirect3D11DeviceFromDXGIDevice(&dela)? }.cast()?;
         let tamanho = item.Size()?;
-        let (piscina, sessao) = comecar(&placa.aparelho, &item, tamanho)?;
+        let (piscina, sessao) = comecar(&aparelho, &item, tamanho)?;
         Ok(Self {
             placa,
+            aparelho,
             piscina,
             sessao,
             tamanho,
@@ -255,8 +261,7 @@ impl Gravacao {
             // Recomeçando, o primeiro sempre vem.
             if self.mudou.is_some_and(|quando| quando.elapsed() >= PARADA) {
                 self.fechar();
-                (self.piscina, self.sessao) =
-                    comecar(&self.placa.aparelho, &self.item, self.tamanho)?;
+                (self.piscina, self.sessao) = comecar(&self.aparelho, &self.item, self.tamanho)?;
                 self.mudou = None;
             }
             return Ok(false);
@@ -299,7 +304,7 @@ impl Gravacao {
         if conteudo != self.tamanho && conteudo.Width > 0 && conteudo.Height > 0 {
             let (pontos, quantos) = PISCINA;
             self.piscina
-                .Recreate(&self.placa.aparelho, pontos, quantos, conteudo)?;
+                .Recreate(&self.aparelho, pontos, quantos, conteudo)?;
             self.tamanho = conteudo;
             self.mudou = Some(Instant::now());
         }
@@ -439,11 +444,10 @@ fn saidas() -> Result<Vec<(IDXGIAdapter, DXGI_OUTPUT_DESC)>> {
     Ok(todas)
 }
 
-/// Uma placa de vídeo aberta, e as duas caras dela: a do Direct3D e a que a captura pede.
+/// Uma placa de vídeo aberta.
 #[derive(Clone)]
 pub(super) struct Placa {
     de: Option<LUID>,
-    aparelho: IDirect3DDevice,
     placa: ID3D11Device,
     contexto: ID3D11DeviceContext,
 }
@@ -481,10 +485,8 @@ impl Placa {
             // O Windows entrega os quadros de uma thread dele, pela mesma placa.
             let protegida = placa.cast::<ID3D11Multithread>()?;
             let _ = protegida.SetMultithreadProtected(true);
-            let aparelho = CreateDirect3D11DeviceFromDXGIDevice(&placa.cast::<IDXGIDevice>()?)?;
             abertas.push(Self {
                 de,
-                aparelho: aparelho.cast()?,
                 placa,
                 contexto: contexto.expect("sem erro, o contexto vem"),
             });
