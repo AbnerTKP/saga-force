@@ -13,15 +13,7 @@ pub struct Heranca(BTreeMap<String, String>);
 
 /// A pasta de dados da Saga, onde o Electron a põe em cada sistema.
 pub fn pasta_da_saga() -> Option<PathBuf> {
-    let var = |nome| std::env::var_os(nome).map(PathBuf::from);
-    if cfg!(windows) {
-        Some(var("APPDATA")?.join("Saga"))
-    } else if cfg!(target_os = "macos") {
-        Some(var("HOME")?.join("Library/Application Support/Saga"))
-    } else {
-        let base = var("XDG_CONFIG_HOME").or_else(|| Some(var("HOME")?.join(".config")))?;
-        Some(base.join("Saga"))
-    }
+    Some(crate::ajustes::dos_aplicativos()?.join("Saga"))
 }
 
 impl Heranca {

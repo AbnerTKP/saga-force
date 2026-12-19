@@ -132,14 +132,28 @@ pub const ARQUIVO: &str = "ajustes.json";
 
 /// A pasta do app, onde cada sistema espera que ela esteja.
 pub fn pasta() -> Option<PathBuf> {
-    let var = |nome| std::env::var_os(nome).map(PathBuf::from);
-    if cfg!(windows) {
-        Some(var("APPDATA")?.join("SAGA FORCE"))
-    } else if cfg!(target_os = "macos") {
-        Some(var("HOME")?.join("Library/Application Support/SAGA FORCE"))
+    let nome = if cfg!(target_os = "linux") {
+        "saga-force"
     } else {
-        let base = var("XDG_CONFIG_HOME").or_else(|| Some(var("HOME")?.join(".config")))?;
-        Some(base.join("saga-force"))
+        "SAGA FORCE"
+    };
+    Some(dos_aplicativos()?.join(nome))
+}
+
+/// Onde os aplicativos guardam os ajustes de quem usa. Uma variável vazia é como se não existisse, e é o
+/// que o Linux manda: lida ao pé da letra, a pasta seria a de onde o app foi aberto.
+pub fn dos_aplicativos() -> Option<PathBuf> {
+    let var = |nome| {
+        std::env::var_os(nome)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    if cfg!(windows) {
+        var("APPDATA")
+    } else if cfg!(target_os = "macos") {
+        Some(var("HOME")?.join("Library/Application Support"))
+    } else {
+        var("XDG_CONFIG_HOME").or_else(|| Some(var("HOME")?.join(".config")))
     }
 }
 

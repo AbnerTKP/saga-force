@@ -117,10 +117,7 @@ fn arranque() -> Option<(PathBuf, String)> {
         instalador::NOME,
         instalador::ENCOLHIDO
     );
-    let pasta = match std::env::var_os("XDG_CONFIG_HOME").filter(|p| !p.is_empty()) {
-        Some(pasta) => PathBuf::from(pasta),
-        None => PathBuf::from(std::env::var_os("HOME")?).join(".config"),
-    };
+    let pasta = crate::ajustes::dos_aplicativos()?;
     Some((pasta.join("autostart/saga-force.desktop"), texto))
 }
 
