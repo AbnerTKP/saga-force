@@ -24,7 +24,7 @@ falhou() { echo "ERRO: $*"; falhas=$((falhas + 1)); }
 ate() { perl -e 'alarm shift; exec @ARGV or die "$!\n"' "$@"; }
 # Igual ao passo dos testes, para aproveitar o que ele já compilou.
 testar() {
-  ate 180 cargo test --locked --workspace --exclude central --features saga-force/foto --lib "$1" -- --ignored --nocapture |
+  ate 180 cargo test --locked --workspace --exclude central --features saga-force/foto "$@" -- --ignored --nocapture |
     grep -v "^$\|^running 0\|0 passed; 0 failed"
 }
 
@@ -36,10 +36,14 @@ done
 python3 ferramentas/tem-texto.py "$fotos"/{casa,conversa}.png || falhou "as telas saíram sem texto"
 
 diz "a captura da tela"
-testar a_tela_chega || falhou "a captura da tela"
+testar --lib a_tela_chega || falhou "a captura da tela"
+testar --lib cada_fonte_tem_miniatura || falhou "a miniatura"
 
 diz "o som do computador"
-testar o_que_o_force_toca || falhou "o som do computador"
+testar --lib o_que_o_force_toca || falhou "o som do computador"
+
+diz "o copiado e o ícone de um programa"
+testar --bins computador || falhou "o copiado ou o ícone"
 
 diz "o .dmg"
 sem_rede='(version 1)(allow default)(deny network-outbound (remote ip "*:*"))'

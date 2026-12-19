@@ -33,6 +33,13 @@ montar() {
   falhou "a imagem $1"
 }
 na_tela() { xvfb-run -a -s "-screen 0 1920x1080x24" "$@"; }
+# O programa de teste, pronto para rodar num contêiner que não tem Rust.
+teste_de() {
+  cargo test --locked "$@" --no-run --message-format json 2>/dev/null |
+    python3 -c 'import json,sys
+for l in sys.stdin:
+    if (l.startswith("{") and (e := json.loads(l).get("executable"))): print(e)' | tail -1
+}
 
 diz "as telas"
 cargo build --locked -p saga-force --features foto
@@ -128,6 +135,10 @@ no_ubuntu_novo /t/abrir.sh "/$appimage" /fotos/ubuntu.png || falhou "o AppImage 
 diz "a captura da tela, no X11"
 na_tela timeout 120 cargo test --locked -p call --lib a_tela_chega -- --ignored --nocapture || falhou "a captura no X11"
 
+diz "o copiado e quem saiu, no X11"
+teste_do_app=$(teste_de -p saga-force --bin saga-force --features foto)
+na_tela timeout 60 "$teste_do_app" computador --ignored --nocapture || falhou "o copiado ou quem saiu, no X11"
+
 diz "o AppImage num Fedora"
 montar fedora-de-mesa <<'FIM'
 FROM fedora:latest
@@ -147,10 +158,7 @@ docker run --rm --network none -e ZED_ALLOW_EMULATED_GPU -e APPIMAGE_EXTRACT_AND
 
 diz "o Wayland, como no Bazzite"
 # Um monitor de mentira e o portal que pergunta o que transmitir, respondendo sozinho.
-teste=$(cargo test --locked -p call --lib --no-run --message-format json 2>/dev/null |
-  python3 -c 'import json,sys
-for l in sys.stdin:
-    if (l.startswith("{") and (e := json.loads(l).get("executable"))): print(e)' | tail -1)
+teste=$(teste_de -p call --lib)
 cat > "$t/wayland.sh" <<'FIM'
 #!/bin/bash
 # $1: o AppImage. Roda dentro de um `dbus-run-session`.
@@ -177,6 +185,10 @@ sleep 1
 sleep 2
 erro=0
 timeout 60 /teste a_tela_chega --ignored --nocapture || { echo "a captura não veio"; erro=1; }
+# O teste não traz as bibliotecas que o AppImage traz.
+(cd /tmp && "$1" --appimage-extract > /dev/null)
+LD_LIBRARY_PATH=/tmp/squashfs-root/usr/lib timeout 60 /teste-do-app computador --ignored --nocapture ||
+  { echo "o copiado ou quem saiu não funcionou"; erro=1; }
 "$1" > /tmp/app.txt 2>&1 & pid=$!
 for _ in $(seq 60); do
   sleep 0.5
@@ -191,7 +203,8 @@ exit $erro
 FIM
 chmod +x "$t/wayland.sh"
 docker run --rm --network none -e ZED_ALLOW_EMULATED_GPU -e APPIMAGE_EXTRACT_AND_RUN=1 \
-  -v "$PWD/pacote:/pacote:ro" -v "$fotos:/fotos" -v "$t/wayland.sh:/wayland.sh:ro" -v "$teste:/teste:ro" fedora-de-mesa \
+  -v "$PWD/pacote:/pacote:ro" -v "$fotos:/fotos" -v "$t/wayland.sh:/wayland.sh:ro" -v "$teste:/teste:ro" \
+  -v "$teste_do_app:/teste-do-app:ro" fedora-de-mesa \
   timeout 180 dbus-run-session /wayland.sh "/$appimage" || falhou "o Wayland"
 
 [ $falhas = 0 ] || { echo "$falhas coisa(s) falharam"; exit 1; }
