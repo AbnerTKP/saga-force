@@ -53,7 +53,7 @@ mod voz;
 
 use futures::StreamExt;
 use gpui::{
-    App, Bounds, KeyBinding, Pixels, Size, TitlebarOptions, WindowBounds, WindowOptions,
+    App, Bounds, KeyBinding, Pixels, Size, TitlebarOptions, WindowBounds, WindowOptions, point,
     prelude::*, px, size,
 };
 use std::borrow::Cow;
@@ -124,10 +124,13 @@ fn main() {
                 window_min_size: Some(size(px(720.), px(480.))),
                 titlebar: Some(TitlebarOptions {
                     title: Some("SAGA FORCE".into()),
-                    // No Windows a faixa do alto é nossa; no Mac e no Linux, a do sistema.
-                    appears_transparent: cfg!(windows),
-                    ..Default::default()
+                    // No Windows e no Mac a faixa do alto é nossa; no Linux, a do sistema.
+                    appears_transparent: !cfg!(target_os = "linux"),
+                    // Os três botões do Mac, no meio da altura da faixa.
+                    traffic_light_position: Some(point(px(12.), px(10.))),
                 }),
+                // Sem isto o Mac atrasa o clique no Relatar, à espera de um arrasto.
+                app_owns_titlebar_drag: true,
                 show: aparece && !encolhido,
                 focus: aparece && !encolhido,
                 ..Default::default()

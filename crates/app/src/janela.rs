@@ -14,8 +14,8 @@ use crate::{
 };
 use call::{Aparelhos, Call};
 use gpui::{
-    App, Context, Entity, FontWeight, Image, ImageFormat, IntoElement, KeyBinding, Render,
-    Subscription, Task, Window, WindowControlArea, actions, div, img, prelude::*, px, rgb,
+    App, Context, Entity, FontWeight, Image, ImageFormat, IntoElement, KeyBinding, MouseButton,
+    Render, Subscription, Task, Window, WindowControlArea, actions, div, img, prelude::*, px, rgb,
 };
 use nucleo::{protocolo::Sessao, tema};
 use servidor::Servidor;
@@ -24,6 +24,10 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 
 /// A altura da faixa da Saga, para quem vier dela não estranhar.
 const FAIXA: f32 = 34.;
+
+/// No Linux a faixa é a do sistema: cada ambiente trata de um jeito a janela sem moldura.
+const TEM_FAIXA: bool = !cfg!(target_os = "linux");
+const NO_MAC: bool = cfg!(target_os = "macos");
 
 actions!(janela, [Adiante, Atras]);
 
@@ -446,8 +450,15 @@ impl Janela {
                     .flex_1()
                     .items_center()
                     .gap(px(9.))
-                    .pl(px(12.))
+                    // No Mac, os botões do sistema ficam à esquerda.
+                    .pl(px(if NO_MAC { 78. } else { 12. }))
                     .window_control_area(WindowControlArea::Drag)
+                    .when(NO_MAC, |d| {
+                        d.on_mouse_down(MouseButton::Left, |e, window, _| match e.click_count {
+                            2 => window.titlebar_double_click(),
+                            _ => window.start_window_move(),
+                        })
+                    })
                     .child(img(self.logo.clone()).size(px(18.)))
                     .child(
                         div()
@@ -479,25 +490,18 @@ impl Janela {
                         casa.update(cx, |casa, cx| casa.relatar(window, cx));
                     })
             }))
-            .child(botao_da_janela(
-                "minimizar",
-                "\u{e921}",
-                WindowControlArea::Min,
-            ))
-            .child(botao_da_janela(
-                "maximizar",
-                if window.is_maximized() {
+            .when(!NO_MAC, |d| {
+                let do_meio = if window.is_maximized() {
                     "\u{e923}"
                 } else {
                     "\u{e922}"
-                },
-                WindowControlArea::Max,
-            ))
-            .child(botao_da_janela(
-                "fechar",
-                "\u{e8bb}",
-                WindowControlArea::Close,
-            ))
+                };
+                d.children([
+                    botao_da_janela("minimizar", "\u{e921}", WindowControlArea::Min),
+                    botao_da_janela("maximizar", do_meio, WindowControlArea::Max),
+                    botao_da_janela("fechar", "\u{e8bb}", WindowControlArea::Close),
+                ])
+            })
     }
 
     /// O meio da janela vazia, com a logo em cima do que houver a dizer.
@@ -623,7 +627,7 @@ impl Render for Janela {
             .text_color(rgb(tema::TEXTO))
             .on_action(|_: &Adiante, window, cx| window.focus_next(cx))
             .on_action(|_: &Atras, window, cx| window.focus_prev(cx))
-            .when(cfg!(windows) && !window.is_fullscreen(), |d| {
+            .when(TEM_FAIXA && !window.is_fullscreen(), |d| {
                 d.child(self.faixa(window))
             })
             .map(|d| {
