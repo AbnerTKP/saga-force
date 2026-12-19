@@ -138,6 +138,9 @@ jobs:
         timeout-minutes: 20
         run: |
           {
+            # A máquina vem com 10 GB de Android, e sem eles cabem os contêineres.
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+            df -h / | tail -1
             sudo apt-get install -yq --no-install-recommends xvfb xauth x11-utils imagemagick mesa-vulkan-drivers fuse3 | tail -1
             ferramentas/provar-no-linux.sh "$RUNNER_TEMP/fotos"
           } 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
