@@ -28,13 +28,15 @@ servidor = { path = "../servidor" }
 som = { path = "../som" }
 unicode-segmentation = "1"
 
-[target.'cfg(not(target_os = "linux"))'.dependencies]
-gpui_platform = "0.3"
+# Sem o `font-kit`, o app abre no Mac sem letra nenhuma, e nada mais avisa.
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform = { version = "0.3", features = ["font-kit"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { version = "0.3", features = ["wayland", "x11"] }
 
 [target.'cfg(windows)'.dependencies]
+gpui_platform = "0.3"
 raw-window-handle = "0.6"
 windows-registry = "0.6"
 windows-sys = { version = "0.61", features = [
