@@ -81,6 +81,8 @@ fn main() {
     #[cfg(not(feature = "foto"))]
     let roteiro: Option<std::path::PathBuf> = None;
     let visivel = foto.is_none() && roteiro.is_none();
+    // No Linux quem fotografa é o ImageMagick, e para isso a janela tem de aparecer, num monitor de mentira.
+    let aparece = visivel || cfg!(target_os = "linux");
     let mut encolhido = false;
     let mut unico = None;
     // Uma foto não escreve no registro de quem usa o app, nem disputa o lugar com ele.
@@ -126,8 +128,8 @@ fn main() {
                     appears_transparent: cfg!(windows),
                     ..Default::default()
                 }),
-                show: visivel && !encolhido,
-                focus: visivel && !encolhido,
+                show: aparece && !encolhido,
+                focus: aparece && !encolhido,
                 ..Default::default()
             },
             |window, cx| {
@@ -263,14 +265,14 @@ async fn fotografar(
         let solta = qual == "sobreposta-solta";
         loop {
             if let Some(outra) = janela.update(cx, |j, _, cx| j.sobreposta(solta, cx))? {
-                return guardar_foto(outra, caminho, cx);
+                return guardar_foto(outra, caminho, cx).await;
             }
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(10))
                 .await;
         }
     }
-    guardar_foto(janela.into(), caminho, cx)
+    guardar_foto(janela.into(), caminho, cx).await
 }
 
 #[cfg(feature = "foto")]
@@ -310,8 +312,26 @@ async fn esperar_a_janela(
 
 /// Pelo `AnyWindowHandle`: o `update` da própria janela segura a Janela, e desenhar precisa dela
 /// livre ("already being updated").
-#[cfg(feature = "foto")]
-fn guardar_foto(
+#[cfg(all(feature = "foto", target_os = "linux"))]
+async fn guardar_foto(
+    janela: gpui::AnyWindowHandle,
+    caminho: &std::path::Path,
+    cx: &mut gpui::AsyncApp,
+) -> gpui::Result<()> {
+    janela.update(cx, |_, window, _| window.refresh())?;
+    // O bastante para o quadro chegar ao monitor.
+    let espera = std::time::Duration::from_secs(2);
+    cx.background_executor().timer(espera).await;
+    let mut import = std::process::Command::new("import");
+    let deu = import.args(["-window", "root"]).arg(caminho).status()?;
+    if !deu.success() {
+        return Err(std::io::Error::other(format!("o ImageMagick saiu com {deu}")).into());
+    }
+    Ok(())
+}
+
+#[cfg(all(feature = "foto", not(target_os = "linux")))]
+async fn guardar_foto(
     janela: gpui::AnyWindowHandle,
     caminho: &std::path::Path,
     cx: &mut gpui::AsyncApp,

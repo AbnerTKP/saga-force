@@ -67,16 +67,17 @@ cat > "$t/abrir.sh" <<'FIM'
 # $1: o AppImage; $2: a foto. Abre, espera desenhar, tenta abrir outro e fecha.
 export HOME=$(mktemp -d) XDG_CONFIG_HOME= XDG_DATA_HOME=
 "$1" & pid=$!
+contar() { find "$HOME" -name registro.txt -exec cat {} +; }
 for _ in $(seq 60); do
   sleep 0.5
-  kill -0 $pid 2>/dev/null || { wait $pid; echo "fechou sozinho, com $?"; exit 1; }
+  kill -0 $pid 2>/dev/null || { wait $pid; echo "fechou sozinho, com $?"; contar; exit 1; }
   import -silent -window root "$2" && [ "$(identify -format %k "$2")" -gt 50 ] && break
 done
 cores=$(identify -format %k "$2")
 echo "desenhou $cores cores"
-[ "$cores" -gt 50 ] || { kill $pid; exit 1; }
+contar
+[ "$cores" -gt 50 ] || { xwininfo -root -tree; kill $pid; exit 1; }
 timeout 10 "$1" || { echo "um segundo não saiu sozinho"; kill $pid; exit 1; }
-find "$HOME" -name registro.txt -exec cat {} +
 kill $pid
 FIM
 chmod +x "$t/abrir.sh"
@@ -95,7 +96,9 @@ FROM fedora:latest
 RUN dnf install -qy xorg-x11-server-Xvfb xorg-x11-xauth ImageMagick mesa-vulkan-drivers mesa-libgbm libdrm libva \
   alsa-lib fontconfig libX11 libXext libXfixes libXdamage libXrandr libXcomposite libXtst libX11-xcb libxcb \
   libwayland-client glib2 libv4l google-noto-sans-vf-fonts procps-ng util-linux \
-  sway grim dbus-daemon pipewire wireplumber xdg-desktop-portal xdg-desktop-portal-wlr && dnf clean all -q
+  sway grim dbus-daemon pipewire wireplumber xdg-desktop-portal xdg-desktop-portal-wlr libcap && dnf clean all -q
+# Ele pede prioridade ao sistema, e num contêiner isso basta para não abrir.
+RUN setcap -r "$(command -v sway)"
 FIM
 docker run --rm --network none -e ZED_ALLOW_EMULATED_GPU -e APPIMAGE_EXTRACT_AND_RUN=1 \
   -v "$PWD/pacote:/pacote:ro" -v "$fotos:/fotos" -v "$t/abrir.sh:/abrir.sh:ro" fedora-de-mesa \
@@ -144,6 +147,7 @@ done
 echo "desenhou ${cores:-nenhuma} cores"
 [ "${cores:-0}" -gt 50 ] || { echo "o app não apareceu"; erro=1; }
 kill -0 $pid 2>/dev/null && kill $pid
+find "$HOME" -name registro.txt -exec cat {} +
 [ $erro = 0 ] || for f in sway pipewire wireplumber portal-wlr portal app; do echo "--- $f"; tail -40 /tmp/$f.txt; done
 exit $erro
 FIM

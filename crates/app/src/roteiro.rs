@@ -48,7 +48,7 @@ pub async fn seguir(
             }
             "foto" => {
                 desenhar(janela, cx)?;
-                crate::guardar_foto(janela, Path::new(resto), cx)?;
+                crate::guardar_foto(janela, Path::new(resto), cx).await?;
             }
             "janela" => {
                 let tamanho = size(onde.x, onde.y);
