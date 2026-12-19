@@ -64,12 +64,16 @@ jobs:
     # A mais velha que ainda serve: o programa abre em toda distribuição com a glibc dela ou mais nova.
     runs-on: ubuntu-22.04
     timeout-minutes: 90
+    env: { CC: clang-21, CXX: clang++-21, LIBCLANG_PATH: /usr/lib/llvm-21/lib }
     steps:
       - uses: actions/checkout@v4
       - name: Bibliotecas de compilar
         run: |
+          # A libwebrtc pronta traz a biblioteca de C++ dela, que só um clang novo entende.
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/llvm.asc > /dev/null
+          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-21 main" | sudo tee /etc/apt/sources.list.d/llvm.list
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends clang libasound2-dev libfontconfig-dev libglib2.0-dev \
+          sudo apt-get install -yq --no-install-recommends clang-21 libclang-21-dev libasound2-dev libfontconfig-dev libglib2.0-dev \
             libgbm-dev libdrm-dev libva-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb1-dev \
             libx11-dev libxext-dev libxfixes-dev libxdamage-dev libxrandr-dev libxcomposite-dev libxtst-dev \
             libxdo-dev libv4l-dev libvulkan-dev pkg-config 2>&1 | tail -20 | tee -a "$RUNNER_TEMP/registro.txt"
