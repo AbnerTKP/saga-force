@@ -157,8 +157,10 @@ impl Musica {
     fn conferir(&mut self, cx: &mut Context<Self>) {
         let chamada = self.chamada.read(cx);
         let sala = chamada.sala.clone();
-        // Quem está voltando à call não toca: ao voltar, pega a música no ponto em que ela estiver.
-        let dentro = chamada.estado.situacao == Situacao::Dentro;
+        // Numa conexão que pisca, a música segue: calá-la a pararia para a call inteira. Quem cai de vez
+        // não toca, e ao voltar a pega no ponto em que ela estiver.
+        let situacao = &chamada.estado.situacao;
+        let dentro = matches!(situacao, Situacao::Dentro | Situacao::Voltando);
         let tocador = chamada.estado.musica.clone();
         self.perguntar_de_fora(sala.as_ref(), cx);
         let eu = self.dados.read(cx).minha_identidade();
