@@ -1,0 +1,49 @@
+//! O que a call faz quando não há call: nada pode travar nem quebrar.
+
+use call::{Aparelhos, Call, Situacao};
+use std::time::{Duration, Instant};
+
+#[tokio::test]
+async fn servidor_que_nao_responde_vira_aviso_e_nao_trava() {
+    let call = Call::nova(Aparelhos::DeMentira).unwrap();
+    let mut estado = call.estado();
+    call.entrar("ws://127.0.0.1:9", "um token qualquer");
+    let chegou = tokio::time::timeout(
+        Duration::from_secs(30),
+        estado.wait_for(|e| e.situacao == Situacao::Fora && e.aviso.is_some()),
+    );
+    let aviso = chegou
+        .await
+        .expect("desistiu a tempo")
+        .unwrap()
+        .aviso
+        .clone()
+        .unwrap();
+    assert!(aviso.starts_with("Não consegui entrar na call"), "{aviso}");
+}
+
+#[tokio::test]
+async fn fora_da_call_os_controles_so_guardam_a_escolha() {
+    let call = Call::nova(Aparelhos::DeMentira).unwrap();
+    let mut estado = call.estado();
+    assert!(estado.borrow().microfone);
+    call.assistir(Some("u2".into()));
+    call.parar_de_transmitir();
+    call.sair();
+    call.surdo(true);
+    estado.wait_for(|e| e.surdo).await.unwrap();
+    // Abrir o microfone devolve o som junto, como na Saga.
+    call.microfone(true);
+    let e = estado.wait_for(|e| !e.surdo).await.unwrap().clone();
+    assert!(e.microfone && e.pessoas.is_empty() && e.assistindo.is_none());
+}
+
+#[test]
+fn fechar_no_meio_da_entrada_nao_prende_a_janela() {
+    let mut call = Call::nova(Aparelhos::DeMentira).unwrap();
+    call.entrar("ws://127.0.0.1:9", "um token qualquer");
+    let comeco = Instant::now();
+    call.encerrar();
+    assert!(comeco.elapsed() < Duration::from_secs(5));
+    call.microfone(false);
+}
