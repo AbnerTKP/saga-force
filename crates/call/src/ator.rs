@@ -96,6 +96,8 @@ struct Vendo {
 struct SalaAberta {
     room: Room,
     voz: Option<LocalAudioTrack>,
+    /// Como eu deixei a minha voz. Muda sem ter sido eu, foi um moderador.
+    aberta: bool,
     _tom: Option<Tarefa>,
     tela: Option<Transmissao>,
     camera: Option<Transmissao>,
@@ -298,6 +300,7 @@ impl Ator {
         let mut sala = SalaAberta {
             room,
             voz: None,
+            aberta: self.aberta(),
             _tom: tom,
             tela: None,
             camera: None,
@@ -311,7 +314,7 @@ impl Ator {
             falando: HashSet::new(),
             conexao: None,
         };
-        match sala.publicar_voz(voz, self.microfone && !self.surdo).await {
+        match sala.publicar_voz(voz).await {
             Ok(faixa) => {
                 let eu = sala.room.local_participant();
                 let diario = anotar_faixa("minha voz".into(), LocalTrack::Audio(faixa.clone()));
@@ -323,6 +326,12 @@ impl Ator {
             }
         }
         self.sala = Some(sala);
+    }
+
+    /// Se a minha voz deve estar saindo. Sem microfone, os outros veem o risco em vez de achar que
+    /// estou calado.
+    fn aberta(&self) -> bool {
+        self.microfone && !self.surdo && self.sem_microfone.is_none()
     }
 
     async fn fechar(&mut self) {
@@ -615,16 +624,22 @@ impl Ator {
 
     /// Põe a sala de acordo com o que a pessoa escolheu: o que chega, o que toca, o microfone.
     fn acertar(&mut self) {
+        let aberta = self.aberta();
         let Some(sala) = &mut self.sala else { return };
 
-        let aberto = self.microfone && !self.surdo;
-        if let Some(voz) = &sala.voz
-            && voz.is_muted() == aberto
-        {
-            if aberto { voz.unmute() } else { voz.mute() }
+        if let Some(voz) = &sala.voz {
+            if sala.aberta != aberta {
+                sala.aberta = aberta;
+                if aberta { voz.unmute() } else { voz.mute() }
+            } else if aberta && voz.is_muted() {
+                // Abrir de novo aqui desfaria a moderação. Quem abre é a pessoa, no botão dela.
+                sala.aberta = false;
+                self.microfone = false;
+                self.aviso = Some("Um moderador desligou o seu microfone.".into());
+            }
         }
         if let Some(microfone) = &self.aparelho {
-            microfone.falar(aberto);
+            microfone.falar(self.microfone && !self.surdo);
         }
         let volume = |som, dono: &str| {
             if self.surdo {
@@ -775,7 +790,7 @@ impl Ator {
                 Pessoa {
                     nome: eu.name(),
                     eu: true,
-                    mudo: !self.microfone || self.surdo || sala.voz.is_none(),
+                    mudo: !self.aberta() || sala.voz.is_none(),
                     surdo: self.surdo,
                     falando: sala.falando.contains(&identidade),
                     transmitindo: sala.tela.is_some(),
@@ -833,13 +848,9 @@ impl SalaAberta {
         }
     }
 
-    async fn publicar_voz(
-        &mut self,
-        voz: NativeAudioSource,
-        aberto: bool,
-    ) -> Result<LocalAudioTrack, String> {
+    async fn publicar_voz(&mut self, voz: NativeAudioSource) -> Result<LocalAudioTrack, String> {
         let faixa = LocalAudioTrack::create_audio_track("microfone", RtcAudioSource::Native(voz));
-        if !aberto {
+        if !self.aberta {
             faixa.mute();
         }
         let opcoes = TrackPublishOptions {
