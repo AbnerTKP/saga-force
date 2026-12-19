@@ -71,6 +71,9 @@ pub struct Dados {
     pub aberto: Aberto,
     /// A conversa que está aberta, com quem é e se ainda se pode escrever.
     pub conversa: Option<ConversaAberta>,
+    /// A sala e o lugar das conversas em que eu estava, para voltar a eles.
+    sala_de_antes: Option<i64>,
+    conversas_de_antes: Option<Aberto>,
     pub erro_da_rede: Option<String>,
     /// Falso até as salas deste servidor chegarem.
     pub carregou: bool,
@@ -115,6 +118,8 @@ impl Dados {
             amizades: Amizades::default(),
             aberto: Aberto::Nada,
             conversa: None,
+            sala_de_antes: None,
+            conversas_de_antes: None,
             erro_da_rede: None,
             carregou: false,
             status: ["ausente", "ocupado"]
@@ -309,6 +314,13 @@ impl Dados {
         if self.aberto == aberto {
             return;
         }
+        let nas_conversas = matches!(aberto, Aberto::Amigos | Aberto::Conversa(_));
+        if let Aberto::Sala(id) = self.aberto {
+            self.sala_de_antes = nas_conversas.then_some(id);
+        }
+        if nas_conversas {
+            self.conversas_de_antes = Some(aberto);
+        }
         self.aberto = aberto;
         self.conversa = match aberto {
             Aberto::Conversa(id) => {
@@ -348,14 +360,19 @@ impl Dados {
         );
     }
 
-    /// O quadrado das conversas: a que tem novidade, ou os amigos.
+    /// O quadrado das conversas: a que tem novidade, ou onde eu estava nelas.
     pub fn abrir_conversas(&mut self, cx: &mut Context<Self>) {
         if self.em_conversas() {
             return;
         }
         let nova = self.conversas.iter().find(|c| c.nao_lidas > 0);
-        let aberto = nova.map_or(Aberto::Amigos, |c| Aberto::Conversa(c.id));
-        self.abrir(aberto, cx);
+        let nova = nova.map(|c| Aberto::Conversa(c.id));
+        let ainda_ha = |aberto: &Aberto| match aberto {
+            Aberto::Conversa(id) => self.conversas.iter().any(|c| c.id == *id),
+            _ => true,
+        };
+        let antes = self.conversas_de_antes.filter(ainda_ha);
+        self.abrir(nova.or(antes).unwrap_or(Aberto::Amigos), cx);
     }
 
     /// A ordem nova aparece já, e o servidor fica sabendo.
@@ -375,21 +392,26 @@ impl Dados {
         cx.notify();
     }
 
-    /// Volta das conversas para a sala de texto em que se estava.
+    /// Volta das conversas para a sala em que se estava, ou abre a última de texto que se leu.
     pub fn abrir_salas(&mut self, cx: &mut Context<Self>) {
+        let antes = self.sala_de_antes.take();
         let guardada = self
             .servidor
             .grupo()
             .and_then(|g| self.da_conta()?.ultima_sala.get(&g).copied());
-        let id = guardada
-            .filter(|id| self.de_texto(*id))
+        let id = antes
+            .filter(|id| self.sala(*id).is_some())
+            .or_else(|| guardada.filter(|id| self.de_texto(*id)))
             .or_else(|| self.salas.iter().find(|s| !s.de_voz()).map(|s| s.id));
         self.abrir(id.map_or(Aberto::Nada, Aberto::Sala), cx);
     }
 
     pub fn trocar_servidor(&mut self, id: i64, cx: &mut Context<Self>) {
         if self.servidor.grupo() == Some(id) && self.carregou {
-            return self.abrir_salas(cx);
+            if !matches!(self.aberto, Aberto::Sala(_)) {
+                self.abrir_salas(cx);
+            }
+            return;
         }
         self.servidor.no_servidor(Some(id));
         self.esvaziar();
@@ -409,6 +431,7 @@ impl Dados {
         self.do_grupo = None;
         self.aberto = Aberto::Nada;
         self.conversa = None;
+        self.sala_de_antes = None;
     }
 
     /// Pergunta de novo quem eu sou e de quais servidores faço parte.
