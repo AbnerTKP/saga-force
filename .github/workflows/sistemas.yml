@@ -35,7 +35,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -59,6 +59,15 @@ jobs:
           node ferramentas/ensaiar-troca.mjs "$RUNNER_TEMP/saga/server" 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
       - if: always()
         run: ferramentas/contar.sh servidor ${{ job.status }}
+      # Mesmo quando falha: o que já compilou não se compila, nem se paga, outra vez.
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: servidor-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   linux:
     if: github.ref != 'refs/heads/mac'
@@ -78,7 +87,7 @@ jobs:
             libgbm-dev libdrm-dev libva-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb1-dev \
             libx11-dev libxext-dev libxfixes-dev libxdamage-dev libxrandr-dev libxcomposite-dev libxtst-dev \
             libxdo-dev libv4l-dev libvulkan-dev pkg-config 2>&1 | tail -20 | tee -a "$RUNNER_TEMP/registro.txt"
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -123,6 +132,15 @@ jobs:
           retention-days: 30
       - if: always()
         run: ferramentas/contar.sh linux ${{ job.status }}
+      # Mesmo quando falha: o que já compilou não se compila, nem se paga, outra vez.
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: linux-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   mac:
     if: github.ref == 'refs/heads/mac' || startsWith(github.ref, 'refs/tags/')
@@ -130,7 +148,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -146,6 +164,15 @@ jobs:
         with: { name: mac, path: "pacote/*/SAGA-FORCE-*.dmg", retention-days: 30 }
       - if: always()
         run: ferramentas/contar.sh mac ${{ job.status }}
+      # Mesmo quando falha: o que já compilou não se compila, nem se paga, outra vez.
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: mac-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   windows:
     if: startsWith(github.ref, 'refs/tags/')
