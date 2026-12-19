@@ -20,12 +20,24 @@ export ZED_ALLOW_EMULATED_GPU=1
 falhas=0
 diz() { echo "### $*"; }
 falhou() { echo "ERRO: $*"; falhas=$((falhas + 1)); }
+# Faz a imagem $1 com a receita que vem pela entrada. Duas vezes, porque um pacote que não baixou não diz
+# nada do app.
+montar() {
+  local receita
+  receita=$(cat)
+  for _ in 1 2; do
+    docker build -t "$1" - <<< "$receita" > "$t/imagem.txt" 2>&1 && return
+  done
+  tail -25 "$t/imagem.txt"
+  df -h / | tail -1
+  falhou "a imagem $1"
+}
 na_tela() { xvfb-run -a -s "-screen 0 1280x800x24" "$@"; }
 
 diz "as telas"
 cargo build --locked -p saga-force --features foto
 app=$PWD/target/debug/saga-force
-docker build -q -t ubuntu-de-mesa - <<'FIM'
+montar ubuntu-de-mesa <<'FIM'
 FROM ubuntu:24.04
 RUN apt-get update -q && apt-get install -yq --no-install-recommends xvfb xauth x11-utils imagemagick mesa-vulkan-drivers \
   libasound2t64 libfontconfig1 libglib2.0-0t64 libgbm1 libdrm2 libva2 libva-drm2 libwayland-client0 libx11-xcb1 \
@@ -116,7 +128,7 @@ diz "a captura da tela, no X11"
 na_tela timeout 120 cargo test --locked -p call --lib a_tela_chega -- --ignored --nocapture || falhou "a captura no X11"
 
 diz "o AppImage num Fedora"
-docker build -q -t fedora-de-mesa - <<'FIM'
+montar fedora-de-mesa <<'FIM'
 FROM fedora:latest
 RUN dnf install -qy xorg-x11-server-Xvfb xorg-x11-xauth ImageMagick mesa-vulkan-drivers mesa-libgbm libdrm libva \
   alsa-lib fontconfig libX11 libXext libXfixes libXdamage libXrandr libXcomposite libXtst libX11-xcb libxcb \
