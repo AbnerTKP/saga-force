@@ -204,7 +204,8 @@ impl Janela {
     /// conseguir conversar.
     fn aposentar_a_saga(&mut self, cx: &mut Context<Self>) {
         let dentro = matches!(self.tela, Tela::Casa(_));
-        if dentro && self.atualiza.read(cx).servidor_novo && !self.aposentou {
+        // A bancada, contra um servidor novo, tiraria a Saga de verdade de quem a roda.
+        if dentro && self.no_cofre() && self.atualiza.read(cx).servidor_novo && !self.aposentou {
             self.aposentou = true;
             cx.background_spawn(async { sistema::aposentar_a_saga() })
                 .detach();
