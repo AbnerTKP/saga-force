@@ -34,6 +34,9 @@ impl Membros {
         let cargo = m.cargo.as_ref().map_or("Sem cargo", |c| &c.nome);
         let jogo = m.atividade.as_ref();
         let mut sobre = format!("{} — {cargo}", m.nome);
+        if self.comum.na_voz(&Pessoa::from(m).identidade, cx) {
+            sobre += " · na voz agora";
+        }
         if let Some(jogo) = jogo {
             sobre += &format!(" · jogando {}", jogo.nome);
         }

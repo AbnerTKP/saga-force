@@ -68,6 +68,8 @@ struct Ocupante {
     surdo: bool,
     camera: bool,
     live: bool,
+    /// Fui eu que o movi, e ele ainda não chegou.
+    chegando: bool,
 }
 
 struct CartaoDaLive {
@@ -102,6 +104,35 @@ impl Lateral {
 
     fn gente(&self, sala: &Sala, cx: &App) -> Vec<Ocupante> {
         let dados = self.comum.dados.read(cx);
+        let mut gente = self.gente_de_agora(sala, cx);
+        gente.retain(|o| {
+            let vai = dados.indo_para(&o.pessoa.identidade);
+            vai.is_none_or(|vai| vai == sala.id)
+        });
+        for (quem, nome) in dados.chegando(sala.id) {
+            if gente.iter().any(|o| o.pessoa.identidade == quem) {
+                continue;
+            }
+            gente.push(Ocupante {
+                pessoa: dados.pessoa(quem).unwrap_or_else(|| Pessoa {
+                    identidade: quem.into(),
+                    conta: conta_da_identidade(quem),
+                    nome: nome.into(),
+                    ..Default::default()
+                }),
+                falando: false,
+                mudo: false,
+                surdo: false,
+                camera: false,
+                live: false,
+                chegando: true,
+            });
+        }
+        gente
+    }
+
+    fn gente_de_agora(&self, sala: &Sala, cx: &App) -> Vec<Ocupante> {
+        let dados = self.comum.dados.read(cx);
         let chamada = self.comum.chamada.read(cx);
         if chamada.na_sala(sala.id) && !chamada.estado.pessoas.is_empty() {
             // Da sala em que estou, quem sabe primeiro é a call.
@@ -119,6 +150,7 @@ impl Lateral {
                     surdo: p.surdo,
                     camera: p.camera,
                     live: p.transmitindo,
+                    chegando: false,
                 })
                 .collect();
         }
@@ -130,6 +162,7 @@ impl Lateral {
                 surdo: p.surdo,
                 camera: p.camera,
                 live: p.screen,
+                chegando: false,
             })
             .collect()
     }
@@ -255,7 +288,11 @@ impl Lateral {
                     s.bg(rgba(TENUE)).border_color(rgb(tema::ACENTO))
                 })
                 .on_drop(cx.listener(move |this, quem: &PessoaNaMao, _, cx| {
-                    if quem.sala != id {
+                    let eu = this.comum.dados.read(cx).minha_conta();
+                    if quem.sala == id {
+                    } else if quem.conta == eu {
+                        this.comum.clicar_na_sala(id, cx);
+                    } else {
                         this.comum.mover(quem.conta, quem.nome.clone(), id, cx);
                     }
                 }))
@@ -313,9 +350,11 @@ impl Lateral {
     fn ocupante(&self, o: &Ocupante, sala: i64, dados: &Dados, cx: &Context<Self>) -> AnyElement {
         let p = &o.pessoa;
         let (perfil, menu) = (p.clone(), p.clone());
-        let pode_mover = p
-            .conta
-            .filter(|c| dados.posso_sobre(Permissao::MoverPessoas, *c, p.cargo.as_ref()));
+        // Arrastar a si mesmo é só trocar de sala.
+        let pode_mover = p.conta.filter(|c| {
+            *c == dados.minha_conta()
+                || dados.posso_sobre(Permissao::MoverPessoas, *c, p.cargo.as_ref())
+        });
         let id = SharedString::from(format!("{sala}:{}", p.identidade));
         let live = o.live;
         let dono = p.identidade.clone();
@@ -336,6 +375,7 @@ impl Lateral {
                 tema::TEXTO_APAGADO
             }))
             .hover(|s| s.bg(rgb(tema::REALCE)).text_color(rgb(tema::TEXTO)))
+            .when(o.chegando, |d| d.opacity(0.5))
             .when(!live, |d| {
                 d.tooltip(dica(format!(
                     "{} — clique para o perfil, botão direito para as opções",
@@ -542,12 +582,13 @@ impl Lateral {
             .iter()
             .find(|o| o.pessoa.identidade == c.dono && o.live)?;
         let plateia = if self.comum.chamada.read(cx).na_sala(c.sala) {
-            self.comum.chamada.read(cx).plateia(&c.dono).len()
+            self.comum.chamada.read(cx).plateia(&c.dono)
         } else {
             let todos = sala.participants.iter();
             todos
                 .filter(|p| p.assistindo.as_deref() == Some(&c.dono))
-                .count()
+                .map(|p| p.name.clone())
+                .collect()
         };
         let na_live = self.na_live(&c.dono, c.sala, cx);
         let (identidade, onde) = (c.dono.clone(), c.sala);
@@ -598,7 +639,20 @@ impl Lateral {
                                         .text_color(rgb(tema::TEXTO_FORTE))
                                         .child(dono.pessoa.nome.clone()),
                                 )
-                                .child(explica(plateia_em_texto(plateia)).text_size(px(12.))),
+                                .child(
+                                    div()
+                                        .id("plateia-do-cartao")
+                                        .child(
+                                            explica(plateia_em_texto(plateia.len()))
+                                                .text_size(px(12.)),
+                                        )
+                                        .when(!plateia.is_empty(), |d| {
+                                            d.tooltip(dica(format!(
+                                                "Assistindo: {}",
+                                                plateia.join(", ")
+                                            )))
+                                        }),
+                                ),
                         ),
                 )
                 .map(|d| match na_live {
@@ -963,7 +1017,7 @@ impl Lateral {
         let (texto, cor) = match chamada.estado.situacao {
             Situacao::Dentro => ("Voz conectada", tema::VERDE_TEXTO),
             Situacao::Voltando => ("Reconectando…", tema::AMBAR),
-            Situacao::Fora if chamada.estado.caiu => ("Reconectando…", tema::AMBAR),
+            _ if chamada.voltando.is_some() => ("Reconectando…", tema::AMBAR),
             _ => ("Conectando…", tema::AMBAR),
         };
         let mut onde = sala.nome.clone();

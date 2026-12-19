@@ -14,14 +14,13 @@ use nucleo::{
 };
 use servidor::{Erro, Servidor};
 use som::{Saida, Som};
-use std::{
-    collections::HashMap,
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, time::Duration};
 
-/// Por quanto tempo se tenta voltar, e de quanto em quanto.
-const INSISTE: Duration = Duration::from_secs(30);
-const ENTRE_TENTATIVAS: Duration = Duration::from_secs(3);
+/// De quanto em quanto se tenta voltar depois de cair: as primeiras vezes depressa, e depois sem
+/// desistir, porque a internet de alguém pode demorar uma tarde.
+const LOGO: Duration = Duration::from_secs(3);
+const DEPOIS: Duration = Duration::from_secs(30);
+const DEPRESSA: u32 = 10;
 /// Quantos sons se soltam por entrada na sala sem o Berserk.
 pub const SONS_POR_ENTRADA: u32 = 5;
 
@@ -44,6 +43,10 @@ pub enum Cheia {
 pub enum NaCall {
     Entrei,
     Sai,
+    /// Caí, e voltei sozinho para esta sala.
+    Voltei(String),
+    /// Alguém entrou na sala em que estou.
+    Chegou(String),
     Recado(String),
     Erro(Erro),
 }
@@ -73,6 +76,8 @@ pub struct Chamada {
     /// Quem assistir assim que entrar.
     assistir: Option<String>,
     entrando: Option<Task<()>>,
+    /// Quantas vezes já se tentou voltar, desde que a call caiu.
+    pub voltando: Option<u32>,
     _ouve: Task<()>,
     _acompanha: Task<()>,
 }
@@ -125,6 +130,7 @@ impl Chamada {
             servidor: None,
             assistir: None,
             entrando: None,
+            voltando: None,
             _ouve: ouve,
             _acompanha: acompanha,
         }
@@ -258,37 +264,42 @@ impl Chamada {
         let antes = self.sala.replace(sala);
         self.servidor = Some(servidor);
         self.assistir = assistir;
-        self.pedir_cracha(antes, None, cx);
+        self.voltando = None;
+        self.pedir_cracha(antes, Duration::ZERO, cx);
     }
 
-    /// `ate` é até quando insistir: só a queda insiste.
-    fn pedir_cracha(
-        &mut self,
-        antes: Option<SalaDaVoz>,
-        ate: Option<Instant>,
-        cx: &mut Context<Self>,
-    ) {
+    /// Tenta de novo a sala de onde se caiu.
+    fn voltar(&mut self, cx: &mut Context<Self>) {
+        let vez = self.voltando.map_or(0, |v| v + 1);
+        self.voltando = Some(vez);
+        let espera = match vez {
+            0 => Duration::ZERO,
+            1..=DEPRESSA => LOGO,
+            _ => DEPOIS,
+        };
+        self.pedir_cracha(None, espera, cx);
+    }
+
+    fn pedir_cracha(&mut self, antes: Option<SalaDaVoz>, espera: Duration, cx: &mut Context<Self>) {
         let (Some(sala), Some(servidor)) = (&self.sala, &self.servidor) else {
             return;
         };
         let (id, mut servidor) = (sala.id, servidor.clone());
         servidor.no_servidor(Some(sala.servidor));
         self.entrando = Some(cx.spawn(async move |this, cx| {
-            let resposta = loop {
-                let pede = servidor.clone();
-                let resposta = cx.background_spawn(async move { pede.cracha(id) }).await;
-                // Só a falta de rede vale insistir: um "não pode" continua sendo "não pode".
-                let sem_rede = matches!(&resposta, Err(e) if e.codigo.is_none());
-                if sem_rede && ate.is_some_and(|ate| Instant::now() < ate) {
-                    cx.background_executor().timer(ENTRE_TENTATIVAS).await;
-                    continue;
-                }
-                break resposta;
-            };
+            if !espera.is_zero() {
+                cx.background_executor().timer(espera).await;
+            }
+            let resposta = cx
+                .background_spawn(async move { servidor.cracha(id) })
+                .await;
             let _ = this.update(cx, |this, cx| {
                 match resposta {
                     Ok(cracha) => this.call.entrar(&cracha.url, &cracha.token),
+                    // Um "não pode" continua sendo "não pode".
+                    Err(erro) if this.voltando.is_some() && erro.passa() => this.voltar(cx),
                     Err(erro) => {
+                        this.voltando = None;
                         // Recusado numa sala, continuo na outra em que já estava.
                         this.sala = antes.filter(|_| this.estado.situacao != Situacao::Fora);
                         cx.emit(NaCall::Erro(erro));
@@ -302,6 +313,7 @@ impl Chamada {
 
     pub fn sair(&mut self, cx: &mut Context<Self>) {
         self.entrando = None;
+        self.voltando = None;
         self.assistir = None;
         if self.sala.take().is_some() {
             cx.emit(NaCall::Sai);
@@ -345,8 +357,18 @@ impl Chamada {
         if agora.situacao == Situacao::Dentro && antes.situacao == Situacao::Entrando {
             self.soltos = 0;
             cx.emit(NaCall::Entrei);
+            let sala = self.sala.as_ref().filter(|_| self.voltando.is_some());
+            if let Some(sala) = sala {
+                cx.emit(NaCall::Voltei(sala.nome.clone()));
+            }
+            self.voltando = None;
         }
-        if let Some(aviso) = agora.aviso.clone().filter(|_| agora.aviso != antes.aviso) {
+        for quem in quem_chegou(&antes, agora) {
+            cx.emit(NaCall::Chegou(quem.nome.clone()));
+        }
+        // Enquanto se tenta voltar, cada tentativa que falha não é notícia.
+        let novo_aviso = agora.aviso != antes.aviso && self.voltando.is_none();
+        if let Some(aviso) = agora.aviso.clone().filter(|_| novo_aviso) {
             cx.emit(NaCall::Recado(aviso));
         }
         // Quem eu ia assistir só aparece um instante depois de eu entrar.
@@ -358,9 +380,11 @@ impl Chamada {
             self.call.assistir(Some(quem));
         }
         if agora.situacao == Situacao::Fora && antes.situacao != Situacao::Fora {
-            if agora.caiu && self.sala.is_some() {
-                self.assistir = antes.assistindo;
-                self.pedir_cracha(None, Some(Instant::now() + INSISTE), cx);
+            if self.sala.is_some() && (agora.caiu || self.voltando.is_some()) {
+                if antes.assistindo.is_some() {
+                    self.assistir = antes.assistindo;
+                }
+                self.voltar(cx);
             } else if self.sala.take().is_some() {
                 cx.emit(NaCall::Sai);
             }
@@ -371,5 +395,51 @@ impl Chamada {
     /// Sai da sala antes de a janela acabar, para ninguém ficar vendo um fantasma na call.
     pub fn encerrar(&mut self) {
         self.call.encerrar();
+    }
+}
+
+/// Quem entrou na sala em que eu já estava.
+fn quem_chegou<'a>(antes: &Estado, agora: &'a Estado) -> Vec<&'a Pessoa> {
+    let dentro = |e: &Estado| e.situacao == Situacao::Dentro;
+    if !dentro(antes) || !dentro(agora) {
+        return Vec::new();
+    }
+    let estava = |p: &&Pessoa| {
+        let mut todos = antes.pessoas.iter();
+        todos.any(|outro| outro.identidade == p.identidade)
+    };
+    let novos = agora.pessoas.iter().filter(|p| !p.eu && !estava(p));
+    novos.collect()
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn so_e_noticia_quem_chega_depois_de_mim() {
+        let call = |situacao, quem: &[&str]| Estado {
+            situacao,
+            pessoas: quem
+                .iter()
+                .map(|id| Pessoa {
+                    identidade: (*id).into(),
+                    nome: id.to_uppercase(),
+                    eu: *id == "eu",
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let nomes = |antes: &Estado, agora: &Estado| -> Vec<String> {
+            let chegaram = quem_chegou(antes, agora).into_iter();
+            chegaram.map(|p| p.nome.clone()).collect()
+        };
+        let so_eu = call(Situacao::Dentro, &["eu"]);
+        let cheia = call(Situacao::Dentro, &["eu", "a", "b"]);
+        assert_eq!(nomes(&so_eu, &cheia), ["A", "B"]);
+        assert!(nomes(&cheia, &so_eu).is_empty());
+        assert!(nomes(&call(Situacao::Entrando, &[]), &cheia).is_empty());
+        assert!(nomes(&call(Situacao::Voltando, &["eu"]), &cheia).is_empty());
     }
 }

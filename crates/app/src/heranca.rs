@@ -89,6 +89,7 @@ impl Heranca {
         if let Some(pouso) = self.json("minilive") {
             a.pouso_da_live = pouso;
         }
+        a.gente_na_call = self.texto("pessoasNaCall") == Some("1");
         a.preencher_a_live = self.texto("preencherDaLive") == Some("1");
         a.qualidade = self.texto("qualidade").and_then(|q| match q {
             "720p30" => Some(Qualidade::P720Q30),

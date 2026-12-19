@@ -125,7 +125,7 @@ impl Perfil {
 
     fn selos(&self, eu: bool, cx: &Context<Self>) -> impl IntoElement + use<> {
         let p = &self.pessoa;
-        let na_call = self.comum.chamada.read(cx).pessoa(&p.identidade).is_some();
+        let na_call = self.comum.na_voz(&p.identidade, cx);
         let fundo = u32::from_be_bytes([0x3a, 0x30, 0x31, 0xff]);
         div()
             .flex()

@@ -13,7 +13,11 @@ use nucleo::{
     salas::{Posicao, marcar_lido},
 };
 use servidor::{Erro, Servidor};
-use std::{collections::HashMap, path::PathBuf, time::Duration};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 /// O mesmo passo da Saga.
 const DAS_SALAS: Duration = Duration::from_secs(4);
@@ -73,6 +77,8 @@ pub struct Dados {
     pub status: &'static str,
     ausente: bool,
     pub atividade: Option<Atividade>,
+    /// Quem acabei de mover, até aparecer na sala nova.
+    a_caminho: HashMap<String, ACaminho>,
     ajustes: Ajustes,
     caminho: Option<PathBuf>,
     /// A última mensagem de cada conversa, para saber o que é novidade.
@@ -82,6 +88,13 @@ pub struct Dados {
     do_grupo: Option<Task<()>>,
     da_presenca: Option<Task<()>>,
     gravando: Option<Task<()>>,
+}
+
+/// O app de quem foi movido leva uns segundos para trocar de sala.
+struct ACaminho {
+    sala: i64,
+    nome: String,
+    ate: Instant,
 }
 
 impl EventEmitter<Aconteceu> for Dados {}
@@ -110,6 +123,7 @@ impl Dados {
                 .unwrap_or("online"),
             ausente: false,
             atividade: None,
+            a_caminho: HashMap::new(),
             ajustes,
             caminho,
             vistas: None,
@@ -230,6 +244,41 @@ impl Dados {
 
     pub fn sala(&self, id: i64) -> Option<&Sala> {
         self.salas.iter().find(|s| s.id == id)
+    }
+
+    /// Está em alguma sala de voz deste servidor.
+    pub fn na_voz(&self, identidade: &str) -> bool {
+        let mut todos = self.salas.iter().flat_map(|s| &s.participants);
+        todos.any(|p| p.identity == identidade)
+    }
+
+    /// Movi alguém: já aparece na sala nova, e se pergunta mais vezes até ele chegar de verdade.
+    pub fn mandei_para(&mut self, quem: String, nome: String, sala: i64, cx: &mut Context<Self>) {
+        let ate = Instant::now() + Duration::from_secs(15);
+        self.a_caminho.insert(quem, ACaminho { sala, nome, ate });
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            for espera in [0, 1500, 1500, 2000, 3000] {
+                let espera = Duration::from_millis(espera);
+                cx.background_executor().timer(espera).await;
+                let _ = this.update(cx, |this, cx| this.atualizar_salas(cx));
+            }
+        })
+        .detach();
+    }
+
+    /// Para que sala alguém está indo, se fui eu que o movi agora.
+    pub fn indo_para(&self, identidade: &str) -> Option<i64> {
+        self.a_caminho.get(identidade).map(|vai| vai.sala)
+    }
+
+    /// Quem está a caminho desta sala: a identidade e o nome.
+    pub fn chegando(&self, sala: i64) -> impl Iterator<Item = (&str, &str)> {
+        let todos = self
+            .a_caminho
+            .iter()
+            .filter(move |(_, vai)| vai.sala == sala);
+        todos.map(|(quem, vai)| (quem.as_str(), vai.nome.as_str()))
     }
 
     pub fn sala_aberta(&self) -> Option<&Sala> {
@@ -554,6 +603,15 @@ impl Dados {
         }
         let mut mudou = !self.carregou;
         mudou |= trocar(&mut self.salas, novas.rooms);
+        let (salas, agora) = (&self.salas, Instant::now());
+        self.a_caminho.retain(|quem, vai| {
+            let destino = salas.iter().find(|s| s.id == vai.sala);
+            let chegou =
+                destino.is_some_and(|s| s.participants.iter().any(|p| p.identity == *quem));
+            let espera = !chegou && agora < vai.ate;
+            mudou |= !espera;
+            espera
+        });
         mudou |= trocar(&mut self.categorias, novas.categorias);
         mudou |= trocar(&mut self.resumo, novas.amigos);
         let aberta = match self.aberto {

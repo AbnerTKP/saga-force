@@ -25,7 +25,7 @@ use gpui::{
     prelude::*, rgb,
 };
 use nucleo::{
-    protocolo::{Movimento, Sessao},
+    protocolo::{Movimento, Sala, Sessao},
     tema,
 };
 use servidor::Servidor;
@@ -226,6 +226,16 @@ impl Casa {
         cx: &mut Context<Self>,
     ) {
         match oque {
+            NaCall::Voltei(sala) => self.comum.recado(
+                Tipo::Info,
+                format!("A conexão caiu e você voltou para {sala}."),
+                cx,
+            ),
+            NaCall::Chegou(quem) => {
+                let texto = format!("{quem} entrou na sala.");
+                self.comum.recado(Tipo::Info, texto, cx);
+                self.comum.dados.update(cx, |d, cx| d.atualizar_salas(cx));
+            }
             NaCall::Recado(texto) => self.comum.recado(Tipo::Aviso, texto.clone(), cx),
             NaCall::Erro(erro) => {
                 let erro = erro.clone();
@@ -235,6 +245,20 @@ impl Casa {
             NaCall::Entrei | NaCall::Sai => {
                 self.comum.dados.update(cx, |d, cx| d.atualizar_salas(cx));
             }
+        }
+    }
+
+    /// Estou numa call, e é ela que se vê no meio.
+    fn no_palco(&self, cx: &App) -> bool {
+        let aberta = self.comum.dados.read(cx).sala_aberta();
+        aberta.is_some_and(Sala::de_voz) && self.comum.chamada.read(cx).sala.is_some()
+    }
+
+    fn mostra_gente(&self, cx: &App) -> bool {
+        if self.no_palco(cx) {
+            self.comum.dados.read(cx).ajustes().gente_na_call
+        } else {
+            self.gente_a_vista
         }
     }
 
@@ -260,7 +284,7 @@ impl Casa {
             _ => icones::TEXTO,
         };
         let nome = sala.map_or("Escolha uma sala", |s| &s.name);
-        let a_vista = self.gente_a_vista;
+        let a_vista = self.mostra_gente(cx);
         cabecalho()
             .child(icone(desenho, 20.).text_color(rgb(tema::TEXTO_APAGADO)))
             .child(div().flex_1().min_w_0().truncate().child(nome.to_owned()))
@@ -277,7 +301,14 @@ impl Casa {
                 )
                 .when(a_vista, |d| d.text_color(rgb(tema::TEXTO_FORTE)))
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.gente_a_vista = !this.gente_a_vista;
+                    if this.no_palco(cx) {
+                        this.comum.dados.update(cx, |d, cx| {
+                            let ajustes = d.ajustar(cx);
+                            ajustes.gente_na_call = !ajustes.gente_na_call;
+                        });
+                    } else {
+                        this.gente_a_vista = !this.gente_a_vista;
+                    }
                     cx.notify();
                 })),
             )
@@ -341,7 +372,7 @@ impl Render for Casa {
         }
         let dados = self.comum.dados.read(cx);
         let sem_servidor = dados.sessao.servidores.is_empty() && !dados.em_conversas();
-        let com_gente = self.gente_a_vista && !dados.em_conversas();
+        let com_gente = self.mostra_gente(cx) && !dados.em_conversas();
         div()
             .relative()
             .flex()
@@ -646,6 +677,13 @@ pub mod de_mentira {
                     comum.recado(Tipo::Sucesso, "Um recado embaixo dele", cx);
                 }
                 "registro" => crate::saga::registro(&comum, window, cx),
+                "cor" => {
+                    comum.abrir_config(crate::config::Pagina::Cargos, window, cx);
+                    let cartao = cx.new(|_| crate::config::EscolheCor::nova(0x4a8fe7));
+                    let onde = gpui::point(px(560.), px(330.));
+                    let camadas = comum.camadas.clone();
+                    camadas.update(cx, |c, cx| c.abrir_cartao(onde, cartao, window, cx));
+                }
                 _ if let Some(pagina) = crate::config::Pagina::da_foto(qual) => {
                     if qual == "cfg-atividade" {
                         comum.jogando.update(cx, |j, cx| j.de_mentira(cx));

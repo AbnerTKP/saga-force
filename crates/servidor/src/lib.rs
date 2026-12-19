@@ -31,6 +31,11 @@ impl Erro {
         self.codigo == Some(401)
     }
 
+    /// Faltou rede, ou o servidor está reiniciando: daqui a pouco pode dar certo.
+    pub fn passa(&self) -> bool {
+        self.codigo.is_none_or(|c| c == 429 || c >= 500)
+    }
+
     fn pela_metade() -> Self {
         Self {
             codigo: None,

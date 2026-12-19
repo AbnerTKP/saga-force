@@ -12,7 +12,7 @@ use crate::{
 use gpui::{AnyView, App, AppContext, Context, Entity, Pixels, Point, SharedString, Window};
 use nucleo::{
     pessoas::{Amizade, Pessoa},
-    protocolo::Cargo,
+    protocolo::{Cargo, identidade},
     salas::{ao_clicar, mover},
 };
 use servidor::{Acao, Erro, Quem, Servidor};
@@ -333,7 +333,9 @@ impl Comum {
             move |comum, (), cx| {
                 let destino = destino.unwrap_or_default();
                 comum.recado(Tipo::Sucesso, format!("{nome} foi para {destino}."), cx);
-                comum.dados.update(cx, |d, cx| d.atualizar_salas(cx));
+                comum.dados.update(cx, |d, cx| {
+                    d.mandei_para(identidade(conta), nome, sala, cx);
+                });
             },
             cx,
         );
@@ -355,17 +357,23 @@ impl Comum {
     pub fn pedir_amizade(&self, quem: Quem, cx: &mut App) {
         self.pedir(
             move |s| s.pedir_amizade(&quem),
-            |comum, (amigo, ja_e), cx| {
-                let nome = amigo.nome;
-                let texto = if ja_e {
-                    format!("{nome} já tinha te chamado: vocês agora são amigos.")
-                } else {
-                    format!("Pedido enviado para {nome}.")
-                };
-                comum.recado(Tipo::Sucesso, texto, cx);
-                comum.dados.update(cx, |d, cx| d.atualizar_amizades(cx));
-            },
+            |comum, (amigo, ja_e), cx| comum.pediu_amizade(&amigo.nome, ja_e, cx),
             cx,
         );
+    }
+
+    pub fn pediu_amizade(&self, nome: &str, ja_e: bool, cx: &mut App) {
+        let texto = if ja_e {
+            format!("{nome} já tinha te chamado: vocês agora são amigos.")
+        } else {
+            format!("Pedido enviado para {nome}.")
+        };
+        self.recado(Tipo::Sucesso, texto, cx);
+        self.dados.update(cx, |d, cx| d.atualizar_amizades(cx));
+    }
+
+    /// Está em alguma sala de voz que eu vejo.
+    pub fn na_voz(&self, identidade: &str, cx: &App) -> bool {
+        self.chamada.read(cx).pessoa(identidade).is_some() || self.dados.read(cx).na_voz(identidade)
     }
 }

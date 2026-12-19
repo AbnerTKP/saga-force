@@ -26,6 +26,8 @@ pub struct Ajustes {
     /// O volume de cada um, pela identidade. Quem não está aqui fica em 100%.
     pub volumes: BTreeMap<String, f32>,
     pub volumes_da_live: BTreeMap<String, f32>,
+    /// A lista de pessoas ao lado da call. Escondida, sobra espaço para as câmeras e a live.
+    pub gente_na_call: bool,
     /// Onde a live flutua sobre o chat.
     pub pouso_da_live: Pouso,
     /// A live cobre o quadro inteiro, cortando as bordas.
@@ -57,6 +59,7 @@ impl Default for Ajustes {
             contas: BTreeMap::new(),
             volumes: BTreeMap::new(),
             volumes_da_live: BTreeMap::new(),
+            gente_na_call: false,
             pouso_da_live: Pouso::default(),
             preencher_a_live: false,
             qualidade: None,
