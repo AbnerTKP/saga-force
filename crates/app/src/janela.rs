@@ -1,8 +1,10 @@
 //! A janela: a faixa do alto e, embaixo dela, a tela da vez.
 
 use crate::{
+    ajustes::{self, Ajustes},
     casa::{Casa, Saiu},
     entrar::{Entrou, TelaDeEntrar},
+    heranca::{self, Heranca},
     pecas::{Tom, botao, recado},
 };
 use call::{Aparelhos, Call};
@@ -13,7 +15,7 @@ use gpui::{
 use nucleo::{protocolo::Sessao, tema};
 use servidor::Servidor;
 use som::Saida;
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 /// A altura da faixa da Saga, para quem vier dela não estranhar.
 const FAIXA: f32 = 34.;
@@ -40,11 +42,13 @@ pub struct Janela {
     logo: Arc<Image>,
     endereco: String,
     tela: Tela,
+    /// O que a Saga deixou aqui, até alguém entrar.
+    heranca: Option<Heranca>,
     _ouve: Option<Subscription>,
     _tarefa: Option<Task<()>>,
     /// A pasta dos ajustes da bancada.
     #[cfg(feature = "foto")]
-    bancada: Option<Option<std::path::PathBuf>>,
+    bancada: Option<Option<PathBuf>>,
 }
 
 impl Janela {
@@ -54,6 +58,7 @@ impl Janela {
             logo: Arc::new(Image::from_bytes(ImageFormat::Png, logo)),
             endereco: endereco(),
             tela: Tela::Abrindo { erro: None },
+            heranca: None,
             _ouve: None,
             _tarefa: None,
             #[cfg(feature = "foto")]
@@ -88,16 +93,39 @@ impl Janela {
         format!("SAGA FORCE {}", self.endereco)
     }
 
-    /// Com uma sessão guardada, entra direto; sem ela, pede a conta.
+    fn pasta(&self) -> Option<PathBuf> {
+        #[cfg(feature = "foto")]
+        if let Some(pasta) = &self.bancada {
+            return pasta.clone();
+        }
+        ajustes::pasta()
+    }
+
+    fn caminho_dos_ajustes(&self) -> Option<PathBuf> {
+        Some(self.pasta()?.join(ajustes::ARQUIVO))
+    }
+
+    /// Com uma sessão guardada, entra direto. Na primeira vez, vale a da Saga; sem nenhuma, pede a
+    /// conta.
     fn abrir(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.tela = Tela::Abrindo { erro: None };
         let guardada = cx.read_credentials(&self.cofre());
+        // Depois da primeira vez há um arquivo de ajustes, e o que a Saga guardou já não manda: quem
+        // saiu da conta aqui não volta a entrar por ela.
+        let primeira = self.caminho_dos_ajustes().is_some_and(|c| !c.exists());
+        let da_saga = heranca::pasta_da_saga().filter(|_| primeira);
+        let da_saga = cx.background_spawn(async move { Heranca::procurar(&da_saga?) });
         self._tarefa = Some(cx.spawn_in(window, async move |this, cx| {
             let token = guardada.await.ok().flatten();
             let token = token.and_then(|(_, t)| String::from_utf8(t).ok());
-            let _ = this.update_in(cx, |this, window, cx| match token {
-                Some(token) => this.conferir(token, window, cx),
-                None => this.pedir_conta(None, window, cx),
+            let da_saga = da_saga.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let token = token.or_else(|| Some(da_saga.as_ref()?.sessao()?.to_owned()));
+                this.heranca = da_saga;
+                match token {
+                    Some(token) => this.conferir(token, window, cx),
+                    None => this.pedir_conta(None, window, cx),
+                }
             });
         }));
         cx.notify();
@@ -109,10 +137,17 @@ impl Janela {
             let pergunta = servidor.clone();
             let resposta = cx.background_spawn(async move { pergunta.eu() }).await;
             let _ = this.update_in(cx, |this, window, cx| match resposta {
-                Ok(sessao) => this.mostrar_a_casa(servidor, sessao, window, cx),
+                Ok(sessao) => {
+                    if this.heranca.is_some() {
+                        this.lembrar(&token, &sessao, cx);
+                    }
+                    this.mostrar_a_casa(servidor, sessao, window, cx);
+                }
                 Err(erro) if erro.sessao_caiu() => {
                     this.esquecer(cx);
-                    this.pedir_conta(Some(erro.texto), window, cx);
+                    // A sessão velha era a da Saga: aqui ninguém saiu de conta nenhuma.
+                    let erro = this.heranca.is_none().then_some(erro.texto);
+                    this.pedir_conta(erro, window, cx);
                 }
                 // Sem rede a sessão continua boa: pedir a senha de novo seria à toa.
                 Err(erro) => {
@@ -129,22 +164,52 @@ impl Janela {
     fn pedir_conta(&mut self, erro: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let servidor = Servidor::novo(&self.endereco);
         let logo = self.logo.clone();
-        let tela = cx.new(|cx| TelaDeEntrar::nova(logo, servidor, erro, window, cx));
+        let quem = match &self.heranca {
+            Some(h) => h.apelido().unwrap_or_default().to_owned(),
+            None => {
+                let caminho = self.caminho_dos_ajustes();
+                caminho
+                    .map(|c| Ajustes::ler(&c).apelido)
+                    .unwrap_or_default()
+            }
+        };
+        let tela = cx.new(|cx| TelaDeEntrar::nova(logo, servidor, &quem, erro, window, cx));
         self._ouve =
             Some(
                 cx.subscribe_in(&tela, window, |this, _, entrou: &Entrou, window, cx| {
-                    if let Some(token) = entrou.sessao.token.as_ref().filter(|_| this.no_cofre()) {
-                        let nome = &entrou.sessao.eu.nome;
-                        let guarda = cx.write_credentials(&this.cofre(), nome, token.as_bytes());
-                        // Sem cofre, a pessoa só terá de entrar de novo da próxima vez.
-                        cx.background_spawn(async move { drop(guarda.await) })
-                            .detach();
+                    if let Some(token) = &entrou.sessao.token {
+                        this.lembrar(token, &entrou.sessao, cx);
                     }
                     this.mostrar_a_casa(entrou.servidor.clone(), entrou.sessao.clone(), window, cx);
                 }),
             );
         self.tela = Tela::Entrar(tela);
         cx.notify();
+    }
+
+    /// Guarda a sessão no cofre do sistema. Sem cofre, a pessoa só terá de entrar de novo da próxima
+    /// vez.
+    fn lembrar(&self, token: &str, sessao: &Sessao, cx: &Context<Self>) {
+        if self.no_cofre() {
+            let guarda = cx.write_credentials(&self.cofre(), &sessao.eu.nome, token.as_bytes());
+            cx.background_spawn(async move { drop(guarda.await) })
+                .detach();
+        }
+    }
+
+    /// Os ajustes de quem entrou: os daqui, ou os da Saga na primeira vez.
+    fn preparar_ajustes(&mut self, sessao: &Sessao) {
+        let Some(caminho) = self.caminho_dos_ajustes() else {
+            return;
+        };
+        let mut ajustes = match self.heranca.take() {
+            Some(h) => h.ajustes(sessao.eu.id),
+            None => Ajustes::ler(&caminho),
+        };
+        ajustes.apelido.clone_from(&sessao.eu.apelido);
+        if let Err(erro) = ajustes.gravar(&caminho) {
+            eprintln!("os ajustes não foram guardados: {erro}");
+        }
     }
 
     fn mostrar_a_casa(
@@ -154,12 +219,14 @@ impl Janela {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (saida, pasta) = (Saida::nova(), crate::ajustes::pasta());
+        self.preparar_ajustes(&sessao);
+        let (saida, pasta) = (Saida::nova(), self.pasta());
         let aparelhos = Aparelhos::DoComputador(saida.clone());
         #[cfg(feature = "foto")]
-        let (aparelhos, saida, pasta) = match &self.bancada {
-            Some(pasta) => (Aparelhos::DeMentira, Saida::muda(), pasta.clone()),
-            None => (aparelhos, saida, pasta),
+        let (aparelhos, saida) = if self.bancada.is_some() {
+            (Aparelhos::DeMentira, Saida::muda())
+        } else {
+            (aparelhos, saida)
         };
         let call = match Call::nova(aparelhos) {
             Ok(call) => call,
@@ -340,7 +407,7 @@ impl Janela {
     /// som de quem a roda.
     pub fn da_bancada(
         sessao: Option<String>,
-        pasta: Option<std::path::PathBuf>,
+        pasta: Option<PathBuf>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -357,6 +424,7 @@ impl Janela {
     /// A janela com uma tela inventada, sem rede nem cofre.
     pub fn de_mentira(qual: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut janela = Self::vazia();
+        janela.bancada = Some(None);
         match qual {
             "abrindo" => {}
             "sem-rede" => {

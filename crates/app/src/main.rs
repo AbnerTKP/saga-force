@@ -18,6 +18,7 @@ mod dialogos;
 mod entrar;
 mod escolha;
 mod gifs;
+mod heranca;
 mod icones;
 mod imagem;
 mod imagens;

@@ -57,6 +57,7 @@ impl TelaDeEntrar {
     pub fn nova(
         logo: Arc<Image>,
         servidor: Servidor,
+        quem: &str,
         erro: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -74,6 +75,10 @@ impl TelaDeEntrar {
             })
         });
         apelido.focus_handle(cx).focus(window, cx);
+        if !quem.is_empty() {
+            apelido.update(cx, |c, cx| c.por(quem, cx));
+            senha.focus_handle(cx).focus(window, cx);
+        }
         let pergunta = servidor.clone();
         let manda = cx.background_spawn(async move { pergunta.manda_email() });
         Self {

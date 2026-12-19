@@ -69,7 +69,7 @@ impl Casa {
             pasta.as_ref().map(|p| p.join("imagens")),
             cx,
         );
-        let caminho = pasta.as_ref().map(|p| p.join("ajustes.json"));
+        let caminho = pasta.as_ref().map(|p| p.join(crate::ajustes::ARQUIVO));
         let dados = cx.new(|_| Dados::novo(servidor, sessao, caminho));
         let chamada = cx.new(|cx| Chamada::nova(call, saida, window, cx));
         let musica = {

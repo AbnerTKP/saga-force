@@ -104,7 +104,10 @@ impl Dados {
             conversa: None,
             erro_da_rede: None,
             carregou: false,
-            status: "online",
+            status: ["ausente", "ocupado"]
+                .into_iter()
+                .find(|s| *s == ajustes.status)
+                .unwrap_or("online"),
             ausente: false,
             atividade: None,
             ajustes,
@@ -633,6 +636,7 @@ impl Dados {
 
     pub fn escolher_status(&mut self, status: &'static str, cx: &mut Context<Self>) {
         self.status = status;
+        self.ajustar(cx).status = status.into();
         self.avisar_presenca(cx);
         cx.notify();
     }

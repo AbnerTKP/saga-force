@@ -16,6 +16,10 @@ use std::{
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ajustes {
+    /// Quem entrou por último, para o campo já vir preenchido.
+    pub apelido: String,
+    /// O estado que a pessoa escolheu: online, ausente ou ocupado.
+    pub status: String,
     /// Por conta, para duas pessoas no mesmo computador não dividirem as leituras.
     contas: BTreeMap<i64, DaConta>,
     /// O volume de cada um, pela identidade. Quem não está aqui fica em 100%.
@@ -45,6 +49,8 @@ pub struct Ajustes {
 impl Default for Ajustes {
     fn default() -> Self {
         Self {
+            apelido: String::new(),
+            status: "online".into(),
             contas: BTreeMap::new(),
             volumes: BTreeMap::new(),
             volumes_da_live: BTreeMap::new(),
@@ -113,6 +119,9 @@ impl Ajustes {
         self.contas.entry(conta).or_default()
     }
 }
+
+/// O nome do arquivo, dentro da pasta do app.
+pub const ARQUIVO: &str = "ajustes.json";
 
 /// A pasta do app, onde cada sistema espera que ela esteja.
 pub fn pasta() -> Option<PathBuf> {
