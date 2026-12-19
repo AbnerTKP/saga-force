@@ -100,7 +100,7 @@ impl Musica {
             let erro = match tocar(pedido, destino, &fonte, comecou).await {
                 Ok(()) => false,
                 Err(erro) => {
-                    eprintln!("música: {erro}");
+                    crate::diario::anotar(format!("a música não tocou: {erro}"));
                     true
                 }
             };

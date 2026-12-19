@@ -35,8 +35,8 @@ pub fn ligar() {
     anotar("abriu", crate::VERSAO);
 }
 
-/// O que o desenho da tela diz da placa de vídeo, e a call do que se passou nela. Sem isto, uma janela
-/// preta ou uma voz que não chega no computador de alguém não contaria por quê.
+/// O que o desenho da tela diz da placa de vídeo, e a call e o bot de música do que se passou neles. Sem
+/// isto, uma janela preta, uma voz que não chega ou uma música pulada não contaria por quê.
 struct DoDesenho {
     quantos: AtomicU32,
 }
@@ -54,13 +54,13 @@ impl log::Log for DoDesenho {
         let de = o_que.target();
         let desenho = ["gpui", "wgpu", "naga"].iter().any(|d| de.starts_with(d));
         let escolha_da_placa = de.ends_with("::wgpu_context");
-        da_call(o_que) || desenho && (o_que.level() <= log::Level::Warn || escolha_da_placa)
+        nosso(o_que) || desenho && (o_que.level() <= log::Level::Warn || escolha_da_placa)
     }
 
     fn log(&self, o_que: &log::Record) {
-        // A call já escolhe o que anota: quem se repete é o desenho.
+        // A call e o bot já escolhem o que anotam: quem se repete é o desenho.
         if self.enabled(o_que.metadata())
-            && (da_call(o_que.metadata())
+            && (nosso(o_que.metadata())
                 || self.quantos.fetch_add(1, Ordering::Relaxed) < DO_DESENHO_POR_VEZ)
         {
             anotar(o_que.target(), &o_que.args().to_string());
@@ -70,9 +70,9 @@ impl log::Log for DoDesenho {
     fn flush(&self) {}
 }
 
-/// O diário da nossa call. O do LiveKit tem outro nome, e não entra.
-fn da_call(o_que: &log::Metadata) -> bool {
-    o_que.target() == "call"
+/// O diário da nossa call e o do bot de música. O do LiveKit tem outro nome, e não entra.
+fn nosso(o_que: &log::Metadata) -> bool {
+    matches!(o_que.target(), "call" | "música")
 }
 
 /// O erro de uma conexão pode trazer o endereço inteiro, e nele o crachá de quem entrava.
@@ -156,6 +156,7 @@ mod testes {
         assert!(!entra("gpui::window", log::Level::Info));
         assert!(!entra("livekit::room", log::Level::Error));
         assert!(entra("call", log::Level::Info));
+        assert!(entra("música", log::Level::Info));
         assert!(!entra("call::ator", log::Level::Error));
         assert!(!entra("reqwest::connect", log::Level::Warn));
     }
