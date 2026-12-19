@@ -4,6 +4,7 @@
 mod ajustes;
 mod amigos;
 mod atividade;
+mod atualiza;
 mod camadas;
 mod campo;
 mod casa;
@@ -45,8 +46,10 @@ mod sobreposta;
 mod sons;
 mod soundboard;
 mod trilha;
+mod uma_so;
 mod voz;
 
+use futures::StreamExt;
 use gpui::{
     App, Bounds, KeyBinding, Pixels, Size, TitlebarOptions, WindowBounds, WindowOptions,
     prelude::*, px, size,
@@ -76,15 +79,28 @@ fn main() {
     #[cfg(not(feature = "foto"))]
     let roteiro: Option<std::path::PathBuf> = None;
     let visivel = foto.is_none() && roteiro.is_none();
-    // Um argumento que não se conhece não pode acabar numa janela à mostra.
-    assert!(
-        !visivel || std::env::args().len() == 1,
-        "não sei o que fazer com {:?}",
-        std::env::args().skip(1).collect::<Vec<_>>()
-    );
-
-    // Uma foto ou um ensaio não escreve no registro de quem usa o app.
+    let mut encolhido = false;
+    let mut unico = None;
+    // Uma foto não escreve no registro de quem usa o app, nem disputa o lugar com ele.
     if visivel {
+        let mut sair_do_computador = false;
+        for arg in std::env::args().skip(1) {
+            match arg.as_str() {
+                instalador::ENCOLHIDO => encolhido = true,
+                instalador::DESINSTALAR => sair_do_computador = true,
+                // Um argumento que não se conhece não pode acabar numa janela à mostra.
+                _ => panic!("não sei o que fazer com {arg:?}"),
+            }
+        }
+        unico = match uma_so::pegar(&nome_do_unico()) {
+            Some(unico) => Some(unico),
+            // O aberto já veio para a frente, e é ele que a pessoa tem de fechar.
+            None if sair_do_computador => return sistema::pedir_para_fechar(),
+            None => return,
+        };
+        if sair_do_computador {
+            return sistema::desinstalar();
+        }
         registro::ligar();
     }
     let app = gpui_platform::application().with_assets(icones::Icones);
@@ -107,8 +123,8 @@ fn main() {
                     appears_transparent: cfg!(windows),
                     ..Default::default()
                 }),
-                show: visivel,
-                focus: visivel,
+                show: visivel && !encolhido,
+                focus: visivel && !encolhido,
                 ..Default::default()
             },
             |window, cx| {
@@ -149,7 +165,16 @@ fn main() {
                     }
                 }
             }
-            let _ = (janela, cx, roteiro);
+            let _ = roteiro;
+            if encolhido {
+                let _ = janela.update(cx, |_, window, _| sistema::encolher(window, limites));
+            }
+            // Clicaram no ícone com o app já aberto: ele vem para a frente.
+            while let Some(unico) = &mut unico
+                && unico.chamaram.next().await.is_some()
+            {
+                let _ = janela.update(cx, |_, window, _| window.activate_window());
+            }
         })
         .detach();
 
@@ -159,10 +184,18 @@ fn main() {
             }
         })
         .detach();
-        if visivel {
+        if visivel && !encolhido {
             cx.activate(true);
         }
     });
+}
+
+/// Um ensaio tem o seu, para não chamar o app de verdade para a frente.
+fn nome_do_unico() -> String {
+    match sistema::ensaio() {
+        Some(pasta) => format!("{} {}", instalador::NOME, pasta.display()).replace('\\', "/"),
+        None => instalador::NOME.into(),
+    }
 }
 
 #[cfg(feature = "foto")]

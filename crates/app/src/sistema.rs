@@ -1,53 +1,158 @@
-//! O que só o sistema operacional sabe ou faz: abrir o app quando o computador liga.
+//! O que só o sistema operacional sabe ou faz: se o app está instalado, abrir com o computador, se
+//! trocar pela versão nova, vir encolhido.
+
+use gpui::{Bounds, Pixels, Window};
+use std::path::{Path, PathBuf};
 
 #[cfg(windows)]
-mod janelas {
-    use windows_registry::CURRENT_USER;
+use {crate::registro::anotar, instalador::Lugar};
 
-    const ONDE: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-    const NOME: &str = "SAGA FORCE";
+/// Como o servidor chama este sistema.
+pub const QUAL: &str = if cfg!(windows) {
+    "windows"
+} else if cfg!(target_os = "macos") {
+    "mac"
+} else {
+    "linux"
+};
 
-    /// O programa instalado. Uma versão de desenvolvimento não se põe para abrir sozinha.
-    fn instalado() -> Option<String> {
-        let caminho = std::env::current_exe().ok()?;
-        let em_teste = caminho.components().any(|c| c.as_os_str() == "target");
-        (!em_teste).then(|| format!("\"{}\" --encolhido", caminho.display()))
+/// Se o app se troca sozinho. No Mac e no Linux, quem põe a versão nova no lugar é a pessoa.
+pub const SE_TROCA: bool = cfg!(windows);
+
+/// Num ensaio, a pasta em que tudo acontece: a instalação, os dados e a Saga de mentira.
+pub fn ensaio() -> Option<PathBuf> {
+    if cfg!(feature = "foto") {
+        std::env::var_os("SAGA_FORCE_ENSAIO").map(PathBuf::from)
+    } else {
+        None
     }
+}
 
-    pub fn abre() -> Option<bool> {
-        let comando = instalado()?;
-        let guardado = CURRENT_USER.open(ONDE).and_then(|c| c.get_string(NOME));
-        Some(guardado.is_ok_and(|g| g == comando))
-    }
+#[cfg(windows)]
+fn lugar() -> Option<Lugar> {
+    let lugar = match ensaio() {
+        Some(pasta) => Lugar::de_ensaio(&pasta),
+        None => Lugar::deste_computador().ok()?,
+    };
+    lugar.sou_eu().then_some(lugar)
+}
 
-    pub fn abrir(liga: bool) -> Result<(), String> {
-        let comando = instalado().ok_or("só vale no app instalado")?;
-        let chave = CURRENT_USER.create(ONDE).map_err(|e| e.message())?;
-        if liga {
-            chave.set_string(NOME, comando).map_err(|e| e.message())
-        } else {
-            // Apagar o que não existe é já estar desligado.
-            let _ = chave.remove_value(NOME);
-            Ok(())
-        }
-    }
+/// Se este é o app que a pessoa instalou, e não uma cópia solta ou de desenvolvimento.
+pub fn instalado() -> bool {
+    #[cfg(windows)]
+    return lugar().is_some();
+    #[cfg(target_os = "macos")]
+    return std::env::current_exe().is_ok_and(|e| e.to_string_lossy().contains(".app/Contents/"));
+    #[cfg(not(any(windows, target_os = "macos")))]
+    std::env::var_os("APPIMAGE").is_some()
 }
 
 /// Se o app abre sozinho quando o computador liga. `None`: aqui não dá para saber, ou não vale.
 pub fn abre_com_o_sistema() -> Option<bool> {
     #[cfg(windows)]
-    return janelas::abre();
+    return Some(lugar()?.abre_com_o_sistema());
     #[cfg(not(windows))]
     None
 }
 
 pub fn abrir_com_o_sistema(liga: bool) -> Result<(), String> {
     #[cfg(windows)]
-    return janelas::abrir(liga);
+    {
+        let lugar = lugar().ok_or("só vale no app instalado")?;
+        lugar.abrir_com_o_sistema(liga).map_err(|e| e.to_string())
+    }
     #[cfg(not(windows))]
     {
         let _ = liga;
         Err("neste sistema ainda não dá".into())
+    }
+}
+
+/// Abre o instalador, que espera este app fechar antes de pôr o outro no lugar.
+pub fn trocar(instalador: &Path, reabrir: bool) -> Result<(), String> {
+    let mut comando = std::process::Command::new(instalador);
+    comando.args(["/S", "--updated", instalador::ESPERA]);
+    comando.arg(std::process::id().to_string());
+    if reabrir {
+        comando.arg("--force-run");
+    }
+    if let Some(pasta) = ensaio() {
+        comando.arg("--ensaio").arg(pasta);
+    }
+    comando.spawn().map(drop).map_err(|e| e.to_string())
+}
+
+/// Tira a Saga antiga do computador. Os dados dela ficam.
+pub fn aposentar_a_saga() {
+    #[cfg(windows)]
+    if let Some(lugar) = lugar() {
+        match lugar.aposentar_a_saga() {
+            Ok(true) => anotar("saga antiga", "saiu deste computador"),
+            Ok(false) => {}
+            Err(erro) => anotar("saga antiga", &format!("não saiu: {erro}")),
+        }
+    }
+}
+
+pub fn pedir_para_fechar() {
+    #[cfg(windows)]
+    instalador::dizer("O SAGA FORCE está aberto. Feche a janela dele e tente de novo.");
+}
+
+/// O que Aplicativos instalados chama. A pessoa já disse lá que quer tirar; aqui confirma-se uma vez.
+pub fn desinstalar() {
+    #[cfg(windows)]
+    {
+        let Some(lugar) = lugar() else { return };
+        let certeza = ensaio().is_some()
+            || instalador::perguntar(
+                "Tirar o SAGA FORCE deste computador?\n\nSua conta, as mensagens e os seus ajustes continuam guardados.",
+            );
+        if certeza && let Err(erro) = lugar.desinstalar() {
+            instalador::dizer(&format!("Não consegui tirar o SAGA FORCE: {erro}"));
+        }
+    }
+}
+
+/// Aberto pelo arranque do computador, o app vem encolhido e sem tomar o teclado: quem ligou a
+/// máquina ia fazer outra coisa. Ao clicar nele, abre do tamanho e no lugar de sempre.
+pub fn encolher(window: &Window, limites: Bounds<Pixels>) {
+    #[cfg(windows)]
+    {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use windows_sys::Win32::{
+            Foundation::RECT,
+            UI::WindowsAndMessaging::{
+                GetWindowPlacement, SW_SHOWMINNOACTIVE, SetWindowPlacement, WINDOWPLACEMENT,
+            },
+        };
+        let alca = HasWindowHandle::window_handle(window).map(|a| a.as_raw());
+        let Ok(RawWindowHandle::Win32(alca)) = alca else {
+            return;
+        };
+        let escala = window.scale_factor();
+        let em_pontos = |p: Pixels| (p.as_f32() * escala).round() as i32;
+        let mut lugar = WINDOWPLACEMENT {
+            length: size_of::<WINDOWPLACEMENT>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: a janela é nossa e está aberta; `lugar` diz o próprio tamanho.
+        unsafe {
+            GetWindowPlacement(alca.hwnd.get() as _, &mut lugar);
+            lugar.showCmd = SW_SHOWMINNOACTIVE as u32;
+            lugar.rcNormalPosition = RECT {
+                left: em_pontos(limites.left()),
+                top: em_pontos(limites.top()),
+                right: em_pontos(limites.right()),
+                bottom: em_pontos(limites.bottom()),
+            };
+            SetWindowPlacement(alca.hwnd.get() as _, &lugar);
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = limites;
+        window.minimize_window();
     }
 }
 

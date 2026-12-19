@@ -20,3 +20,4 @@ pub mod sobreposta;
 pub mod som;
 pub mod tema;
 pub mod tempo;
+pub mod versao;

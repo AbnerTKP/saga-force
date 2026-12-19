@@ -1,6 +1,7 @@
 //! A conversa com o servidor da Saga, que é o Node de hoje. Tudo aqui espera a resposta: chame de
 //! uma thread de fundo, nunca da janela.
 
+mod atualizacao;
 mod rotas;
 
 use serde::de::DeserializeOwned;
@@ -11,6 +12,7 @@ use std::{
     time::Duration,
 };
 
+pub use atualizacao::Nova;
 pub use rotas::{Acao, Imagem, Quem};
 
 /// O mesmo endereço que a Saga usa.

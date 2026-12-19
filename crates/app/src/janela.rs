@@ -2,10 +2,12 @@
 
 use crate::{
     ajustes::{self, Ajustes},
+    atualiza::{Atualiza, Fase, barra, em_porcento},
     casa::{Casa, Saiu},
     entrar::{Entrou, TelaDeEntrar},
     heranca::{self, Heranca},
-    pecas::{Tom, botao, recado},
+    pecas::{Tom, botao, elo, recado},
+    sistema,
 };
 use call::{Aparelhos, Call};
 use gpui::{
@@ -15,7 +17,7 @@ use gpui::{
 use nucleo::{protocolo::Sessao, tema};
 use servidor::Servidor;
 use som::Saida;
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 /// A altura da faixa da Saga, para quem vier dela não estranhar.
 const FAIXA: f32 = 34.;
@@ -34,9 +36,20 @@ enum Tela {
     Abrindo {
         erro: Option<String>,
     },
+    /// Baixando a versão nova, antes de entrar. Demorando, dá para entrar sem ela.
+    Atualizando {
+        demorou: bool,
+    },
     Entrar(Entity<TelaDeEntrar>),
     Casa(Entity<Casa>),
 }
+
+/// Quanto se espera para saber se há versão nova. Passou disto, entra-se, e o aviso vem depois.
+const PELA_VERSAO: Duration = Duration::from_secs(3);
+/// O bastante para ler "pronta, reiniciando" antes de a janela sumir.
+const PARA_LER: Duration = Duration::from_millis(1500);
+/// Um download que trava não pode deixar ninguém de fora.
+const PACIENCIA: Duration = Duration::from_secs(20);
 
 pub struct Janela {
     logo: Arc<Image>,
@@ -44,6 +57,9 @@ pub struct Janela {
     tela: Tela,
     /// O que a Saga deixou aqui, até alguém entrar.
     heranca: Option<Heranca>,
+    atualiza: Entity<Atualiza>,
+    aposentou: bool,
+    _ve_a_versao: Subscription,
     _ouve: Option<Subscription>,
     _tarefa: Option<Task<()>>,
     /// A pasta dos ajustes da bancada.
@@ -52,13 +68,18 @@ pub struct Janela {
 }
 
 impl Janela {
-    fn vazia() -> Self {
+    fn vazia(pasta: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let endereco = endereco();
+        let atualiza = cx.new(|_| Atualiza::nova(Servidor::novo(&endereco), pasta));
         let logo = include_bytes!("../recursos/logo-256.png").to_vec();
         Self {
             logo: Arc::new(Image::from_bytes(ImageFormat::Png, logo)),
-            endereco: endereco(),
+            endereco,
             tela: Tela::Abrindo { erro: None },
             heranca: None,
+            aposentou: false,
+            _ve_a_versao: cx.observe_in(&atualiza, window, Self::andou_a_versao),
+            atualiza,
             _ouve: None,
             _tarefa: None,
             #[cfg(feature = "foto")]
@@ -67,22 +88,95 @@ impl Janela {
     }
 
     pub fn nova(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut janela = Self::vazia();
-        janela.abrir(window, cx);
+        let ensaio = sistema::ensaio().map(|p| p.join("dados"));
+        let pasta = ensaio.clone().or_else(ajustes::pasta);
+        let mut janela = Self::vazia(pasta, window, cx);
+        #[cfg(feature = "foto")]
+        if ensaio.is_some() {
+            assert_ne!(janela.endereco, servidor::PRODUCAO, "diga o SAGA_SERVIDOR");
+            janela.bancada = Some(ensaio);
+        }
+        let resposta = janela.atualiza.update(cx, |a, cx| a.ligar(cx));
+        let limite = cx.background_executor().timer(PELA_VERSAO);
+        janela._tarefa = Some(cx.spawn_in(window, async move |this, cx| {
+            futures::future::select(resposta, limite).await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.atualiza.read(cx).entra_ja_nela() {
+                    this.atualizar_antes(window, cx);
+                } else {
+                    this.abrir(window, cx);
+                }
+            });
+        }));
         // A despedida da call não cabe no prazo que o GPUI dá para encerrar: acontece aqui.
         cx.on_app_quit(|this, cx| {
             if let Tela::Casa(casa) = &this.tela {
                 casa.update(cx, |casa, cx| casa.encerrar(cx));
             }
+            this.atualiza.update(cx, |a, _| a.ao_fechar());
             async {}
         })
         .detach();
         janela
     }
 
+    /// Achou versão nova logo ao abrir: entra-se já nela.
+    fn atualizar_antes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.tela = Tela::Atualizando { demorou: false };
+        self._tarefa = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(PACIENCIA).await;
+            let _ = this.update(cx, |this, cx| {
+                if let Tela::Atualizando { demorou } = &mut this.tela {
+                    *demorou = true;
+                    cx.notify();
+                }
+            });
+        }));
+        self.andou_a_versao(self.atualiza.clone(), window, cx);
+    }
+
+    fn andou_a_versao(
+        &mut self,
+        atualiza: Entity<Atualiza>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if matches!(self.tela, Tela::Atualizando { .. }) {
+            match atualiza.read(cx).fase {
+                Fase::Pronta { .. } => cx
+                    .spawn(async move |this, cx| {
+                        cx.background_executor().timer(PARA_LER).await;
+                        let _ = this.update(cx, |this: &mut Self, cx| {
+                            if matches!(this.tela, Tela::Atualizando { .. }) {
+                                this.atualiza.update(cx, |a, cx| a.instalar(cx));
+                            }
+                        });
+                    })
+                    .detach(),
+                // Não baixou, ou o instalador não abriu: entra com a de agora.
+                Fase::Nada => self.abrir(window, cx),
+                _ => {}
+            }
+        }
+        self.aposentar_a_saga(cx);
+        cx.notify();
+    }
+
+    /// Depois da troca, e só quando já se entrou aqui: até lá, a Saga é a garantia de alguém
+    /// conseguir conversar.
+    fn aposentar_a_saga(&mut self, cx: &mut Context<Self>) {
+        let dentro = matches!(self.tela, Tela::Casa(_));
+        if dentro && self.atualiza.read(cx).servidor_novo && !self.aposentou {
+            self.aposentou = true;
+            cx.background_spawn(async { sistema::aposentar_a_saga() })
+                .detach();
+        }
+    }
+
     fn no_cofre(&self) -> bool {
+        // Um ensaio usa o cofre de verdade: o nome guardado leva o endereço do servidor de teste.
         #[cfg(feature = "foto")]
-        let de_teste = self.bancada.is_some();
+        let de_teste = self.bancada.is_some() && sistema::ensaio().is_none();
         #[cfg(not(feature = "foto"))]
         let de_teste = false;
         !de_teste
@@ -113,7 +207,11 @@ impl Janela {
         // Depois da primeira vez há um arquivo de ajustes, e o que a Saga guardou já não manda: quem
         // saiu da conta aqui não volta a entrar por ela.
         let primeira = self.caminho_dos_ajustes().is_some_and(|c| !c.exists());
-        let da_saga = heranca::pasta_da_saga().filter(|_| primeira);
+        let da_saga = match sistema::ensaio() {
+            Some(pasta) => Some(pasta.join("saga")),
+            None => heranca::pasta_da_saga(),
+        };
+        let da_saga = da_saga.filter(|_| primeira);
         let da_saga = cx.background_spawn(async move { Heranca::procurar(&da_saga?) });
         self._tarefa = Some(cx.spawn_in(window, async move |this, cx| {
             let token = guardada.await.ok().flatten();
@@ -208,7 +306,7 @@ impl Janela {
         };
         ajustes.apelido.clone_from(&sessao.eu.apelido);
         if let Err(erro) = ajustes.gravar(&caminho) {
-            eprintln!("os ajustes não foram guardados: {erro}");
+            crate::registro::anotar("ajustes", &format!("não foram guardados: {erro}"));
         }
     }
 
@@ -242,7 +340,11 @@ impl Janela {
         let logo = self.logo.clone();
         let casa =
             cx.new(|cx| Casa::nova(servidor, sessao, (call, saida), logo, pasta, window, cx));
-        casa.update(cx, |casa, cx| casa.ligar(cx));
+        let aviso = self.atualiza.clone().into();
+        casa.update(cx, |casa, cx| {
+            casa.avisar_da_versao(aviso, cx);
+            casa.ligar(cx);
+        });
         self._ouve = Some(
             cx.subscribe_in(&casa, window, move |this, _, saiu, window, cx| {
                 this.esquecer(cx);
@@ -259,6 +361,7 @@ impl Janela {
             }),
         );
         self.tela = Tela::Casa(casa);
+        self.aposentar_a_saga(cx);
         cx.notify();
     }
 
@@ -316,7 +419,8 @@ impl Janela {
             ))
     }
 
-    fn abrindo(&self, erro: Option<&String>, cx: &Context<Self>) -> impl IntoElement {
+    /// O meio da janela vazia, com a logo em cima do que houver a dizer.
+    fn so_a_logo(&self) -> gpui::Div {
         div()
             .flex()
             .flex_1()
@@ -325,18 +429,65 @@ impl Janela {
             .justify_center()
             .gap(px(18.))
             .child(img(self.logo.clone()).size(px(96.)))
-            .map(|d| match erro {
-                None => d.child(
+    }
+
+    fn atualizando(&self, demorou: bool, cx: &Context<Self>) -> impl IntoElement {
+        let (texto, quanto, explica) = match &self.atualiza.read(cx).fase {
+            Fase::Baixando { versao, quanto } => (
+                format!("Baixando a versão {versao}: {}%", em_porcento(*quanto)),
+                *quanto,
+                "Pode deixar aberto. O app reinicia sozinho quando terminar.",
+            ),
+            fase => (
+                format!(
+                    "Versão {} pronta. Reiniciando…",
+                    fase.versao().unwrap_or_default()
+                ),
+                1.,
+                "",
+            ),
+        };
+        self.so_a_logo().child(
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(10.))
+                .w(px(320.))
+                .text_size(px(15.))
+                .text_color(rgb(tema::TEXTO))
+                .child(texto)
+                .child(barra(quanto))
+                .child(
                     div()
-                        .text_size(px(15.))
+                        .h(px(18.))
+                        .whitespace_nowrap()
+                        .text_size(px(13.))
                         .text_color(rgb(tema::TEXTO_APAGADO))
-                        .child("Abrindo…"),
-                ),
-                Some(erro) => d.child(recado(erro.clone())).child(
-                    botao("tentar", Tom::Principal, None, "Tentar de novo")
-                        .on_click(cx.listener(|this, _, window, cx| this.abrir(window, cx))),
-                ),
-            })
+                        .child(explica),
+                )
+                .when(demorou, |d| {
+                    d.child(
+                        elo("sem-atualizar", "Entrar sem atualizar")
+                            .on_click(cx.listener(|this, _, window, cx| this.abrir(window, cx))),
+                    )
+                }),
+        )
+    }
+
+    fn abrindo(&self, erro: Option<&String>, cx: &Context<Self>) -> impl IntoElement {
+        self.so_a_logo().map(|d| match erro {
+            None => d.child(
+                div()
+                    .text_size(px(15.))
+                    .text_color(rgb(tema::TEXTO_APAGADO))
+                    .child("Abrindo…"),
+            ),
+            Some(erro) => d.child(recado(erro.clone())).child(
+                botao("tentar", Tom::Principal, None, "Tentar de novo")
+                    .on_click(cx.listener(|this, _, window, cx| this.abrir(window, cx))),
+            ),
+        })
     }
 }
 
@@ -393,11 +544,30 @@ impl Render for Janela {
             .map(|d| {
                 let tela: AnyView = match &self.tela {
                     Tela::Abrindo { erro } => return d.child(self.abrindo(erro.as_ref(), cx)),
+                    Tela::Atualizando { demorou } => {
+                        return d.child(self.atualizando(*demorou, cx));
+                    }
                     Tela::Entrar(tela) => tela.clone().into(),
                     Tela::Casa(casa) => casa.clone().into(),
                 };
                 d.child(div().flex().flex_1().min_h_0().child(tela))
             })
+    }
+}
+
+#[cfg(feature = "foto")]
+fn fase_de_mentira(tela: &str) -> Option<Fase> {
+    let versao = "1.2.0".to_owned();
+    match tela {
+        "atualizando" | "versao-baixando" => Some(Fase::Baixando {
+            versao,
+            quanto: 0.42,
+        }),
+        "atualizando-pronta" | "versao-pronta" => Some(Fase::Pronta {
+            versao,
+            instalador: PathBuf::new(),
+        }),
+        _ => None,
     }
 }
 
@@ -411,7 +581,7 @@ impl Janela {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let mut janela = Self::vazia();
+        let mut janela = Self::vazia(None, window, cx);
         assert_ne!(janela.endereco, servidor::PRODUCAO, "diga o SAGA_SERVIDOR");
         janela.bancada = Some(pasta);
         match sessao {
@@ -423,9 +593,17 @@ impl Janela {
 
     /// A janela com uma tela inventada, sem rede nem cofre.
     pub fn de_mentira(qual: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut janela = Self::vazia();
+        let mut janela = Self::vazia(None, window, cx);
         janela.bancada = Some(None);
+        if let Some(fase) = fase_de_mentira(qual) {
+            janela.atualiza = cx.new(|_| Atualiza::de_mentira(fase));
+        }
         match qual {
+            "atualizando" | "atualizando-pronta" => {
+                janela.tela = Tela::Atualizando {
+                    demorou: qual == "atualizando",
+                };
+            }
             "abrindo" => {}
             "sem-rede" => {
                 janela.tela = Tela::Abrindo {
@@ -448,6 +626,8 @@ impl Janela {
             outra => {
                 let logo = janela.logo.clone();
                 let casa = cx.new(|cx| Casa::de_mentira(outra, logo, window, cx));
+                let aviso = janela.atualiza.clone().into();
+                casa.update(cx, |casa, cx| casa.avisar_da_versao(aviso, cx));
                 janela.tela = Tela::Casa(casa);
             }
         }

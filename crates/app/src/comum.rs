@@ -12,7 +12,7 @@ use crate::{
 use gpui::{AnyView, App, AppContext, Context, Entity, Pixels, Point, SharedString, Window};
 use nucleo::{
     pessoas::{Amizade, Pessoa},
-    protocolo::{Cargo, identidade},
+    protocolo::Cargo,
     salas::{ao_clicar, mover},
 };
 use servidor::{Acao, Erro, Quem, Servidor};
@@ -292,18 +292,6 @@ impl Comum {
             volumes.insert(identidade.into(), volume);
             cx.notify();
         });
-    }
-
-    /// Clicar no nome de alguém que às vezes só se conhece pela conta.
-    pub fn pessoa_da_conta(&self, conta: i64, nome: &str, cx: &App) -> Pessoa {
-        let identidade = identidade(conta);
-        let achada = self.dados.read(cx).pessoa(&identidade);
-        achada.unwrap_or_else(|| Pessoa {
-            identidade,
-            conta: Some(conta),
-            nome: nome.into(),
-            ..Default::default()
-        })
     }
 
     pub fn mover(&self, conta: i64, nome: String, sala: i64, cx: &mut App) {

@@ -17,7 +17,8 @@ static ONDE: OnceLock<PathBuf> = OnceLock::new();
 
 /// Começa a anotar, inclusive o que quebrar sem ninguém tratar.
 pub fn ligar() {
-    if let Some(pasta) = pasta() {
+    let ensaio = crate::sistema::ensaio().map(|p| p.join("dados"));
+    if let Some(pasta) = ensaio.or_else(pasta) {
         let _ = std::fs::create_dir_all(&pasta);
         let _ = ONDE.set(pasta.join("registro.txt"));
     }

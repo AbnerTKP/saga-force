@@ -51,6 +51,8 @@ pub struct Camadas {
     recados: Vec<Recado>,
     /// Em cima dos recados, até alguém o fechar.
     cartao: Option<AnyView>,
+    /// O aviso de versão nova, embaixo de tudo. Sem ela, não desenha nada.
+    versao_nova: Option<AnyView>,
     proximo: usize,
 }
 
@@ -155,6 +157,10 @@ impl Camadas {
     pub fn por_cartao(&mut self, cartao: Option<AnyView>, cx: &mut Context<Self>) {
         self.cartao = cartao;
         cx.notify();
+    }
+
+    pub fn por_versao_nova(&mut self, aviso: AnyView) {
+        self.versao_nova = Some(aviso);
     }
 
     pub fn recado(&mut self, tipo: Tipo, texto: impl Into<SharedString>, cx: &mut Context<Self>) {
@@ -300,22 +306,21 @@ impl Render for Camadas {
                 d.child(deferred(div().absolute().inset_0().children(caixas)).with_priority(1))
             })
             .children(menu)
-            .when(!recados.is_empty() || self.cartao.is_some(), |d| {
-                d.child(
-                    deferred(
-                        div()
-                            .absolute()
-                            .right(px(16.))
-                            .bottom(px(80.))
-                            .flex()
-                            .flex_col()
-                            .items_end()
-                            .gap(px(8.))
-                            .children(self.cartao.clone())
-                            .children(recados.into_iter().map(|r| div().w(px(380.)).child(r))),
-                    )
-                    .with_priority(2),
+            .child(
+                deferred(
+                    div()
+                        .absolute()
+                        .right(px(16.))
+                        .bottom(px(80.))
+                        .flex()
+                        .flex_col()
+                        .items_end()
+                        .gap(px(8.))
+                        .children(self.cartao.clone())
+                        .children(recados.into_iter().map(|r| div().w(px(380.)).child(r)))
+                        .children(self.versao_nova.clone()),
                 )
-            })
+                .with_priority(2),
+            )
     }
 }

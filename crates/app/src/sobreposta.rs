@@ -119,7 +119,7 @@ impl Sobreposta {
                         this.tomar_o_atalho(&comum, cx);
                     }
                     Err(erro) => {
-                        eprintln!("a live por cima do jogo não abriu: {erro:#}");
+                        crate::registro::anotar("live por cima", &format!("não abriu: {erro:#}"));
                         let diz = "Não consegui pôr a live por cima do jogo.";
                         comum.recado(Tipo::Erro, diz, cx);
                     }
@@ -192,7 +192,7 @@ impl Sobreposta {
         }
         let atalho = comum.dados.read(cx).ajustes().atalho_da_live.clone();
         if let Err(erro) = self.pedir_atalho(&atalho, cx) {
-            eprintln!("o atalho {atalho} não valeu: {erro}");
+            crate::registro::anotar("atalho", &format!("{atalho} não valeu: {erro}"));
             comum.recado(
                 Tipo::Aviso,
                 format!(

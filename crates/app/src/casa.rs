@@ -21,8 +21,8 @@ use crate::{
 };
 use call::Call;
 use gpui::{
-    AnyElement, App, Context, Entity, EventEmitter, Image, Subscription, Window, div, prelude::*,
-    px, rgb,
+    AnyElement, AnyView, App, Context, Entity, EventEmitter, Image, Subscription, Window, div,
+    prelude::*, rgb,
 };
 use nucleo::{
     protocolo::{Movimento, Sessao},
@@ -117,6 +117,12 @@ impl Casa {
     fn passar_ajustes(&self, cx: &mut App) {
         let ajustes = self.comum.dados.read(cx).ajustes().clone();
         self.comum.chamada.update(cx, |c, _| c.ajustar(&ajustes));
+    }
+
+    pub fn avisar_da_versao(&self, aviso: AnyView, cx: &mut App) {
+        self.comum
+            .camadas
+            .update(cx, |c, _| c.por_versao_nova(aviso));
     }
 
     pub fn ligar(&self, cx: &mut App) {
@@ -348,6 +354,7 @@ impl Render for Casa {
 pub mod de_mentira {
     use super::*;
     use call::{Estado, Pessoa, Situacao};
+    use gpui::px;
     use nucleo::conexao::Leitura;
     use nucleo::protocolo::{
         Amizades, Cargo, Categoria, Conta, Conversa, ConversaAberta, DadosDoServidor, Membro,
