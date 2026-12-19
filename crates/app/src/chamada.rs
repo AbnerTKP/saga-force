@@ -48,6 +48,8 @@ pub enum NaCall {
     Voltei(String),
     /// Alguém entrou na sala em que estou.
     Chegou(String),
+    /// O servidor da Saga tem uma ordem para mim.
+    Chamado,
     Recado(String),
     Erro(Erro),
 }
@@ -370,6 +372,9 @@ impl Chamada {
                 cx.emit(NaCall::Voltei(sala.nome.clone()));
             }
             self.voltando = None;
+        }
+        if agora.chamados != antes.chamados {
+            cx.emit(NaCall::Chamado);
         }
         for quem in quem_chegou(&antes, agora) {
             cx.emit(NaCall::Chegou(quem.nome.clone()));

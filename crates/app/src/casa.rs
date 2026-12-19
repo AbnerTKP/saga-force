@@ -241,8 +241,9 @@ impl Casa {
                 let erro = erro.clone();
                 self.comum.dados.update(cx, |d, cx| d.deu_errado(erro, cx));
             }
-            // Quem entrou ou saiu aparece já na lista, sem esperar a próxima pergunta.
-            NaCall::Entrei | NaCall::Sai => {
+            // Quem entrou ou saiu aparece já na lista, sem esperar a próxima pergunta. E é junto com as
+            // salas que se pergunta se alguém me moveu.
+            NaCall::Entrei | NaCall::Sai | NaCall::Chamado => {
                 self.comum.dados.update(cx, |d, cx| d.atualizar_salas(cx));
             }
         }

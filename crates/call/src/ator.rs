@@ -53,6 +53,9 @@ use tokio::{
 
 type Entrada = Result<(Room, mpsc::UnboundedReceiver<RoomEvent>), String>;
 
+/// O assunto das mensagens que o servidor da Saga manda pela call.
+const ASSUNTO: &str = "saga";
+
 /// A tela ou a câmera indo para a call. Guardam-se as faixas, e não o número delas: quando a conexão cai
 /// de vez, o SDK as publica de novo, e o número é outro.
 struct Transmissao {
@@ -148,6 +151,7 @@ pub(crate) struct Ator {
     aviso: Option<String>,
     caiu: bool,
     tentativas: u32,
+    chamados: u32,
     /// Quantas entradas seguidas não deram certo.
     falhas: u32,
     /// Por que o som não sai, da última vez que se olhou.
@@ -188,6 +192,7 @@ impl Ator {
             aviso: None,
             caiu: false,
             tentativas: 0,
+            chamados: 0,
             falhas: 0,
             sem_som: None,
         }
@@ -611,6 +616,11 @@ impl Ator {
                     sala.dizem = speakers.iter().map(|p| p.identity().to_string()).collect();
                 }
             }
+            // Só o gatilho: uma mensagem forjada por alguém da call chega igual à do servidor, e por isso o
+            // app pergunta a ele se há mesmo uma ordem.
+            RoomEvent::DataReceived { topic, .. } if topic.as_deref() == Some(ASSUNTO) => {
+                self.chamados = self.chamados.wrapping_add(1);
+            }
             RoomEvent::Reconnecting => self.situacao = Situacao::Voltando,
             RoomEvent::Reconnected => {
                 self.situacao = Situacao::Dentro;
@@ -868,6 +878,7 @@ impl Ator {
             aviso: self.aviso.clone(),
             caiu: self.caiu,
             tentativas: self.tentativas,
+            chamados: self.chamados,
         };
         self.avisa.send_if_modified(|antes| {
             let mudou = *antes != estado;

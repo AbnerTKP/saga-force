@@ -86,6 +86,9 @@ pub struct Estado {
     /// Quantas vezes se tentou entrar, dando certo ou não. Uma recusa rápida passa por `Entrando` sem que
     /// quem olha de vez em quando perceba.
     pub tentativas: u32,
+    /// Quantas vezes o servidor da Saga mandou perguntar se há uma ordem para mim, como a de trocar de
+    /// sala.
+    pub chamados: u32,
 }
 
 /// De onde vem e para onde vai o som da call.
