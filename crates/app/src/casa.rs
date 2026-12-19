@@ -14,6 +14,7 @@ use crate::{
     membros::Membros,
     musica::Musica,
     pecas::{avatar, botao_de_icone, cabecalho, com_presenca, explica},
+    sobreposta::Sobreposta,
     sons::Aviso,
     trilha::Trilha,
     voz::Voz,
@@ -77,6 +78,7 @@ impl Casa {
         };
         let comum = Comum {
             jogando: cx.new(|_| Jogando::novo(dados.clone())),
+            sobreposta: cx.new(|_| Sobreposta::nova()),
             dados,
             chamada,
             camadas: cx.new(|_| Camadas::default()),
@@ -127,6 +129,7 @@ impl Casa {
         self.comum.dados.update(cx, |d, _| d.gravar_ja());
         self.comum.chamada.update(cx, |c, _| c.encerrar());
         self.comum.musica.read(cx).encerrar();
+        self.comum.sobreposta.update(cx, |s, cx| s.fechar(cx));
     }
 
     fn aconteceu(
@@ -624,7 +627,8 @@ pub mod de_mentira {
                 }
                 _ => {}
             }
-            let live = matches!(qual, "live" | "flutuante" | "camera-e-live");
+            let sobreposta = qual.starts_with("sobreposta");
+            let live = sobreposta || matches!(qual, "live" | "flutuante" | "camera-e-live");
             if live
                 || matches!(
                     qual,
@@ -645,6 +649,9 @@ pub mod de_mentira {
                 )
             {
                 Self::por_na_call(&comum, qual, window, cx);
+            }
+            if sobreposta {
+                comum.alternar_sobreposta(cx);
             }
             casa.chat.update(cx, |c, cx| c.de_mentira(cx));
             if qual.starts_with("bot") {
@@ -695,7 +702,8 @@ pub mod de_mentira {
                     ],
                     ..Default::default()
                 };
-                if matches!(qual, "live" | "flutuante" | "camera-e-live") {
+                let sobreposta = qual.starts_with("sobreposta");
+                if sobreposta || matches!(qual, "live" | "flutuante" | "camera-e-live") {
                     c.estado.assistindo = Some("u2".into());
                     c.palco
                         .update(cx, |p, cx| p.trocar(quadro_de_cores(), window, cx));
@@ -727,6 +735,11 @@ pub mod de_mentira {
                 ),
                 _ => {}
             }
+        }
+
+        pub fn sobreposta(&self, solta: bool, cx: &mut App) -> Option<gpui::AnyWindowHandle> {
+            let sobreposta = self.comum.sobreposta.clone();
+            sobreposta.update(cx, |s, cx| s.de_mentira(solta, cx))
         }
 
         pub fn trocar_quadro(

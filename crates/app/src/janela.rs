@@ -386,6 +386,14 @@ impl Janela {
         janela
     }
 
+    /// A janela da live por cima do jogo, quando ela já abriu.
+    pub fn sobreposta(&self, solta: bool, cx: &mut gpui::App) -> Option<gpui::AnyWindowHandle> {
+        match &self.tela {
+            Tela::Casa(casa) => casa.clone().update(cx, |c, cx| c.sobreposta(solta, cx)),
+            _ => None,
+        }
+    }
+
     pub fn trocar_quadro(
         &mut self,
         i: u32,

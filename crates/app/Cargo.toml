@@ -13,6 +13,8 @@ foto = ["gpui/test-support", "gpui_platform/test-support"]
 
 [dependencies]
 call = { path = "../call" }
+futures = { version = "0.3", default-features = false, features = ["std"] }
+global-hotkey = "0.11"
 gpui = "0.3"
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 musica = { path = "../musica" }
@@ -30,6 +32,7 @@ gpui_platform = "0.3"
 gpui_platform = { version = "0.3", features = ["wayland", "x11"] }
 
 [target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
 windows-registry = "0.6"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",

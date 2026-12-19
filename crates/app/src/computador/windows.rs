@@ -234,8 +234,8 @@ unsafe fn pontos(imagem: HBITMAP) -> Option<image::RgbaImage> {
             return None;
         }
         // Um ícone antigo não tem transparência nos pontos: sem isto, sairia invisível.
-        let opaco = bytes.chunks_exact(4).all(|p| p[3] == 0);
-        for p in bytes.chunks_exact_mut(4) {
+        let opaco = bytes.as_chunks::<4>().0.iter().all(|p| p[3] == 0);
+        for p in bytes.as_chunks_mut::<4>().0 {
             p.swap(0, 2);
             if opaco {
                 p[3] = 255;

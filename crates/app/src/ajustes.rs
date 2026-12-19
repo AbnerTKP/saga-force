@@ -4,6 +4,7 @@ use nucleo::{
     jogo::{AjustesDoJogo, Visto},
     qualidade::Qualidade,
     salas::Leituras,
+    sobreposta::{ATALHO, Lugar},
     som::{AjustesDoMicrofone, Volumes},
 };
 use serde::{Deserialize, Serialize};
@@ -32,6 +33,9 @@ pub struct Ajustes {
     /// Vazias seguem o sistema.
     pub saida: Option<String>,
     pub camera: Option<String>,
+    /// Onde ficou a janela da live por cima do jogo, e o atalho que a destrava.
+    pub lugar_da_live: Option<Lugar>,
+    pub atalho_da_live: String,
     pub jogo: AjustesDoJogo,
     pub jogos_vistos: Vec<Visto>,
     /// O ícone que já subiu de cada jogo fora do Steam: o nome do arquivo no servidor.
@@ -52,6 +56,8 @@ impl Default for Ajustes {
             microfone: AjustesDoMicrofone::default(),
             saida: None,
             camera: None,
+            lugar_da_live: None,
+            atalho_da_live: ATALHO.into(),
             jogo: AjustesDoJogo::default(),
             jogos_vistos: Vec::new(),
             icones_de_jogos: BTreeMap::new(),

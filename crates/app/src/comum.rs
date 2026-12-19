@@ -7,6 +7,7 @@ use crate::{
     jogando::Jogando,
     menu::Menu,
     musica::Musica,
+    sobreposta::Sobreposta,
 };
 use gpui::{AnyView, App, AppContext, Context, Entity, Pixels, Point, SharedString, Window};
 use nucleo::{
@@ -23,6 +24,7 @@ pub struct Comum {
     pub camadas: Entity<Camadas>,
     pub musica: Entity<Musica>,
     pub jogando: Entity<Jogando>,
+    pub sobreposta: Entity<Sobreposta>,
 }
 
 impl Comum {
@@ -241,7 +243,16 @@ impl Comum {
             .update(cx, |c, cx| c.soltar_som(arquivo, url, servidor, cx));
     }
 
-    pub fn alternar_overlay(&self, _: &mut Window, _: &mut App) {}
+    /// Põe a live por cima do jogo, ou a tira de lá.
+    pub fn alternar_sobreposta(&self, cx: &mut App) {
+        self.sobreposta.update(cx, |s, cx| {
+            if s.aberta() {
+                s.fechar(cx);
+            } else {
+                s.abrir(self, cx);
+            }
+        });
+    }
 
     pub fn alternar_tela_cheia(&self, window: &mut Window, cx: &mut App) {
         self.chamada.update(cx, |c, cx| {

@@ -17,7 +17,15 @@ pub struct Quadro {
 pub struct Vitrine {
     quadro: Mutex<Option<Quadro>>,
     chegou: Notify,
-    espaco: [AtomicU32; 2],
+    /// O espaço em cada lugar onde ela aparece.
+    espaco: [[AtomicU32; 2]; 2],
+}
+
+/// A mesma imagem pode estar em dois lugares: na janela do app e por cima do jogo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Onde {
+    NoApp,
+    PorCima,
 }
 
 impl Vitrine {
@@ -32,14 +40,15 @@ impl Vitrine {
 
     /// Em quantos pontos da tela a live aparece. O quadro já chega desse tamanho: mandar 1920 para
     /// a placa de vídeo e mostrar 800 custaria quase seis vezes a memória e a cópia.
-    pub fn cabe_em(&self, largura: u32, altura: u32) {
-        self.espaco[0].store(largura, Ordering::Relaxed);
-        self.espaco[1].store(altura, Ordering::Relaxed);
+    pub fn cabe_em(&self, onde: Onde, largura: u32, altura: u32) {
+        let espaco = &self.espaco[onde as usize];
+        espaco[0].store(largura, Ordering::Relaxed);
+        espaco[1].store(altura, Ordering::Relaxed);
     }
 
-    /// Saiu da tela.
-    pub fn sumiu(&self) {
-        self.cabe_em(0, 0);
+    /// Saiu dali.
+    pub fn sumiu(&self, onde: Onde) {
+        self.cabe_em(onde, 0, 0);
     }
 
     pub fn a_vista(&self) -> bool {
@@ -47,11 +56,17 @@ impl Vitrine {
         largura > 0 && altura > 0
     }
 
+    /// O maior dos dois lugares.
     pub(crate) fn espaco(&self) -> (u32, u32) {
-        (
-            self.espaco[0].load(Ordering::Relaxed),
-            self.espaco[1].load(Ordering::Relaxed),
-        )
+        let de = |e: &[AtomicU32; 2]| {
+            let [largura, altura] = e;
+            (
+                largura.load(Ordering::Relaxed),
+                altura.load(Ordering::Relaxed),
+            )
+        };
+        let (a, b) = (de(&self.espaco[0]), de(&self.espaco[1]));
+        (a.0.max(b.0), a.1.max(b.1))
     }
 
     /// O tamanho em que um quadro deve ser entregue. Sem saber o espaço, o dele mesmo.
@@ -94,9 +109,17 @@ mod testes {
             (1920, 1080),
             "antes de saber o espaço"
         );
-        vitrine.cabe_em(792, 458);
+        vitrine.cabe_em(Onde::NoApp, 792, 458);
         assert_eq!(vitrine.medida((1920, 1080)), (792, 444));
-        vitrine.cabe_em(3840, 2160);
+        vitrine.cabe_em(Onde::PorCima, 384, 216);
+        assert_eq!(
+            vitrine.medida((1920, 1080)),
+            (792, 444),
+            "vale o maior lugar"
+        );
+        vitrine.cabe_em(Onde::PorCima, 3840, 2160);
         assert_eq!(vitrine.medida((1920, 1080)), (1920, 1080), "não aumenta");
+        vitrine.sumiu(Onde::PorCima);
+        assert_eq!(vitrine.medida((1920, 1080)), (792, 444));
     }
 }

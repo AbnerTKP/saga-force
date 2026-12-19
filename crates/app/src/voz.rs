@@ -7,6 +7,7 @@ use crate::{
     palco::Palco,
     pecas::{FORTE, NEGRITO, TENUE, Tom, avatar, botao, botao_miudo, dica, explica, selo_ao_vivo},
     regua::{Mexeu, Regua},
+    sobreposta,
 };
 use call::Pessoa as NaCall;
 use gpui::{
@@ -472,6 +473,15 @@ impl Voz {
             )
     }
 
+    /// O que diz o botão da live por cima do jogo, e se ela está lá.
+    fn por_cima(&self, cx: &Context<Self>) -> (&'static str, bool) {
+        if self.comum.sobreposta.read(cx).aberta() {
+            ("Tirar a live de cima do jogo", true)
+        } else {
+            ("Pôr a live por cima do jogo", false)
+        }
+    }
+
     fn controles_de_baixo(
         &self,
         dono: &NaCall,
@@ -480,6 +490,7 @@ impl Voz {
     ) -> impl IntoElement + use<> {
         let preencher = self.comum.dados.read(cx).ajustes().preencher_a_live;
         let regua = self.volume.as_ref().filter(|_| !dono.eu);
+        let por_cima = self.por_cima(cx);
         barra_da_live("de-baixo", 0.)
             .bottom_0()
             .pt(px(28.))
@@ -512,17 +523,17 @@ impl Voz {
                     this.comum.alternar_preencher(cx);
                 })),
             )
-            .when(!dono.eu, |d| {
+            .when(!dono.eu && sobreposta::DA, |d| {
                 d.child(
                     da_live(
                         "por-cima-do-jogo",
                         icones::PARA_FORA,
-                        "Pôr a live por cima do jogo",
-                        false,
+                        por_cima.0,
+                        por_cima.1,
                     )
-                    .on_click(cx.listener(|this, _, window, cx| {
+                    .on_click(cx.listener(|this, _, _, cx| {
                         cx.stop_propagation();
-                        this.comum.alternar_overlay(window, cx);
+                        this.comum.alternar_sobreposta(cx);
                     })),
                 )
             })
@@ -816,6 +827,7 @@ impl Voz {
         let chamada = self.comum.chamada.read(cx);
         let dono = chamada.pessoa(chamada.estado.assistindo.as_deref()?)?;
         let canto = self.canto;
+        let por_cima = self.por_cima(cx);
         let sair = if dono.eu {
             "Fechar a prévia"
         } else {
@@ -869,6 +881,22 @@ impl Voz {
                                 .filter(|_| !dono.eu)
                                 .map(|v| div().w(px(64.)).child(v.1.clone())),
                         )
+                        .when(!dono.eu && sobreposta::DA, |d| {
+                            d.child(
+                                crate::pecas::botao_de_icone(
+                                    "por-cima-do-jogo",
+                                    icones::PARA_FORA,
+                                    28.,
+                                    por_cima.0,
+                                )
+                                .when(por_cima.1, |d| d.bg(rgb(tema::REALCE)))
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| {
+                                        this.comum.alternar_sobreposta(cx)
+                                    }),
+                                ),
+                            )
+                        })
                         .child(
                             crate::pecas::botao_de_icone(
                                 "voltar-ao-palco",

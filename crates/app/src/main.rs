@@ -39,6 +39,7 @@ mod regua;
 mod roteiro;
 mod saga;
 mod sistema;
+mod sobreposta;
 mod sons;
 mod soundboard;
 mod trilha;
@@ -217,6 +218,19 @@ async fn fotografar(
     esperar_a_janela(janela, cx).await?;
     if let Some(n) = argumento("--quadros").and_then(|n| n.to_str()?.parse().ok()) {
         passar_quadros(janela, n, cx).await?;
+    }
+    if let Some(qual) =
+        argumento("--tela").filter(|t| t.to_string_lossy().starts_with("sobreposta"))
+    {
+        let solta = qual == "sobreposta-solta";
+        loop {
+            if let Some(outra) = janela.update(cx, |j, _, cx| j.sobreposta(solta, cx))? {
+                return guardar_foto(outra, caminho, cx);
+            }
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(10))
+                .await;
+        }
     }
     guardar_foto(janela.into(), caminho, cx)
 }

@@ -1,7 +1,7 @@
 //! A imagem da live. É uma vista à parte porque muda dezenas de vezes por segundo, e o resto da
 //! janela não.
 
-use call::{Quadro, Vitrine};
+use call::{Onde, Quadro, Vitrine};
 use gpui::{
     Context, ObjectFit, Pixels, RenderImage, Task, Window, canvas, div, img, prelude::*, px, rgb,
 };
@@ -55,6 +55,11 @@ impl Palco {
         }
     }
 
+    /// O quadro na tela agora, para outra janela mostrar o mesmo.
+    pub fn quadro(&self) -> Option<Arc<RenderImage>> {
+        self.quadro.clone()
+    }
+
     pub fn trocar(&mut self, quadro: Quadro, window: &mut Window, cx: &mut Context<Self>) {
         let Some(imagem) = image::RgbaImage::from_raw(quadro.largura, quadro.altura, quadro.bgra)
         else {
@@ -79,7 +84,7 @@ impl Palco {
 /// Fora da tela, a câmera de alguém nem precisa vir.
 impl Drop for Palco {
     fn drop(&mut self) {
-        self.vitrine.sumiu();
+        self.vitrine.sumiu(Onde::NoApp);
     }
 }
 
@@ -100,7 +105,8 @@ impl Render for Palco {
                 canvas(
                     move |area, window, _| {
                         let pontos = |p: Pixels| (f32::from(p) * window.scale_factor()) as u32;
-                        vitrine.cabe_em(pontos(area.size.width), pontos(area.size.height));
+                        let (largura, altura) = (area.size.width, area.size.height);
+                        vitrine.cabe_em(Onde::NoApp, pontos(largura), pontos(altura));
                     },
                     |_, (), _, _| {},
                 )

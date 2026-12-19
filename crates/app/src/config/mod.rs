@@ -1,5 +1,6 @@
 //! As configurações: do servidor, da minha conta e deste computador.
 
+mod atalhos;
 mod cargos;
 mod da_conta;
 mod do_jogo;
@@ -156,6 +157,7 @@ impl Config {
             P::Conta => por(cx.new(|cx| da_conta::Conta::nova(c, window, cx)), cx),
             P::Voz => por(cx.new(|cx| voz::Voz::nova(c, window, cx)), cx),
             P::Atividade => por(cx.new(|cx| do_jogo::Atividade::nova(c, window, cx)), cx),
+            P::Atalhos => por(cx.new(|cx| atalhos::Atalhos::nova(c, cx)), cx),
             P::Inicializacao => por(cx.new(|cx| da_conta::Inicializacao::nova(c, cx)), cx),
             P::Relatar | P::Registro | P::Administracao | P::Sair => return,
         });

@@ -1,6 +1,6 @@
 //! Que páginas existem, quem vê cada uma e por que palavras alguém as procura.
 
-use crate::icones;
+use crate::{icones, sobreposta};
 use nucleo::{
     busca,
     permissoes::pode,
@@ -19,6 +19,7 @@ pub enum Pagina {
     Conta,
     Voz,
     Atividade,
+    Atalhos,
     Inicializacao,
     /// Daqui para baixo não são páginas: cada uma faz uma coisa.
     Relatar,
@@ -108,6 +109,12 @@ impl Pagina {
                 COMPUTADOR,
                 &["jogo", "o que estou jogando", "steam", "esconder jogo"],
             ),
+            Self::Atalhos => (
+                "Atalhos",
+                icones::TECLADO,
+                COMPUTADOR,
+                &["teclado", "overlay", "live por cima do jogo", "travar"],
+            ),
             Self::Inicializacao => (
                 "Inicialização",
                 icones::ATUALIZAR,
@@ -156,6 +163,7 @@ impl Pagina {
             "cfg-conta" => Self::Conta,
             "cfg-voz" => Self::Voz,
             "cfg-atividade" => Self::Atividade,
+            "cfg-atalhos" => Self::Atalhos,
             "cfg-inicio" => Self::Inicializacao,
             _ => return None,
         })
@@ -201,15 +209,10 @@ pub fn paginas_do_servidor(cargo: Option<&Cargo>) -> Vec<Pagina> {
 
 pub fn da_conta(dono_da_saga: bool) -> Vec<Pagina> {
     use Pagina::*;
-    let mut paginas = vec![
-        Perfil,
-        Conta,
-        Voz,
-        Atividade,
-        Inicializacao,
-        Relatar,
-        Registro,
-    ];
+    let mut paginas = vec![Perfil, Conta, Voz, Atividade, Atalhos, Inicializacao];
+    // O único atalho é o da live por cima do jogo.
+    paginas.retain(|p| *p != Atalhos || sobreposta::DA);
+    paginas.extend([Relatar, Registro]);
     if dono_da_saga {
         paginas.push(Administracao);
     }
