@@ -1,6 +1,6 @@
 //! A versão nova: perguntar por ela, baixar e trocar. Quem entrega é o servidor, que já se conhece e
-//! com quem já se fala por HTTPS. No Windows o app se troca sozinho; no Mac e no Linux ele avisa e
-//! abre o download.
+//! com quem já se fala por HTTPS. No Windows e no Linux o app se troca sozinho; no Mac ele avisa e abre
+//! o download.
 
 use crate::{
     VERSAO,

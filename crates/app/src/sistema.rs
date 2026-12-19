@@ -16,8 +16,9 @@ pub const QUAL: &str = if cfg!(windows) {
     "linux"
 };
 
-/// Se o app se troca sozinho. No Mac e no Linux, quem põe a versão nova no lugar é a pessoa.
-pub const SE_TROCA: bool = cfg!(windows);
+/// Se o app se troca sozinho. No Mac, sem o certificado da Apple, quem arrasta a versão nova para o
+/// lugar é a pessoa.
+pub const SE_TROCA: bool = !cfg!(target_os = "macos");
 
 /// Num ensaio, a pasta em que tudo acontece: a instalação, os dados e a Saga de mentira.
 pub fn ensaio() -> Option<PathBuf> {
@@ -69,6 +70,7 @@ pub fn abrir_com_o_sistema(liga: bool) -> Result<(), String> {
 }
 
 /// Abre o instalador, que espera este app fechar antes de pôr o outro no lugar.
+#[cfg(not(target_os = "linux"))]
 pub fn trocar(instalador: &Path, reabrir: bool) -> Result<(), String> {
     let mut comando = std::process::Command::new(instalador);
     comando.args(["/S", "--updated", instalador::ESPERA]);
@@ -80,6 +82,36 @@ pub fn trocar(instalador: &Path, reabrir: bool) -> Result<(), String> {
         comando.arg("--ensaio").arg(pasta);
     }
     comando.spawn().map(drop).map_err(|e| e.to_string())
+}
+
+/// O AppImage é um arquivo só: o novo toma o lugar do velho, que continua aberto até fechar.
+#[cfg(target_os = "linux")]
+pub fn trocar(novo: &Path, reabrir: bool) -> Result<(), String> {
+    use std::{fs, os::unix::fs::PermissionsExt};
+    let aqui = std::env::var_os("APPIMAGE").ok_or("só o AppImage se troca sozinho")?;
+    let aqui = PathBuf::from(aqui);
+    // Ao lado, para a troca ser um nome no lugar do outro: cortada no meio, o velho ainda abre.
+    let ao_lado = aqui.with_extension("novo");
+    let por = || {
+        fs::copy(novo, &ao_lado)?;
+        fs::set_permissions(&ao_lado, fs::Permissions::from_mode(0o755))?;
+        fs::rename(&ao_lado, &aqui)
+    };
+    por().map_err(|e| e.to_string())?;
+    if reabrir {
+        // Este app ainda está fechando, e o novo encontraria o lugar ocupado.
+        let espera = format!(
+            "while kill -0 {} 2>/dev/null; do sleep 0.1; done; exec \"$0\"",
+            std::process::id()
+        );
+        let abrir = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(espera)
+            .arg(&aqui)
+            .spawn();
+        abrir.map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 /// Tira a Saga antiga do computador. Os dados dela ficam.
