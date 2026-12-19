@@ -69,14 +69,27 @@ pub fn abrir_com_o_sistema(liga: bool) -> Result<(), String> {
     }
 }
 
+/// O que fazer depois de trocar a versão.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Depois {
+    /// A pessoa fechou o app: a próxima abertura já é a nova.
+    Nada,
+    Abre,
+    /// Estava encolhido, e trocar de versão não é motivo para vir à frente.
+    AbreEncolhido,
+}
+
 /// Abre o instalador, que espera este app fechar antes de pôr o outro no lugar.
 #[cfg(not(target_os = "linux"))]
-pub fn trocar(instalador: &Path, reabrir: bool) -> Result<(), String> {
+pub fn trocar(instalador: &Path, depois: Depois) -> Result<(), String> {
     let mut comando = std::process::Command::new(instalador);
     comando.args(["/S", "--updated", instalador::ESPERA]);
     comando.arg(std::process::id().to_string());
-    if reabrir {
+    if depois != Depois::Nada {
         comando.arg("--force-run");
+    }
+    if depois == Depois::AbreEncolhido {
+        comando.arg(instalador::ENCOLHIDO);
     }
     if let Some(pasta) = ensaio() {
         comando.arg("--ensaio").arg(pasta);
@@ -86,7 +99,7 @@ pub fn trocar(instalador: &Path, reabrir: bool) -> Result<(), String> {
 
 /// O AppImage é um arquivo só: o novo toma o lugar do velho, que continua aberto até fechar.
 #[cfg(target_os = "linux")]
-pub fn trocar(novo: &Path, reabrir: bool) -> Result<(), String> {
+pub fn trocar(novo: &Path, depois: Depois) -> Result<(), String> {
     use std::{fs, os::unix::fs::PermissionsExt};
     let aqui = std::env::var_os("APPIMAGE").ok_or("só o AppImage se troca sozinho")?;
     let aqui = PathBuf::from(aqui);
@@ -98,16 +111,17 @@ pub fn trocar(novo: &Path, reabrir: bool) -> Result<(), String> {
         fs::rename(&ao_lado, &aqui)
     };
     por().map_err(|e| e.to_string())?;
-    if reabrir {
+    if depois != Depois::Nada {
         // Este app ainda está fechando, e o novo encontraria o lugar ocupado.
         let espera = format!(
-            "while kill -0 {} 2>/dev/null; do sleep 0.1; done; exec \"$0\"",
+            "while kill -0 {} 2>/dev/null; do sleep 0.1; done; exec \"$0\" \"$@\"",
             std::process::id()
         );
         let abrir = std::process::Command::new("sh")
             .arg("-c")
             .arg(espera)
             .arg(&aqui)
+            .args((depois == Depois::AbreEncolhido).then_some(instalador::ENCOLHIDO))
             .spawn();
         abrir.map_err(|e| e.to_string())?;
     }
@@ -185,6 +199,22 @@ pub fn encolher(window: &Window, limites: Bounds<Pixels>) {
     {
         let _ = limites;
         window.minimize_window();
+    }
+}
+
+pub fn esta_encolhido(window: &Window) -> bool {
+    #[cfg(windows)]
+    {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use windows_sys::Win32::UI::WindowsAndMessaging::IsIconic;
+        let alca = HasWindowHandle::window_handle(window).map(|a| a.as_raw());
+        // SAFETY: a janela é nossa e está aberta, e a função só a consulta.
+        matches!(alca, Ok(RawWindowHandle::Win32(a)) if unsafe { IsIconic(a.hwnd.get() as _) } != 0)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        false
     }
 }
 

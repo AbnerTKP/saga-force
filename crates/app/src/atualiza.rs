@@ -7,7 +7,7 @@ use crate::{
     icones::{self, icone},
     pecas::{Tom, botao_miudo, elo},
     registro::anotar,
-    sistema,
+    sistema::{self, Depois},
 };
 use futures::{StreamExt, channel::mpsc};
 use gpui::{Context, Task, Window, div, prelude::*, px, relative, rgb};
@@ -122,12 +122,12 @@ impl Atualiza {
         Some(self.pasta.as_ref()?.with_extension("txt"))
     }
 
-    fn chamar_o_instalador(&mut self, instalador: &Path, reabrir: bool) -> Result<(), String> {
+    fn chamar_o_instalador(&mut self, instalador: &Path, depois: Depois) -> Result<(), String> {
         self.mandou_instalar = true;
         if let (Some(onde), Some(versao)) = (self.tentativa(), self.fase.versao()) {
             let _ = std::fs::write(onde, versao);
         }
-        sistema::trocar(instalador, reabrir)
+        sistema::trocar(instalador, depois)
     }
 
     /// Termina quando se sabe se há versão nova. Havendo, o download segue sozinho.
@@ -202,14 +202,14 @@ impl Atualiza {
     }
 
     /// Chama o instalador e fecha o app, que volta já trocado.
-    pub fn instalar(&mut self, cx: &mut Context<Self>) {
+    pub fn instalar(&mut self, depois: Depois, cx: &mut Context<Self>) {
         let Fase::Pronta { instalador, .. } = self.fase.clone() else {
             return;
         };
         if self.mandou_instalar {
             return;
         }
-        match self.chamar_o_instalador(&instalador, true) {
+        match self.chamar_o_instalador(&instalador, depois) {
             Ok(()) => cx.quit(),
             Err(erro) => {
                 anotar("versão nova", &format!("o instalador não abriu: {erro}"));
@@ -228,7 +228,7 @@ impl Atualiza {
         if self.mandou_instalar || self.ja_tentou {
             return;
         }
-        if let Err(erro) = self.chamar_o_instalador(&instalador, false) {
+        if let Err(erro) = self.chamar_o_instalador(&instalador, Depois::Nada) {
             anotar("versão nova", &format!("o instalador não abriu: {erro}"));
         }
     }
@@ -282,7 +282,7 @@ impl Render for Atualiza {
         let acao = match &self.fase {
             Fase::Pronta { .. } => Some(
                 botao_miudo("reiniciar", Tom::Principal, "Reiniciar e atualizar")
-                    .on_click(cx.listener(|this, _, _, cx| this.instalar(cx))),
+                    .on_click(cx.listener(|this, _, _, cx| this.instalar(Depois::Abre, cx))),
             ),
             Fase::Aviso { url, .. } => {
                 let url = url.clone();

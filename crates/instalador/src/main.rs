@@ -2,7 +2,8 @@
 //! nenhuma. A Saga antiga e o próprio SAGA FORCE o chamam calado, com as opções que a Saga já usava:
 //! `/S` não mostra nada, `--force-run` abre no fim e `--updated` diz que é uma atualização.
 //!
-//! `--ensaio <pasta>` faz tudo dentro de uma pasta, e só abre se vier `--force-run`.
+//! `--encolhido` abre sem vir à frente. `--ensaio <pasta>` faz tudo dentro de uma pasta, e só abre se vier
+//! `--force-run`.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -18,7 +19,9 @@ fn main() {
 
 #[cfg(windows)]
 mod janelas {
-    use instalador::{ESPERA, Lugar, dizer, esperar_fechar, fechar_a_tela_dela, tem_janela};
+    use instalador::{
+        ENCOLHIDO, ESPERA, Lugar, dizer, esperar_fechar, fechar_a_tela_dela, tem_janela,
+    };
     use std::{
         env,
         error::Error,
@@ -82,7 +85,9 @@ mod janelas {
     }
 
     fn abrir(lugar: &Lugar) -> Result<(), Box<dyn Error>> {
-        let mut aberto = Command::new(lugar.programa()).spawn()?;
+        let mut aberto = Command::new(lugar.programa())
+            .args(tem(ENCOLHIDO).then_some(ENCOLHIDO))
+            .spawn()?;
         if tem("--updated") {
             let limite = Instant::now() + Duration::from_secs(30);
             while Instant::now() < limite

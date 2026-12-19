@@ -7,7 +7,7 @@ use crate::{
     entrar::{Entrou, TelaDeEntrar},
     heranca::{self, Heranca},
     pecas::{Tom, botao, elo, recado},
-    sistema,
+    sistema::{self, Depois},
 };
 use call::{Aparelhos, Call};
 use gpui::{
@@ -144,11 +144,15 @@ impl Janela {
         if matches!(self.tela, Tela::Atualizando { .. }) {
             match atualiza.read(cx).fase {
                 Fase::Pronta { .. } => cx
-                    .spawn(async move |this, cx| {
+                    .spawn_in(window, async move |this, cx| {
                         cx.background_executor().timer(PARA_LER).await;
-                        let _ = this.update(cx, |this: &mut Self, cx| {
+                        let _ = this.update_in(cx, |this: &mut Self, window, cx| {
                             if matches!(this.tela, Tela::Atualizando { .. }) {
-                                this.atualiza.update(cx, |a, cx| a.instalar(cx));
+                                let depois = match sistema::esta_encolhido(window) {
+                                    true => Depois::AbreEncolhido,
+                                    false => Depois::Abre,
+                                };
+                                this.atualiza.update(cx, |a, cx| a.instalar(depois, cx));
                             }
                         });
                     })
