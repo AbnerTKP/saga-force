@@ -32,7 +32,7 @@ montar() {
   df -h / | tail -1
   falhou "a imagem $1"
 }
-na_tela() { xvfb-run -a -s "-screen 0 1280x800x24" "$@"; }
+na_tela() { xvfb-run -a -s "-screen 0 1920x1080x24" "$@"; }
 
 diz "as telas"
 cargo build --locked -p saga-force --features foto
@@ -157,7 +157,7 @@ export HOME=$(mktemp -d) XDG_RUNTIME_DIR=$(mktemp -d) XDG_SESSION_TYPE=wayland X
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
 chmod 700 "$XDG_RUNTIME_DIR"
 mkdir -p "$HOME/.config"/{sway,xdg-desktop-portal,xdg-desktop-portal-wlr}
-echo 'output HEADLESS-1 mode 1280x800 bg #335577 solid_color' > "$HOME/.config/sway/config"
+echo 'output HEADLESS-1 mode 1920x1080 bg #335577 solid_color' > "$HOME/.config/sway/config"
 printf '[preferred]\ndefault=wlr\n' > "$HOME/.config/xdg-desktop-portal/portals.conf"
 printf '[screencast]\noutput_name=HEADLESS-1\nmax_fps=60\nchooser_type=none\n' > "$HOME/.config/xdg-desktop-portal-wlr/config"
 sway > /tmp/sway.txt 2>&1 &
