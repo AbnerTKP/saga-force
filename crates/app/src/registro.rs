@@ -1,0 +1,89 @@
+//! O registro de erros: o que deu errado, num arquivo que se pode mandar para quem vai ajudar.
+
+use crate::ajustes::pasta;
+use std::{
+    fs::{File, OpenOptions},
+    io::{Read, Seek, SeekFrom, Write},
+    path::PathBuf,
+    sync::OnceLock,
+};
+
+/// Passou disto, o arquivo velho sai do caminho e começa outro.
+const TETO: u64 = 512 * 1024;
+/// O que o servidor aceita num relato.
+const DO_RELATO: usize = 60_000;
+
+static ONDE: OnceLock<PathBuf> = OnceLock::new();
+
+/// Começa a anotar, inclusive o que quebrar sem ninguém tratar.
+pub fn ligar() {
+    if let Some(pasta) = pasta() {
+        let _ = std::fs::create_dir_all(&pasta);
+        let _ = ONDE.set(pasta.join("registro.txt"));
+    }
+    let antes = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        anotar("quebrou", &info.to_string());
+        antes(info);
+    }));
+    anotar("abriu", crate::VERSAO);
+}
+
+/// Nunca com senha nem sessão: quem chama só passa o texto do erro.
+pub fn anotar(onde: &str, texto: &str) {
+    let Some(caminho) = ONDE.get() else { return };
+    if std::fs::metadata(caminho).is_ok_and(|m| m.len() > TETO) {
+        let _ = std::fs::rename(caminho, caminho.with_extension("antigo.txt"));
+    }
+    let agora = nucleo::tempo::agora();
+    let (data, hora) = (nucleo::tempo::data(agora), nucleo::tempo::hora(agora));
+    let linha = format!("{data} {hora} [{onde}] {}\n", texto.replace('\n', " "));
+    let arquivo = OpenOptions::new().create(true).append(true).open(caminho);
+    if let Ok(mut arquivo) = arquivo {
+        let _ = arquivo.write_all(linha.as_bytes());
+    }
+}
+
+/// O fim do registro, que é o que interessa e cabe num relato.
+pub fn ler() -> String {
+    ONDE.get().and_then(fim_de).unwrap_or_default()
+}
+
+fn fim_de(caminho: &PathBuf) -> Option<String> {
+    let mut arquivo = File::open(caminho).ok()?;
+    let sobra = arquivo
+        .metadata()
+        .ok()?
+        .len()
+        .saturating_sub(DO_RELATO as u64);
+    arquivo.seek(SeekFrom::Start(sobra)).ok()?;
+    let mut bytes = Vec::new();
+    arquivo.read_to_end(&mut bytes).ok()?;
+    let texto = String::from_utf8_lossy(&bytes);
+    // Cortado no meio, a primeira linha não diz nada.
+    let inteiro = sobra == 0;
+    let comeco = texto.find('\n').filter(|_| !inteiro).map_or(0, |n| n + 1);
+    Some(texto[comeco..].to_owned())
+}
+
+pub fn caminho() -> Option<&'static PathBuf> {
+    ONDE.get()
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn do_registro_grande_fica_o_fim_em_linhas_inteiras() {
+        let caminho = std::env::temp_dir().join(format!("saga-registro-{}", std::process::id()));
+        let linhas: String = (0..9000).map(|i| format!("linha {i}\n")).collect();
+        std::fs::write(&caminho, &linhas).unwrap();
+        let fim = fim_de(&caminho).unwrap();
+        assert!(fim.starts_with("linha ") && fim.ends_with("linha 8999\n"));
+        assert!(fim.len() <= DO_RELATO && linhas.ends_with(&fim));
+        std::fs::write(&caminho, "uma só\n").unwrap();
+        assert_eq!(fim_de(&caminho).unwrap(), "uma só\n");
+        std::fs::remove_file(caminho).unwrap();
+    }
+}

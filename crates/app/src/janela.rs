@@ -76,10 +76,10 @@ impl Janela {
 
     fn no_cofre(&self) -> bool {
         #[cfg(feature = "foto")]
-        if self.bancada.is_some() {
-            return false;
-        }
-        true
+        let de_teste = self.bancada.is_some();
+        #[cfg(not(feature = "foto"))]
+        let de_teste = false;
+        !de_teste
     }
 
     /// Onde a sessão fica no cofre do sistema. Um servidor de teste tem a sua.
@@ -366,6 +366,12 @@ impl Janela {
                 janela.pedir_conta(Some("Apelido ou senha incorretos.".into()), window, cx);
                 if let Tela::Entrar(tela) = &janela.tela {
                     tela.update(cx, |t, cx| t.preencher("um apelido", "segredo", cx));
+                }
+            }
+            "criar-conta" | "recuperar" => {
+                janela.pedir_conta(None, window, cx);
+                if let Tela::Entrar(tela) = &janela.tela {
+                    tela.update(cx, |t, cx| t.mostrar(qual, window, cx));
                 }
             }
             outra => {

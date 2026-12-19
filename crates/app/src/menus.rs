@@ -2,9 +2,9 @@
 
 use crate::{
     comum::Comum,
-    config::paginas_do_servidor,
+    config::{de_castigo, paginas_do_servidor},
     dados::Aconteceu,
-    dialogos::{self, Nova},
+    dialogos::{self, Nova, PedirNome},
     icones,
     menu::{Menu, fazer},
     pecas::cor_do_cargo,
@@ -17,8 +17,13 @@ use nucleo::{
 };
 use servidor::Acao;
 
-/// Quantos minutos dura o castigo do menu.
-const CASTIGO: i64 = 10;
+/// Quanto pode durar o castigo, em minutos.
+const CASTIGOS: [(&str, i64); 4] = [
+    ("1 minuto", 1),
+    ("10 minutos", 10),
+    ("1 hora", 60),
+    ("1 dia", 1440),
+];
 
 impl Comum {
     pub fn menu_da_pessoa(
@@ -49,15 +54,11 @@ impl Comum {
             Permissao::DefinirCargo,
         ]
         .map(|p| de_fora.is_none() && quem.conta.is_some_and(|c| dados.posso_sobre(p, c, cargo)));
-        let meu = dados.eu().cargo.as_ref();
-        let (nivel, dono) = meu.map_or((0, false), |c| (c.nivel, c.dono));
-        let cargos: Vec<_> = dados
-            .grupo
-            .cargos
-            .iter()
-            .filter(|c| !c.dono && (dono || c.nivel < nivel))
-            .cloned()
-            .collect();
+        let cargos = self.cargos_que_dou(cx);
+        let membro = quem.conta.and_then(|c| dados.membro(c));
+        let de_castigo = membro.is_some_and(de_castigo);
+        let id_exibido = membro.map(|m| m.id_exibido.clone().unwrap_or_default());
+        let da_saga = dados.sessao.eu.dono_da_saga;
         let amizade = quem.conta.and_then(|c| dados.amizade_com(c));
 
         let mut menu = Menu::novo(232.).pessoa(self, quem.clone());
@@ -94,8 +95,15 @@ impl Comum {
                 .risco()
                 .fazer_se(mutar, || agir("Mutar para todos", Acao::Mutar))
                 .fazer_se(tirar, || agir("Tirar da call", Acao::Desconectar))
-                .fazer_se(castigar, || {
-                    agir("Castigo de 10 min", Acao::Castigo { minutos: CASTIGO })
+                .fazer_se(castigar && de_castigo, || {
+                    agir("Tirar o castigo", Acao::TirarCastigo)
+                })
+                .fazer_se(castigar && !de_castigo, || {
+                    let tempos =
+                        CASTIGOS.map(|(nome, minutos)| agir(nome, Acao::Castigo { minutos }));
+                    fazer("Castigo", |_, _| {})
+                        .e_fica()
+                        .com_submenu(tempos.into())
                 })
                 .fazer_se(dar_cargo && !cargos.is_empty(), || {
                     let linhas = cargos.iter().map(|c| {
@@ -110,6 +118,12 @@ impl Comum {
                         .e_fica()
                         .com_submenu(linhas.collect())
                 })
+                .fazer_se(da_saga && id_exibido.is_some(), || {
+                    let (comum, atual) = (self.clone(), id_exibido.clone().unwrap_or_default());
+                    fazer("Identificador", move |window, cx| {
+                        comum.dar_identificador(conta, atual.clone(), window, cx);
+                    })
+                })
                 .fazer_se(expulsar, || {
                     agir("Expulsar", Acao::Expulsar)
                         .de_perigo()
@@ -122,6 +136,20 @@ impl Comum {
                 });
         }
         self.abrir_menu(onde, menu, window, cx);
+    }
+
+    /// As letras que aparecem ao lado do nome de alguém neste servidor.
+    fn dar_identificador(&self, conta: i64, atual: String, window: &mut Window, cx: &mut App) {
+        PedirNome {
+            titulo: "Identificador",
+            rotulo: "Até 8 letras ou números",
+            exemplo: "Vazio tira o de agora",
+            atual,
+            confirmar: "Salvar",
+        }
+        .abrir_ate(8, self, window, cx, move |comum, id, cx| {
+            comum.mudar(move |s| s.moderar(conta, &Acao::IdExibido(id)), cx);
+        });
     }
 
     /// A régua do volume de alguém, que já grava e já muda a call.
@@ -184,7 +212,7 @@ impl Comum {
         self.abrir_menu(onde, menu, window, cx);
     }
 
-    fn sair_do_servidor(&self, cx: &mut App) {
+    pub fn sair_do_servidor(&self, cx: &mut App) {
         self.pedir(
             |s| s.sair_do_servidor(),
             |comum, (), cx| {

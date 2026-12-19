@@ -475,6 +475,7 @@ impl Dados {
         if erro.sessao_caiu() {
             cx.emit(Aconteceu::SessaoCaiu(erro.texto));
         } else {
+            crate::registro::anotar("servidor", &erro.texto);
             cx.emit(Aconteceu::Recado(Tipo::Erro, erro.texto));
         }
     }
@@ -599,6 +600,18 @@ impl Dados {
             }
             cx.notify();
         }
+    }
+
+    /// O servidor mudou de nome: aparece já, sem esperar a próxima pergunta.
+    pub fn renomeado(&mut self, servidor: Grupo, cx: &mut Context<Self>) {
+        let outro = self.sessao.servidores.iter_mut();
+        if let Some(s) = outro.into_iter().find(|s| s.id == servidor.id) {
+            s.nome.clone_from(&servidor.nome);
+        }
+        if self.grupo.servidor.id == servidor.id {
+            self.grupo.servidor.nome = servidor.nome;
+        }
+        cx.notify();
     }
 
     pub fn atualizar_amizades(&mut self, cx: &mut Context<Self>) {

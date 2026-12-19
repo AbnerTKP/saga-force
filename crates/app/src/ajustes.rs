@@ -7,7 +7,7 @@ use std::{
     path::PathBuf,
 };
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ajustes {
     /// Por conta, para duas pessoas no mesmo computador não dividirem as leituras.
@@ -20,6 +20,24 @@ pub struct Ajustes {
     /// A última qualidade em que transmiti, e se o som do computador ficou de fora.
     pub qualidade: Option<Qualidade>,
     pub live_sem_som: bool,
+    /// O que eu ouço do soundboard e do bot de música.
+    pub volume_dos_sons: f32,
+    pub volume_da_musica: f32,
+}
+
+impl Default for Ajustes {
+    fn default() -> Self {
+        Self {
+            contas: BTreeMap::new(),
+            volumes: BTreeMap::new(),
+            volumes_da_live: BTreeMap::new(),
+            preencher_a_live: false,
+            qualidade: None,
+            live_sem_som: false,
+            volume_dos_sons: 1.,
+            volume_da_musica: 0.5,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

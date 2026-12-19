@@ -414,8 +414,31 @@ pub mod de_mentira {
                 membro(4, "Duda com um nome bem comprido mesmo", 2, "ausente"),
                 membro(5, "Beto", 2, "online"),
                 membro(6, "Edu", 2, "offline"),
-                membro(7, "Fabi", 2, "offline"),
+                Membro {
+                    castigo_ate: Some(nucleo::tempo::agora() + 600_000),
+                    ..membro(7, "Fabi", 2, "offline")
+                },
+                Membro {
+                    banido: true,
+                    banido_por: Some("Ana".into()),
+                    banido_em: Some(nucleo::tempo::agora() - 90_000_000),
+                    ..membro(8, "Íris", 2, "offline")
+                },
             ],
+            permissoes: [
+                ("mutar", "Mutar para todos"),
+                ("desconectar", "Tirar da call"),
+                ("timeout", "Colocar de castigo"),
+                ("expulsar", "Expulsar"),
+                ("banir", "Banir"),
+                ("definirCargo", "Dar e tirar cargos"),
+                ("gerirCargos", "Criar e editar cargos"),
+                ("convidar", "Convidar gente"),
+                ("gerirServidor", "Editar o servidor"),
+                ("gerirSalas", "Criar e editar salas"),
+            ]
+            .map(|(nome, titulo)| (nome.into(), titulo.into()))
+            .into(),
             ..Default::default()
         };
         d.servidor.no_servidor(Some(1));
@@ -536,6 +559,11 @@ pub mod de_mentira {
                     let quem = comum.dados.read(cx).pessoa("u3");
                     let onde = gpui::point(px(700.), px(150.));
                     comum.menu_da_pessoa(quem.expect("ele está na lista"), onde, window, cx);
+                }
+                "relatar" => crate::saga::relatar(&comum, window, cx),
+                "registro" => crate::saga::registro(&comum, window, cx),
+                _ if let Some(pagina) = crate::config::Pagina::da_foto(qual) => {
+                    comum.abrir_config(pagina, window, cx);
                 }
                 "menu-servidor" => {
                     comum.menu_do_servidor(gpui::point(px(90.), px(60.)), window, cx);

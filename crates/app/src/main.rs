@@ -17,6 +17,7 @@ mod entrar;
 mod escolha;
 mod gifs;
 mod icones;
+mod imagem;
 mod imagens;
 mod inicio;
 mod janela;
@@ -27,9 +28,12 @@ mod menus;
 mod palco;
 mod pecas;
 mod perfil;
+mod registro;
 mod regua;
 #[cfg(feature = "foto")]
 mod roteiro;
+mod saga;
+mod sistema;
 mod trilha;
 mod voz;
 
@@ -47,6 +51,8 @@ const FONTES: [&[u8]; 4] = [
     include_bytes!("../recursos/fontes/Figtree-Bold.ttf"),
     include_bytes!("../recursos/fontes/Figtree-ExtraBold.ttf"),
 ];
+
+const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 const TAMANHO: Size<Pixels> = size(px(1080.), px(700.));
 
@@ -67,6 +73,10 @@ fn main() {
         std::env::args().skip(1).collect::<Vec<_>>()
     );
 
+    // Uma foto ou um ensaio não escreve no registro de quem usa o app.
+    if visivel {
+        registro::ligar();
+    }
     let app = gpui_platform::application().with_assets(icones::Icones);
     app.run(move |cx: &mut App| {
         cx.text_system()

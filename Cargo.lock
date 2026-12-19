@@ -5779,6 +5779,7 @@ dependencies = [
  "serde_json",
  "servidor",
  "unicode-segmentation",
+ "windows-registry",
 ]
 
 [[package]]

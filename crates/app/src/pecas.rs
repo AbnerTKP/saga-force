@@ -28,6 +28,11 @@ pub enum Tom {
     Comum,
     /// Uma coisa desligada que costuma estar ligada: o microfone mudo, o fone tirado.
     Desligado,
+    /// Sem fundo, ao lado de outro que importa mais.
+    Fantasma,
+    /// O que não tem volta, antes e depois do primeiro clique.
+    Perigo,
+    Armado,
 }
 
 pub fn botao(
@@ -36,10 +41,19 @@ pub fn botao(
     desenho: Option<&'static str>,
     texto: impl Into<SharedString>,
 ) -> Stateful<Div> {
-    let (fundo, sobre, cor): (Cor, Cor, Cor) = match tom {
-        Tom::Principal => (tema::BOTAO, tema::BOTAO_HOVER, 0xffffff),
-        Tom::Comum => (tema::REALCE, tema::BORDA, tema::TEXTO_FORTE),
-        Tom::Desligado => (tema::REALCE, tema::BORDA, tema::ACENTO_TEXTO),
+    const NADA: u32 = 0;
+    let cheia = |cor: Cor| cor << 8 | 0xff;
+    let (fundo, sobre, cor): (u32, u32, Cor) = match tom {
+        Tom::Principal => (cheia(tema::BOTAO), cheia(tema::BOTAO_HOVER), 0xffffff),
+        Tom::Comum => (cheia(tema::REALCE), cheia(tema::BORDA), tema::TEXTO_FORTE),
+        Tom::Desligado => (cheia(tema::REALCE), cheia(tema::BORDA), tema::ACENTO_TEXTO),
+        Tom::Fantasma => (NADA, cheia(tema::REALCE), tema::TEXTO),
+        Tom::Perigo => (NADA, cheia(tema::ERRO_FUNDO), tema::ERRO_TEXTO),
+        Tom::Armado => (cheia(tema::BOTAO), cheia(tema::BOTAO_HOVER), 0xffffff),
+    };
+    let borda = match tom {
+        Tom::Perigo => cheia(tema::ERRO_BORDA),
+        _ => fundo,
     };
     div()
         .id(id)
@@ -52,15 +66,15 @@ pub fn botao(
         .px(px(18.))
         .rounded(px(10.))
         .border_2()
-        .border_color(rgb(fundo))
-        .bg(rgb(fundo))
+        .border_color(rgba(borda))
+        .bg(rgba(fundo))
         .text_color(rgb(cor))
         .text_size(px(14.))
         .font_weight(NEGRITO)
         .whitespace_nowrap()
         .cursor_pointer()
         .tab_index(0)
-        .hover(move |s| s.bg(rgb(sobre)).border_color(rgb(sobre)))
+        .hover(move |s| s.bg(rgba(sobre)).border_color(rgba(sobre)))
         .focus_visible(|s| s.border_color(rgb(tema::FOCO)))
         .children(desenho.map(|d| icone(d, 18.).text_color(rgb(cor))))
         .child(texto.into())

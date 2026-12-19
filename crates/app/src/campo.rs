@@ -1,6 +1,7 @@
 //! O campo de texto, de uma linha ou de várias. O GPUI não traz um pronto: este nasceu do exemplo
 //! `input.rs` dele (Apache 2.0), com senha, várias linhas, desfazer e palavras inteiras.
 
+use crate::icones::{self, icone};
 use gpui::{
     App, Bounds, ClipboardEntry, ClipboardItem, ContentMask, Context, CursorStyle, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, EventEmitter, ExternalPaths, FocusHandle,
@@ -76,8 +77,10 @@ pub struct Campo {
     limite: Option<usize>,
     /// Arruma o que se digita ou cola: o código do convite só aceita letra e número.
     filtro: Option<fn(&str) -> String>,
-    /// Sem caixa própria: quem o usa desenha a dele.
-    nu: bool,
+    /// A altura da caixa. Sem ela, quem o usa desenha a sua.
+    caixa: Option<f32>,
+    /// A lupa na frente.
+    lupa: bool,
     parado: bool,
     marcado: Range<usize>,
     ao_contrario: bool,
@@ -187,7 +190,8 @@ impl Campo {
             dica: dica.into(),
             limite: None,
             filtro: None,
-            nu: false,
+            caixa: Some(42.),
+            lupa: false,
             parado: false,
             marcado: 0..0,
             ao_contrario: false,
@@ -211,8 +215,19 @@ impl Campo {
     /// Várias linhas, sem caixa. Enter confirma e Shift+Enter quebra.
     pub fn de_varias_linhas(mut self, altura_maxima: f32) -> Self {
         self.tipo = Tipo::Varias(altura_maxima);
-        self.nu = true;
+        self.caixa = None;
         self
+    }
+
+    /// A caixa mais baixa, para ficar ao lado de um botão numa página.
+    pub fn de_pagina(mut self) -> Self {
+        self.caixa = Some(36.);
+        self
+    }
+
+    pub fn de_busca(mut self) -> Self {
+        self.lupa = true;
+        self.de_pagina()
     }
 
     pub fn ate(mut self, letras: usize) -> Self {
@@ -924,13 +939,18 @@ impl Render for Campo {
             .text_size(px(15.))
             .line_height(px(21.))
             .text_color(rgb(tema::TEXTO_FORTE))
-            .when(!self.nu, |d| {
-                d.h(px(42.))
+            .when_some(self.caixa, |d, altura| {
+                d.h(px(altura))
                     .px(px(12.))
-                    .rounded(px(10.))
+                    .rounded(px(if altura < 40. { 8. } else { 10. }))
                     .border_1()
                     .border_color(rgb(borda))
                     .bg(rgb(tema::FUNDO))
+                    .when(altura < 40., |d| d.text_size(px(14.)))
+            })
+            .when(self.lupa, |d| {
+                let lupa = icone(icones::BUSCA, 16.).text_color(rgb(tema::TEXTO_APAGADO));
+                d.pl(px(10.)).gap(px(8.)).child(lupa)
             })
             .child(Texto(cx.entity()))
     }

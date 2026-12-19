@@ -9,8 +9,8 @@ use crate::{
 use gpui::{AnyView, App, AppContext, Context, Entity, Pixels, Point, SharedString, Window};
 use nucleo::{
     pessoas::{Amizade, Pessoa},
-    protocolo::identidade,
-    salas::ao_clicar,
+    protocolo::{Cargo, identidade},
+    salas::{ao_clicar, mover},
 };
 use servidor::{Acao, Erro, Quem, Servidor};
 
@@ -91,6 +91,49 @@ impl Comum {
         cx: &mut App,
     ) {
         self.pedir(pedido, |comum, _, cx| comum.atualizar(cx), cx);
+    }
+
+    /// Muda uma coisa no servidor e conta que deu certo.
+    pub fn fazer(
+        &self,
+        pedido: impl FnOnce(Servidor) -> Result<(), Erro> + Send + 'static,
+        feito: impl Into<SharedString>,
+        cx: &mut App,
+    ) {
+        let feito = feito.into();
+        self.pedir(
+            pedido,
+            |comum, (), cx| {
+                comum.recado(Tipo::Sucesso, feito, cx);
+                comum.atualizar(cx);
+            },
+            cx,
+        );
+    }
+
+    /// Os cargos que eu posso dar: os abaixo do meu, menos o de quem criou o servidor.
+    pub fn cargos_que_dou(&self, cx: &App) -> Vec<Cargo> {
+        let dados = self.dados.read(cx);
+        let meu = dados.eu().cargo.as_ref();
+        let (nivel, dono) = meu.map_or((0, false), |c| (c.nivel, c.dono));
+        let cargos = dados.grupo.cargos.iter();
+        cargos
+            .filter(|c| !c.dono && (dono || c.nivel < nivel))
+            .cloned()
+            .collect()
+    }
+
+    /// Põe a sala numa categoria, antes da que está no lugar `indice`.
+    pub fn mover_sala(&self, id: i64, categoria: Option<i64>, indice: usize, cx: &mut App) {
+        self.dados.update(cx, |d, cx| {
+            let salas: Vec<_> = d.salas.iter().map(|s| (s.id, s.categoria_id)).collect();
+            let categorias = d.categorias.iter().map(|c| Some(c.id));
+            let grupos: Vec<_> = std::iter::once(None).chain(categorias).collect();
+            let nova = mover(&salas, &grupos, id, categoria, indice);
+            if nova != salas {
+                d.ordenar_salas(nova, cx);
+            }
+        });
     }
 
     pub fn atualizar(&self, cx: &mut App) {

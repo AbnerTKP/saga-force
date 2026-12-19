@@ -18,6 +18,9 @@ actions!(camadas, [Fechar]);
 
 pub type Acao = Rc<dyn Fn(&mut Window, &mut App)>;
 
+/// Pergunta a uma caixa se ela não quer fechar agora.
+pub type Segura = Rc<dyn Fn(&mut App) -> bool>;
+
 struct Recado {
     id: usize,
     tipo: Tipo,
@@ -38,6 +41,7 @@ struct Caixa {
     foco: FocusHandle,
     /// Quem estava com o teclado antes de ela abrir.
     antes: Option<FocusHandle>,
+    segura: Option<Segura>,
 }
 
 #[derive(Default)]
@@ -78,6 +82,16 @@ impl Camadas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.abrir_caixa_que_segura(vista, None, window, cx);
+    }
+
+    pub fn abrir_caixa_que_segura(
+        &mut self,
+        vista: impl Into<AnyView>,
+        segura: Option<Segura>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.menu = None;
         let antes = window.focused(cx);
         let foco = cx.focus_handle();
@@ -86,6 +100,7 @@ impl Camadas {
             vista: vista.into(),
             foco,
             antes,
+            segura,
         });
         cx.notify();
     }
@@ -93,6 +108,10 @@ impl Camadas {
     /// Fecha o que estiver mais em cima. Devolve se havia o que fechar.
     pub fn fechar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.menu.take().is_none() {
+            let segura = self.caixas.last().and_then(|c| c.segura.clone());
+            if segura.is_some_and(|segura| segura(cx)) {
+                return true;
+            }
             let Some(caixa) = self.caixas.pop() else {
                 return false;
             };

@@ -19,7 +19,6 @@ use gpui::{
 use nucleo::{
     pessoas::{NaLive, Pessoa, ocupantes, plateia_em_texto},
     protocolo::{Categoria, Conversa, Permissao, Sala, conta_da_identidade},
-    salas::{Posicao, mover},
     tema,
 };
 use std::time::Duration;
@@ -691,16 +690,7 @@ impl Lateral {
         let Some((categoria, indice)) = self.alvo.take() else {
             return;
         };
-        self.comum.dados.update(cx, |d, cx| {
-            let antes: Vec<Posicao> = d.salas.iter().map(|s| (s.id, s.categoria_id)).collect();
-            let grupos: Vec<Option<i64>> = std::iter::once(None)
-                .chain(d.categorias.iter().map(|c| Some(c.id)))
-                .collect();
-            let nova = mover(&antes, &grupos, id, categoria, indice);
-            if nova != antes {
-                d.ordenar_salas(nova, cx);
-            }
-        });
+        self.comum.mover_sala(id, categoria, indice, cx);
         cx.notify();
     }
 

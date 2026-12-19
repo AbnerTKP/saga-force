@@ -61,9 +61,20 @@ impl PedirNome {
         cx: &mut App,
         depois: impl Fn(&Comum, String, &mut App) + 'static,
     ) {
+        self.abrir_ate(32, comum, window, cx, depois);
+    }
+
+    pub fn abrir_ate(
+        self,
+        letras: usize,
+        comum: &Comum,
+        window: &mut Window,
+        cx: &mut App,
+        depois: impl Fn(&Comum, String, &mut App) + 'static,
+    ) {
         let campo = cx.new(|cx| {
             Campo::novo(self.exemplo, cx)
-                .ate(32)
+                .ate(letras)
                 .com(self.atual.clone())
         });
         let vista = cx.new(|cx| {
