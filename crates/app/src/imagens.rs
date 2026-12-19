@@ -2,14 +2,14 @@
 //! desenhados já do tamanho em que aparecem.
 
 use crate::viva::mexe;
-use gpui::{App, Asset, Global, ImageCacheError, ImageSource, RenderImage, SharedString};
+use gpui::{App, Asset, Global, ImageCacheError, ImageSource, RenderImage, SharedString, Window};
 use image::{AnimationDecoder, DynamicImage, Frame, ImageDecoder, RgbaImage, imageops};
 use nucleo::protocolo::Enquadramento;
 use std::{
     hash::{Hash, Hasher},
     io::Cursor,
     path::PathBuf,
-    sync::Arc,
+    sync::{Arc, OnceLock},
     time::{Duration, SystemTime},
 };
 
@@ -114,10 +114,22 @@ impl Pedido {
     }
 
     pub fn fonte(self) -> ImageSource {
-        ImageSource::Custom(Arc::new(move |window, cx| {
-            window.use_asset::<Carregar>(&self, cx)
-        }))
+        uma_resposta(move |window, cx| window.use_asset::<Carregar>(&self, cx))
     }
+}
+
+type Resposta = Option<<Carregar as Asset>::Output>;
+
+/// A cada desenho, o GPUI pergunta pela imagem duas vezes: ao montar, quando escolhe o quadro do GIF, e ao
+/// pintar. Se a segunda resposta for outra imagem, com menos quadros, o app fecha. Por isso a primeira vale
+/// para as duas, e a fonte serve para um desenho só: guardada, nunca sairia do lugar.
+fn uma_resposta(
+    procurar: impl Fn(&mut Window, &mut App) -> Resposta + Send + Sync + 'static,
+) -> ImageSource {
+    let primeira = OnceLock::new();
+    ImageSource::Custom(Arc::new(move |window, cx| {
+        primeira.get_or_init(|| procurar(window, cx)).clone()
+    }))
 }
 
 /// Parada, e mexendo-se com o mouse na linha dela. Enquanto a que se mexe não fica pronta, a parada
@@ -128,14 +140,14 @@ pub fn parada_ou_viva(url: SharedString, como: Como) -> ImageSource {
         como,
         anima,
     };
-    ImageSource::Custom(Arc::new(move |window, cx| {
+    uma_resposta(move |window, cx| {
         let anima = [".gif", ".webp"]
             .iter()
             .any(|f| pedido(false).url.ends_with(f));
         let viva = (anima && mexe()).then(|| window.use_asset::<Carregar>(&pedido(true), cx));
         viva.flatten()
             .or_else(|| window.use_asset::<Carregar>(&pedido(false), cx))
-    }))
+    })
 }
 
 impl Hash for Pedido {
@@ -290,6 +302,7 @@ fn preparar(imagem: DynamicImage, como: Como) -> RgbaImage {
 #[cfg(test)]
 mod testes {
     use super::*;
+    use gpui::{Context, IntoElement, Render, TestAppContext};
 
     /// Metade vermelha à esquerda e azul à direita, num PNG.
     fn duas_cores() -> Vec<u8> {
@@ -337,16 +350,71 @@ mod testes {
         assert_eq!(direita.get_pixel(5, 5).0, [255, 0, 0, 255]);
     }
 
-    #[test]
-    fn parado_o_gif_mostra_o_quadro_do_meio() {
+    /// Três quadros: branco, vermelho e branco.
+    fn gif() -> Vec<u8> {
         let mut gif = Vec::new();
         let mut escrita = image::codecs::gif::GifEncoder::new(&mut gif);
-        let cor = |c: [u8; 4]| Frame::new(RgbaImage::from_pixel(8, 8, image::Rgba(c)));
+        let demora = image::Delay::from_numer_denom_ms(20, 1);
+        let cor = |c: [u8; 4]| {
+            let imagem = RgbaImage::from_pixel(8, 8, image::Rgba(c));
+            Frame::from_parts(imagem, 0, 0, demora)
+        };
         let branco = [255, 255, 255, 255];
         escrita
             .encode_frames([cor(branco), cor([255, 0, 0, 255]), cor(branco)])
             .unwrap();
         drop(escrita);
+        gif
+    }
+
+    struct Linha {
+        apontada: bool,
+    }
+
+    impl Render for Linha {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let url = "https://a/arquivos/a.gif".into();
+            let sem = || gpui::div().into_any_element();
+            let foto = crate::pecas::figura(url, (8., 8.), None, sem);
+            if self.apontada {
+                crate::viva::sempre_viva("linha", foto)
+            } else {
+                crate::viva::viva("linha", foto)
+            }
+        }
+    }
+
+    /// Com o mouse na linha de quem tem a foto em GIF, o app fechava no segundo quadro.
+    #[gpui::test]
+    fn o_gif_se_mexe_com_o_mouse_na_linha(cx: &mut TestAppContext) {
+        let pasta = std::env::temp_dir().join(format!("saga-force-gif-{}", std::process::id()));
+        std::fs::create_dir_all(&pasta).unwrap();
+        std::fs::write(pasta.join("a.gif"), gif()).unwrap();
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            cx.set_global(Acervo {
+                servidor: servidor::Servidor::novo("https://a"),
+                pasta: Some(pasta.clone()),
+            });
+        });
+        let janela = cx.add_window(|_, _| Linha { apontada: true });
+        for vez in 0..12 {
+            // No meio, o mouse sai: a foto parada não pode herdar o quadro em que o GIF estava.
+            let feito = janela.update(cx, |linha, window, cx| {
+                window.activate_window();
+                linha.apontada = !(5..8).contains(&vez);
+                cx.notify();
+            });
+            feito.unwrap();
+            cx.run_until_parked();
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        std::fs::remove_dir_all(&pasta).unwrap();
+    }
+
+    #[test]
+    fn parado_o_gif_mostra_o_quadro_do_meio() {
+        let gif = gif();
         let parado = decodificar(&gif, Como::Caber(8, 8), false).unwrap();
         assert_eq!(parado.len(), 1);
         assert_eq!(parado[0].buffer().get_pixel(4, 4).0, [0, 0, 255, 255]);
