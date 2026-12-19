@@ -100,5 +100,5 @@ crates/som/         os aparelhos de som, o filtro de ruído, a mistura e os deco
 crates/musica/      o bot de música, pelo yt-dlp
 crates/app/         a janela (GPUI)
 crates/instalador/  como o app entra num Windows, se troca e sai
-ferramentas/        empacotar, publicar e ensaiar a troca
+ferramentas/        empacotar, publicar, e ensaiar a troca e a instalação
 ```

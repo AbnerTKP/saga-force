@@ -66,6 +66,11 @@ endereço de baixar o FORCE.
 
 ## O que já foi ensaiado
 
+`ferramentas/ensaiar-instalacao.sh` faz o lado de quem usa, num Windows e sem mostrar nada na tela: a Saga
+chama o instalador, o app entra na conta sozinho, tira a antiga, se atualiza, aguenta uma versão com
+defeito, abre com o Windows e sai do computador. Rode antes de cada versão. A Saga dele é de mentira: o
+atualizador de verdade só foi conferido lendo o `latest.yml`.
+
 `ferramentas/ensaiar-troca.mjs` roda a cada envio, no GitHub: sobe a Saga de verdade num contêiner, com
 contas, mensagens, conversa e foto inventadas, e passa pela conferência, por um servidor quebrado, pela
 troca, pela volta e pela troca outra vez, comparando o que cada pessoa vê. O banco de produção nunca
