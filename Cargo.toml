@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/app", "crates/call", "crates/nucleo", "crates/servidor"]
+members = ["crates/app", "crates/call", "crates/central", "crates/nucleo", "crates/servidor"]
 
 [workspace.package]
 version = "0.0.1"
@@ -17,6 +17,11 @@ debug = "line-tables-only"
 
 # Das dependências, nem as linhas: menos memória para compilar.
 [profile.dev.package."*"]
+debug = false
+
+# A conta da senha é cara de propósito. Sem otimizar, cada entrada num teste levaria quase um segundo.
+[profile.dev.package.scrypt]
+opt-level = 3
 debug = false
 
 [profile.release]

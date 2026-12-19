@@ -1,0 +1,30 @@
+[package]
+name = "central"
+description = "O servidor do SAGA FORCE: contas, salas, mensagens e a porta da call"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64 = "0.22"
+bytes = "1"
+form_urlencoded = "1"
+getrandom = "0.3"
+hmac = "0.13"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+percent-encoding = "2"
+rusqlite = { version = "0.44", features = ["bundled"] }
+scrypt = { version = "0.12", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11"
+subtle = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt", "signal", "sync", "time"] }
+unicode-normalization = "0.1"
+unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
+ureq = "3"
+
+[lints]
+workspace = true
