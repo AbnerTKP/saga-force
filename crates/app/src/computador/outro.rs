@@ -1,7 +1,10 @@
-//! No Linux ainda não se pergunta nada: ninguém aparece jogando nem fica ausente sozinho.
+//! No Linux, como na Saga, ninguém aparece jogando. O resto se pergunta.
 
 use nucleo::jogo::{AppDoSteam, Janela};
-use std::{collections::BTreeSet, path::PathBuf, time::Duration};
+use std::{collections::BTreeSet, path::PathBuf};
+
+mod parado;
+pub use parado::parado_ha;
 
 pub const STEAM: &str = "steam";
 
@@ -21,19 +24,10 @@ pub fn pasta_do_steam() -> Option<PathBuf> {
     None
 }
 
-pub fn parado_ha() -> Option<Duration> {
-    None
-}
-
 pub fn icone(_: &str) -> Option<image::RgbaImage> {
     None
 }
 
 pub fn icone_da_janela(_: isize) -> Option<image::RgbaImage> {
-    None
-}
-
-/// Ainda não: aqui a lista copiada de uma página cola como texto puro.
-pub fn html_copiado() -> Option<String> {
     None
 }

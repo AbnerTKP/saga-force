@@ -11,6 +11,13 @@ mod este;
 #[path = "computador/windows.rs"]
 mod este;
 
+#[cfg(not(windows))]
+mod copiado;
+#[cfg(not(windows))]
+pub use copiado::html_copiado;
+#[cfg(windows)]
+pub use este::html_copiado;
+
 use nucleo::jogo::{
     AjustesDoJogo, Jogo, Origem, bibliotecas_do_steam, icone_na_pasta, jogo_do_steam,
     jogo_dos_programas, nome_no_manifesto,
@@ -20,7 +27,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub use este::{html_copiado, icone_da_janela, janelas, parado_ha};
+pub use este::{icone_da_janela, janelas, parado_ha};
 
 /// O jogo aberto agora. O Steam diz na hora e sabe o nome certo, então vem antes.
 pub fn jogo_aberto(ajustes: &AjustesDoJogo) -> Option<Jogo> {
