@@ -451,7 +451,7 @@ impl Janela {
                     .items_center()
                     .gap(px(9.))
                     // No Mac, os botões do sistema ficam à esquerda.
-                    .pl(px(if NO_MAC { 78. } else { 12. }))
+                    .pl(px(if NO_MAC { 82. } else { 12. }))
                     .window_control_area(WindowControlArea::Drag)
                     .when(NO_MAC, |d| {
                         d.on_mouse_down(MouseButton::Left, |e, window, _| match e.click_count {
