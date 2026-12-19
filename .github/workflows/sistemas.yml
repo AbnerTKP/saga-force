@@ -188,7 +188,7 @@ jobs:
           } 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
       - name: Abrir de verdade
         if: ${{ !cancelled() && github.ref == 'refs/heads/mac' }}
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: ferramentas/provar-no-mac.sh "$RUNNER_TEMP/fotos" 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
       - if: always()
         run: ferramentas/contar.sh mac ${{ job.status }}

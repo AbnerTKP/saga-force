@@ -22,6 +22,11 @@ diz() { echo "### $*"; }
 falhou() { echo "ERRO: $*"; falhas=$((falhas + 1)); }
 # O Mac não tem o `timeout`.
 ate() { perl -e 'alarm shift; exec @ARGV or die "$!\n"' "$@"; }
+# Igual ao passo dos testes, para aproveitar o que ele já compilou.
+testar() {
+  ate 180 cargo test --locked --workspace --exclude central --features saga-force/foto --lib "$1" -- --ignored --nocapture |
+    grep -v "^$\|^running 0\|0 passed; 0 failed"
+}
 
 diz "as telas"
 cargo build --locked -p saga-force --features foto
@@ -29,6 +34,12 @@ for tela in entrar casa conversa live escolher-mac; do
   ate 90 target/debug/saga-force --tela $tela --foto "$fotos/$tela.png" || falhou "a foto de $tela"
 done
 python3 ferramentas/tem-texto.py "$fotos"/{casa,conversa}.png || falhou "as telas saíram sem texto"
+
+diz "a captura da tela"
+testar a_tela_chega || falhou "a captura da tela"
+
+diz "o som do computador"
+testar o_que_o_force_toca || falhou "o som do computador"
 
 diz "o .dmg"
 sem_rede='(version 1)(allow default)(deny network-outbound (remote ip "*:*"))'
