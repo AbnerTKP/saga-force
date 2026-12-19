@@ -29,6 +29,10 @@ pub fn icone(_: &str) -> Option<image::RgbaImage> {
     None
 }
 
+pub fn icone_da_janela(_: isize) -> Option<image::RgbaImage> {
+    None
+}
+
 /// Ainda não: aqui a lista copiada de uma página cola como texto puro.
 pub fn html_copiado() -> Option<String> {
     None

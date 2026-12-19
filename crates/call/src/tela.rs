@@ -86,6 +86,85 @@ pub fn fontes() -> Vec<Fonte> {
     achadas
 }
 
+/// Como uma fonte está agora, pequena: BGRA, sem sobra no fim das linhas.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Miniatura {
+    pub largura: u32,
+    pub altura: u32,
+    pub pontos: Vec<u8>,
+}
+
+const MINIATURA: (u32, u32) = (320, 180);
+
+/// Uma foto só da fonte. Demora um pouco: chame fora da thread da janela. No Mac e no Wayland, começar a
+/// capturar abre a pergunta do sistema, e por isso lá não há miniatura.
+pub fn miniatura(fonte: &Fonte) -> Option<Miniatura> {
+    if cfg!(target_os = "macos") || o_sistema_pergunta() {
+        return None;
+    }
+    let mut c = capturador(fonte.tipo)?;
+    let escolhida = c
+        .get_source_list()
+        .into_iter()
+        .find(|f| f.id() == fonte.id)?;
+    let (manda, chegou) = std::sync::mpsc::channel();
+    c.start_capture(Some(escolhida), move |resultado| {
+        if let Ok(quadro) = resultado {
+            let _ = manda.send(encolher(
+                quadro.data(),
+                quadro.stride() as usize,
+                (quadro.width(), quadro.height()),
+            ));
+        }
+    });
+    // O primeiro quadro pode vir vazio, e às vezes demora a vir.
+    for _ in 0..8 {
+        c.capture_frame();
+        if let Ok(Some(foto)) = chegou.recv_timeout(Duration::from_millis(40)) {
+            return Some(foto);
+        }
+    }
+    None
+}
+
+/// Cada ponto da miniatura é a média dos que ele cobre: pulando pontos, o texto viraria poeira.
+fn encolher(dados: &[u8], passo: usize, (l, a): (i32, i32)) -> Option<Miniatura> {
+    let (l, a) = (u32::try_from(l).ok()?, u32::try_from(a).ok()?);
+    if l < 2 || a < 2 || dados.len() < passo * (a as usize - 1) + l as usize * 4 {
+        return None;
+    }
+    let escala = (f64::from(MINIATURA.0) / f64::from(l)).min(f64::from(MINIATURA.1) / f64::from(a));
+    let lado = |n: u32| ((f64::from(n) * escala.min(1.)) as u32).max(1);
+    let (nl, na) = (lado(l), lado(a));
+    let mut pontos = Vec::with_capacity((nl * na * 4) as usize);
+    let faixa = |i: u32, novo: u32, todo: u32| {
+        let de = i * todo / novo;
+        de as usize..((i + 1) * todo / novo).max(de + 1) as usize
+    };
+    for y in 0..na {
+        for x in 0..nl {
+            let mut soma = [0u32; 3];
+            let mut quantos = 0;
+            for linha in faixa(y, na, a) {
+                for coluna in faixa(x, nl, l) {
+                    let ponto = &dados[linha * passo + coluna * 4..][..3];
+                    for (s, &p) in soma.iter_mut().zip(ponto) {
+                        *s += u32::from(p);
+                    }
+                    quantos += 1;
+                }
+            }
+            pontos.extend(soma.map(|s| (s / quantos) as u8));
+            pontos.push(255);
+        }
+    }
+    Some(Miniatura {
+        largura: nl,
+        altura: na,
+        pontos,
+    })
+}
+
 /// Captura até `parar` virar verdade ou a fonte acabar (a janela fechou). Nos dois casos, ao
 /// terminar, `parar` é verdade.
 pub(crate) fn capturar(
@@ -182,6 +261,36 @@ mod testes {
         webrtc::{prelude::RtcVideoSource, video_stream::native::NativeVideoStream},
     };
 
+    #[test]
+    fn a_miniatura_encolhe_pela_media() {
+        // Duas colunas brancas e duas pretas, com sobra no fim de cada linha.
+        let (l, a) = (640, 720);
+        let passo = l * 4 + 16;
+        let mut dados = vec![9; passo * a];
+        for (i, ponto) in dados.iter_mut().enumerate() {
+            let coluna = i % passo / 4;
+            if coluna < l {
+                *ponto = if coluna % 4 < 2 { 255 } else { 0 };
+            }
+        }
+        let foto = encolher(&dados, passo, (l as i32, a as i32)).unwrap();
+        assert_eq!((foto.largura, foto.altura), (160, 180));
+        assert_eq!(foto.pontos.len(), 160 * 180 * 4);
+        assert_eq!(foto.pontos[..4], [127, 127, 127, 255]);
+        assert_eq!(encolher(&dados, passo, (1, 1)), None);
+        assert_eq!(encolher(&dados[..passo], passo, (l as i32, a as i32)), None);
+    }
+
+    #[test]
+    #[ignore = "captura a tela deste computador"]
+    fn cada_fonte_tem_miniatura() {
+        let todas = fontes();
+        let comeco = Instant::now();
+        let quantas = todas.iter().filter(|f| miniatura(f).is_some()).count();
+        println!("{quantas} de {} em {:?}", todas.len(), comeco.elapsed());
+        assert!(quantas > 0);
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "captura a tela deste computador"]
     async fn a_tela_chega_no_tamanho_e_no_passo_pedidos() {
@@ -222,8 +331,10 @@ mod testes {
                 tamanho.1
             );
             assert!(tamanho.0 <= width && tamanho.1 <= height && tamanho.0 > 0);
+            // Sem otimizar, e num computador sem placa de vídeo, basta que os quadros venham.
+            let minimo = if cfg!(debug_assertions) { 0.1 } else { 0.8 };
             assert!(
-                passo > f64::from(qualidade.quadros()) * 0.8,
+                passo > f64::from(qualidade.quadros()) * minimo,
                 "devagar demais"
             );
         }

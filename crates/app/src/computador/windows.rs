@@ -152,27 +152,29 @@ pub fn parado_ha() -> Option<Duration> {
 pub fn icone(exe: &str) -> Option<image::RgbaImage> {
     let janelas = janelas();
     let mut dele = janelas.iter().filter(|j| j.exe == exe);
-    dele.find_map(|j| {
-        let janela = j.id as HWND;
-        let mut achado = 0;
-        // SAFETY: perguntar o ícone a uma janela que fechou, ou travada, só não responde, e o tempo
-        // de espera é curto. O ícone continua sendo dela.
-        unsafe {
-            SendMessageTimeoutW(
-                janela,
-                WM_GETICON,
-                ICON_BIG as usize,
-                0,
-                SMTO_ABORTIFHUNG,
-                PARA_O_ICONE,
-                &raw mut achado,
-            );
-            if achado == 0 {
-                achado = GetClassLongPtrW(janela, GCLP_HICON);
-            }
-            desenho(achado as HICON)
+    dele.find_map(|j| icone_da_janela(j.id))
+}
+
+pub fn icone_da_janela(janela: isize) -> Option<image::RgbaImage> {
+    let janela = janela as HWND;
+    let mut achado = 0;
+    // SAFETY: perguntar o ícone a uma janela que fechou, ou travada, só não responde, e o tempo de
+    // espera é curto. O ícone continua sendo dela.
+    unsafe {
+        SendMessageTimeoutW(
+            janela,
+            WM_GETICON,
+            ICON_BIG as usize,
+            0,
+            SMTO_ABORTIFHUNG,
+            PARA_O_ICONE,
+            &raw mut achado,
+        );
+        if achado == 0 {
+            achado = GetClassLongPtrW(janela, GCLP_HICON);
         }
-    })
+        desenho(achado as HICON)
+    }
 }
 
 /// SAFETY: `icone` é um ícone, ou nulo.

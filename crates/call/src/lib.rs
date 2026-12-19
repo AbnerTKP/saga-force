@@ -28,7 +28,7 @@ use tokio::sync::{mpsc, watch};
 pub use camera::{AparelhoDeCamera, cameras};
 pub use microfone::Medida;
 pub use musica::Tocador;
-pub use tela::{Fonte, TipoDeFonte, fontes};
+pub use tela::{Fonte, Miniatura, TipoDeFonte, fontes, miniatura};
 pub use vitrine::{Onde, Quadro, Vitrine};
 
 #[derive(Debug, Clone, Default, PartialEq)]

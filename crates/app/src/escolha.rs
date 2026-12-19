@@ -1,21 +1,57 @@
 //! O cartão de escolher o que transmitir: a tela ou janela, a qualidade e o som.
 
 use crate::{
+    computador,
     comum::Comum,
     icones::{self, icone},
     pecas::{FORTE, Tom, botao, caixa, explica, marcar, pe_da_caixa, rotulo},
 };
-use call::{Fonte, TipoDeFonte, fontes};
+use call::{Fonte, TipoDeFonte, fontes, miniatura};
 use gpui::{
-    AnyElement, App, Context, Div, ElementId, Stateful, Task, Window, div, prelude::*, px, rgb,
+    AnyElement, App, Context, Div, ElementId, ObjectFit, RenderImage, Stateful, StyledImage, Task,
+    Window, div, img, prelude::*, px, rgb,
 };
+use image::{Frame, RgbaImage};
 use nucleo::{qualidade::Qualidade, tema};
+use std::{collections::HashMap, sync::Arc};
+
+const LARGURA: f32 = 640.;
+
+/// Como a fonte está agora e, sendo uma janela, o ícone do programa.
+#[derive(Default)]
+struct Retrato {
+    foto: Option<Arc<RenderImage>>,
+    icone: Option<Arc<RenderImage>>,
+}
+
+impl Retrato {
+    fn de(fonte: &Fonte) -> Self {
+        let pronta = |bgra| Arc::new(RenderImage::new(vec![Frame::new(bgra)]));
+        let foto =
+            miniatura(fonte).and_then(|m| RgbaImage::from_raw(m.largura, m.altura, m.pontos));
+        let icone = (fonte.tipo == TipoDeFonte::Janela)
+            .then(|| computador::icone_da_janela(fonte.id as isize))
+            .flatten()
+            .map(|mut icone| {
+                for ponto in icone.pixels_mut() {
+                    ponto.0.swap(0, 2);
+                }
+                icone
+            });
+        Self {
+            foto: foto.map(pronta),
+            icone: icone.map(pronta),
+        }
+    }
+}
 
 struct Escolha {
     comum: Comum,
     berserk: bool,
     /// `None` enquanto se procura.
     fontes: Option<Vec<Fonte>>,
+    /// Chegam uma a uma, na ordem da lista.
+    retratos: HashMap<usize, Retrato>,
     escolhida: usize,
     qualidade: Qualidade,
     som: bool,
@@ -35,10 +71,26 @@ impl Comum {
             let achadas = cx.background_spawn(async { fontes() });
             let procura = cx.spawn(async move |this, cx| {
                 let achadas = achadas.await;
-                let _ = this.update(cx, |this: &mut Escolha, cx| {
-                    this.fontes = Some(achadas);
+                let mostra = this.update(cx, |this: &mut Escolha, cx| {
+                    this.fontes = Some(achadas.clone());
                     cx.notify();
                 });
+                if mostra.is_err() {
+                    return;
+                }
+                for (i, fonte) in achadas.into_iter().enumerate() {
+                    let retrato = cx
+                        .background_spawn(async move { Retrato::de(&fonte) })
+                        .await;
+                    let mostra = this.update(cx, |this, cx| {
+                        this.retratos.insert(i, retrato);
+                        cx.notify();
+                    });
+                    // Fecharam o cartão: não há para quem fotografar o resto.
+                    if mostra.is_err() {
+                        return;
+                    }
+                }
             });
             Escolha::nova(self.clone(), Some(procura), cx)
         });
@@ -52,7 +104,28 @@ impl Comum {
             id,
             titulo: titulo.into(),
         };
+        // A segunda janela fica sem foto, como uma minimizada.
+        let retrato = |i: usize, (l, a): (u32, u32)| {
+            let cor = [40 + 40 * i as u8, 60, 190 - 30 * i as u8];
+            let foto = RgbaImage::from_fn(l, a, |x, y| {
+                let luz = if (x / 20 + y / 20) % 2 == 0 { 1 } else { 2 };
+                image::Rgba([cor[0] / luz, cor[1] / luz, cor[2] / luz, 255])
+            });
+            let pronta = |i| Some(Arc::new(RenderImage::new(vec![Frame::new(i)])));
+            let icone = RgbaImage::from_pixel(16, 16, image::Rgba([80, 200, 255, 255]));
+            let retrato = Retrato {
+                foto: pronta(foto),
+                icone: (i > 1).then(|| pronta(icone)).flatten(),
+            };
+            (i, retrato)
+        };
         let vista = cx.new(|cx| Escolha {
+            retratos: HashMap::from([
+                retrato(0, (320, 180)),
+                retrato(1, (120, 180)),
+                retrato(2, (240, 180)),
+                retrato(4, (320, 100)),
+            ]),
             fontes: Some(vec![
                 fonte(TipoDeFonte::Tela, 0, "Tela 1"),
                 fonte(TipoDeFonte::Tela, 1, "Tela 2"),
@@ -83,6 +156,7 @@ impl Escolha {
             comum,
             berserk,
             fontes: None,
+            retratos: HashMap::new(),
             escolhida: 0,
             qualidade: guardada.unwrap_or(if berserk {
                 Qualidade::P1080Q30
@@ -116,10 +190,51 @@ impl Escolha {
             .enumerate()
             .filter(|(_, f)| f.tipo == tipo)
             .map(|(i, f)| {
+                let retrato = self.retratos.get(&i);
+                let foto = retrato.and_then(|r| r.foto.clone());
+                let icone_dela = retrato.and_then(|r| r.icone.clone());
+                let generico = || icone(icones::TELA, 14.).text_color(rgb(tema::TEXTO_APAGADO));
                 opcao(("fonte", i), self.escolhida == i)
-                    .w_full()
-                    .child(icone(icones::TELA, 16.).text_color(rgb(tema::TEXTO_APAGADO)))
-                    .child(div().flex_1().min_w_0().truncate().child(f.titulo.clone()))
+                    .flex_col()
+                    .items_start()
+                    .gap(px(6.))
+                    .h_auto()
+                    .p(px(6.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .w_full()
+                            .h(px(104.))
+                            .rounded(px(5.))
+                            .overflow_hidden()
+                            .bg(rgb(tema::FUNDO))
+                            .child(match foto {
+                                Some(foto) => img(foto)
+                                    .size_full()
+                                    .rounded(px(5.))
+                                    .object_fit(ObjectFit::Contain)
+                                    .into_any_element(),
+                                None => icone(icones::TELA, 26.)
+                                    .text_color(rgb(tema::BORDA))
+                                    .into_any_element(),
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .w_full()
+                            .px(px(2.))
+                            .text_size(px(12.5))
+                            .child(match icone_dela {
+                                Some(dela) => img(dela).size(px(16.)).into_any_element(),
+                                None => generico().into_any_element(),
+                            })
+                            .child(div().flex_1().min_w_0().truncate().child(f.titulo.clone())),
+                    )
                     .on_click(cx.listener(move |this, e: &gpui::ClickEvent, window, cx| {
                         this.escolhida = i;
                         if e.click_count() == 2 {
@@ -141,10 +256,10 @@ impl Render for Escolha {
         let procurando = self.fontes.is_none();
         let (fecha, cancela) = (self.comum.clone(), self.comum.clone());
         let disponiveis = Qualidade::disponiveis(self.berserk).iter().enumerate();
-        caixa("O que você quer mostrar?", 520., move |_, w, cx| {
+        caixa("O que você quer mostrar?", LARGURA, move |_, w, cx| {
             fecha.fechar(w, cx);
         })
-        .max_h(px(580.))
+        .max_h(px(620.))
         .child(
             div()
                 .flex()
@@ -169,11 +284,11 @@ impl Render for Escolha {
                             d.child(explica("Não achei nenhuma tela para transmitir."))
                         })
                         .when(!telas.is_empty(), |d| {
-                            d.child(rotulo("TELAS").pb(px(4.))).children(telas)
+                            d.child(rotulo("TELAS").pb(px(4.))).child(grade(telas))
                         })
                         .when(!janelas.is_empty(), |d| {
                             d.child(rotulo("JANELAS").pt(px(10.)).pb(px(4.)))
-                                .children(janelas)
+                                .child(grade(janelas))
                         }),
                 )
                 .child(rotulo("QUALIDADE").flex_none().mt(px(16.)).mb(px(8.)))
@@ -224,6 +339,16 @@ impl Render for Escolha {
                 ),
         )
     }
+}
+
+/// Três por linha.
+fn grade(casas: Vec<AnyElement>) -> Div {
+    div()
+        .grid()
+        .grid_cols(3)
+        .flex_none()
+        .gap(px(10.))
+        .children(casas)
 }
 
 fn opcao(id: impl Into<ElementId>, escolhida: bool) -> Stateful<Div> {
