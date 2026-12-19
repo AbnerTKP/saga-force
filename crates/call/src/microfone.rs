@@ -341,7 +341,11 @@ mod testes {
     impl Fala {
         fn bloco(&mut self, n: usize) -> [f32; BLOCO] {
             // Sílabas: um quarto de segundo alto, um quarto baixo.
-            let forca = if (n / 25).is_multiple_of(2) { 0.5 } else { 0.05 };
+            let forca = if (n / 25).is_multiple_of(2) {
+                0.5
+            } else {
+                0.05
+            };
             std::array::from_fn(|_| {
                 self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 let chiado = (self.0 >> 16) as f32 / 32_768. - 1.;
