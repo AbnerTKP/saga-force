@@ -28,6 +28,7 @@ cargo build --locked -p saga-force --features foto
 for tela in entrar casa conversa live escolher-mac; do
   ate 90 target/debug/saga-force --tela $tela --foto "$fotos/$tela.png" || falhou "a foto de $tela"
 done
+python3 ferramentas/tem-texto.py "$fotos"/{casa,conversa}.png || falhou "as telas saíram sem texto"
 
 diz "o .dmg"
 sem_rede='(version 1)(allow default)(deny network-outbound (remote ip "*:*"))'
@@ -59,7 +60,8 @@ else
   aberto=
   falhou "o app fechou sozinho"
 fi
-find "$t/casa" -name registro.txt -exec cat {} +
+find "$t/casa" -name registro.txt -exec cat {} + | tee "$t/registro.txt"
+grep -q "no text will be rendered" "$t/registro.txt" && falhou "o app do .dmg não desenha texto"
 
 [ $falhas = 0 ] || { echo "$falhas coisa(s) falharam"; exit 1; }
 echo "Tudo certo no Mac."

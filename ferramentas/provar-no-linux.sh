@@ -54,6 +54,7 @@ for tela in entrar casa conversa live; do
   no_ubuntu_novo timeout 90 /app --tela $tela --foto /fotos/$tela.png || falhou "a foto de $tela"
   [ "$(identify -format %k "$fotos/$tela.png")" -gt 50 ] || falhou "a foto de $tela saiu vazia"
 done
+python3 ferramentas/tem-texto.py "$fotos"/{casa,conversa}.png || falhou "as telas saíram sem texto"
 
 diz "a troca de versão"
 # A versão nova é um script que conta que abriu: prova a busca, a conferência, a troca e a reabertura.
