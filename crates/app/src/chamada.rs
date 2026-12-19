@@ -140,7 +140,9 @@ impl Chamada {
     }
 
     /// Passa à call o que mudou nos ajustes.
-    pub fn ajustar(&mut self, ajustes: &Ajustes) {
+    pub fn ajustar(&mut self, ajustes: &Ajustes, cx: &mut Context<Self>) {
+        self.palco
+            .update(cx, |p, cx| p.preencher(ajustes.preencher_a_live, cx));
         let microfone = ajustes.microfone.clone();
         let agora = (ajustes.volumes_da_call(), microfone, ajustes.saida.clone());
         let antes = self.ajustes.as_ref();

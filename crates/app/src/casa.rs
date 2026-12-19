@@ -125,7 +125,9 @@ impl Casa {
 
     fn passar_ajustes(&self, cx: &mut App) {
         let ajustes = self.comum.dados.read(cx).ajustes().clone();
-        self.comum.chamada.update(cx, |c, _| c.ajustar(&ajustes));
+        self.comum
+            .chamada
+            .update(cx, |c, cx| c.ajustar(&ajustes, cx));
     }
 
     pub fn avisar_da_versao(&self, aviso: AnyView, cx: &mut App) {

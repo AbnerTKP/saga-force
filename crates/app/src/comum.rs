@@ -277,14 +277,11 @@ impl Comum {
 
     /// A live cobrindo o quadro, com as bordas cortadas, ou inteira com faixas pretas.
     pub fn alternar_preencher(&self, cx: &mut App) {
-        let preencher = self.dados.update(cx, |d, cx| {
+        self.dados.update(cx, |d, cx| {
             let ajustes = d.ajustar(cx);
             ajustes.preencher_a_live = !ajustes.preencher_a_live;
             cx.notify();
-            d.ajustes().preencher_a_live
         });
-        let palco = self.chamada.read(cx).palco.clone();
-        palco.update(cx, |p, cx| p.preencher(preencher, cx));
     }
 
     pub fn mudar_volume(&self, identidade: &str, volume: f32, cx: &mut App) {
