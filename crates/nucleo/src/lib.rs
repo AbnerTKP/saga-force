@@ -2,6 +2,12 @@
 //! porque é o que dá para testar em segundos.
 
 pub mod audivel;
+pub mod conversa;
+pub mod enquadramento;
+pub mod permissoes;
+pub mod pessoas;
 pub mod protocolo;
 pub mod qualidade;
+pub mod salas;
 pub mod tema;
+pub mod tempo;
