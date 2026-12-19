@@ -479,6 +479,7 @@ pub mod de_mentira {
             },
         ];
         d.resumo.pedidos = 1;
+        d.resumo.ids = vec![2, 6];
         d.carregou = true;
     }
 

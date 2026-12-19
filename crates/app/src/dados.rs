@@ -256,9 +256,19 @@ impl Dados {
             return;
         }
         self.aberto = aberto;
-        if !matches!(aberto, Aberto::Conversa(_)) {
-            self.conversa = None;
-        }
+        self.conversa = match aberto {
+            Aberto::Conversa(id) => {
+                self.conversas
+                    .iter()
+                    .find(|c| c.id == id)
+                    .map(|c| ConversaAberta {
+                        id,
+                        com: c.com.clone(),
+                        pode_escrever: true,
+                    })
+            }
+            _ => None,
+        };
         if let (Aberto::Sala(id), Some(grupo)) = (aberto, self.servidor.grupo())
             && self.de_texto(id)
         {
@@ -632,6 +642,7 @@ impl Dados {
 
     pub fn avisar_presenca(&mut self, cx: &mut Context<Self>) {
         self.da_presenca = Some(cx.spawn(async move |this, cx| {
+            let mut primeira = true;
             while let Some((servidor, status, atividade)) = ler(&this, cx, |this| {
                 let status = this.status_de_verdade();
                 (this.servidor.clone(), status, this.atividade.clone())
@@ -641,6 +652,10 @@ impl Dados {
                     drop(servidor.presenca(Some(status), Some(atividade.as_ref())));
                 })
                 .await;
+                // Quem acabou de chegar, ou de trocar o estado, se vê já assim na lista.
+                if std::mem::take(&mut primeira) {
+                    let _ = this.update(cx, |this, cx| this.atualizar_grupo(cx));
+                }
                 cx.background_executor().timer(DA_PRESENCA).await;
             }
         }));

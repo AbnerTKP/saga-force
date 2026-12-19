@@ -23,7 +23,7 @@ use nucleo::{
     conversa::{self, continua, juntar, links, mudou_de_dia, quem_digita},
     permissoes::{Lugar, pode_apagar},
     pessoas::{Live, NaLive, Pessoa, lives, plateia_em_texto},
-    protocolo::{Mensagem, Onde, identidade},
+    protocolo::{ConversaAberta, Mensagem, Onde, identidade},
     tema, tempo,
 };
 use servidor::Erro;
@@ -159,8 +159,10 @@ impl Chat {
     }
 
     fn bloqueada(&self, cx: &App) -> bool {
-        let conversa = &self.comum.dados.read(cx).conversa;
-        conversa.as_ref().is_some_and(|c| !c.pode_escrever)
+        let dados = self.comum.dados.read(cx);
+        let amigos = &dados.resumo.ids;
+        let fechada = |c: &ConversaAberta| !c.pode_escrever || !amigos.contains(&c.com.id);
+        dados.conversa.as_ref().is_some_and(fechada)
     }
 
     fn com_quem(&self, cx: &App) -> Option<String> {
