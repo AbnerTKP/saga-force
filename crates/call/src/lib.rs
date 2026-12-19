@@ -85,6 +85,9 @@ pub struct Call {
 
 impl Call {
     pub fn nova(aparelhos: Aparelhos) -> std::io::Result<Self> {
+        // As dependências trazem duas bibliotecas de criptografia, e o rustls não escolhe sozinho:
+        // sem esta linha, entrar em qualquer call segura quebra. Já escolhida antes, fica a outra.
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let (comandos, recebidos) = mpsc::unbounded_channel();
         let (avisa, estado) = watch::channel(Estado {
             microfone: true,

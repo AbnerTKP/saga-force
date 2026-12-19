@@ -111,7 +111,7 @@ pub(crate) async fn rodar(
             },
             entrou = async { entrando.as_mut().expect("só com alguém entrando").await }, if entrando.is_some() => {
                 entrando = None;
-                match entrou.unwrap_or_else(|e| Err(e.to_string())) {
+                match entrou.unwrap_or_else(|_| Err("erro interno".into())) {
                     Ok((room, recebidos)) => {
                         eventos = Some(recebidos);
                         ator.abrir(room).await;

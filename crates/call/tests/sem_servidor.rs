@@ -47,3 +47,25 @@ fn fechar_no_meio_da_entrada_nao_prende_a_janela() {
     assert!(comeco.elapsed() < Duration::from_secs(5));
     call.microfone(false);
 }
+
+/// Bate na porta da produção sem conta nenhuma: o que importa é a recusa vir do servidor, e não do
+/// certificado dele, que é emitido para um IP.
+#[tokio::test]
+#[ignore = "fala com o servidor de produção, sem entrar em nada"]
+async fn o_certificado_da_producao_e_aceito() {
+    let recusa = servidor::Servidor::novo(servidor::PRODUCAO)
+        .salas()
+        .unwrap_err();
+    assert_eq!(recusa.codigo, Some(401), "{recusa}");
+
+    let call = Call::nova(Aparelhos::DeMentira).unwrap();
+    let mut estado = call.estado();
+    call.entrar(
+        &servidor::PRODUCAO.replacen("http", "ws", 1),
+        "um token qualquer",
+    );
+    let e = estado.wait_for(|e| e.situacao == Situacao::Fora && e.aviso.is_some());
+    let aviso = e.await.unwrap().aviso.clone().unwrap();
+    println!("{aviso}");
+    assert!(aviso.contains("401"), "{aviso}");
+}
