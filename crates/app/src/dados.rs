@@ -494,11 +494,19 @@ impl Dados {
             }
         };
         let tinha = novas.is_some_and(|n| std::mem::take(n) > 0);
-        let conta = self.da_conta_mut(cx);
-        let mudou = match lugar {
-            Onde::Sala(id) => marcar_lido(&mut conta.lidas, id, mensagem),
-            Onde::Conversa(id) => marcar_lido(&mut conta.lidas_de_conversa, id, mensagem),
-        };
+        let lida = self.da_conta().and_then(|c| match lugar {
+            Onde::Sala(id) => c.lidas.get(&id),
+            Onde::Conversa(id) => c.lidas_de_conversa.get(&id),
+        });
+        // Pergunta-se a cada notícia do servidor, e cada ajuste mexido é uma ida ao disco.
+        let mudou = lida.is_none_or(|lida| mensagem > *lida);
+        if mudou {
+            let conta = self.da_conta_mut(cx);
+            match lugar {
+                Onde::Sala(id) => marcar_lido(&mut conta.lidas, id, mensagem),
+                Onde::Conversa(id) => marcar_lido(&mut conta.lidas_de_conversa, id, mensagem),
+            };
+        }
         if tinha || mudou {
             cx.notify();
         }

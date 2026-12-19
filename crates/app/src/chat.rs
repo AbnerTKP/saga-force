@@ -63,6 +63,9 @@ pub struct Chat {
     comum: Comum,
     lugar: Option<Onde>,
     mensagens: Vec<Mensagem>,
+    /// A última que uma pergunta trouxe. A minha, que aparece na hora, não conta: a de um amigo gravada
+    /// um instante antes dela tem um número menor, e nunca chegaria.
+    trazida: i64,
     digitando: Vec<String>,
     apagadas_desde: i64,
     carregou: bool,
@@ -127,6 +130,7 @@ impl Chat {
             comum,
             lugar: None,
             mensagens: Vec::new(),
+            trazida: 0,
             digitando: Vec::new(),
             apagadas_desde: 0,
             carregou: false,
@@ -159,6 +163,7 @@ impl Chat {
             self.lugar = lugar;
             self.selecao.esquecer();
             self.mensagens.clear();
+            self.trazida = 0;
             self.digitando.clear();
             self.salvando.clear();
             self.andamento = None;
@@ -242,8 +247,7 @@ impl Chat {
             loop {
                 let Ok((servidor, depois, apagadas)) = this.read_with(cx, |this, cx| {
                     let servidor = this.comum.dados.read(cx).servidor.clone();
-                    let depois = ultima(&this.mensagens).unwrap_or(0);
-                    (servidor, depois, this.apagadas_desde)
+                    (servidor, this.trazida, this.apagadas_desde)
                 }) else {
                     break;
                 };
@@ -264,7 +268,7 @@ impl Chat {
                                 cx.notify();
                             }
                             this.apagadas_desde = chegou.agora;
-                            this.receber(chegou.mensagens, &chegou.apagadas, cx);
+                            this.trouxe(chegou.mensagens, &chegou.apagadas, cx);
                         }
                         Err(erro) if erro.sessao_caiu() => {
                             this.comum.dados.update(cx, |d, cx| d.deu_errado(erro, cx));
@@ -285,6 +289,15 @@ impl Chat {
         })
     }
 
+    fn trouxe(&mut self, novas: Vec<Mensagem>, apagadas: &[i64], cx: &mut Context<Self>) {
+        let ate = ultima(&novas).unwrap_or(0);
+        self.receber(novas, apagadas, cx);
+        if ate > self.trazida {
+            self.trazida = ate;
+            self.marcar_lidas(cx);
+        }
+    }
+
     /// Sem nada de novo, que é o que quase toda pergunta traz, a lista nem se toca: refazê-la é medir a
     /// conversa inteira outra vez.
     fn receber(&mut self, novas: Vec<Mensagem>, apagadas: &[i64], cx: &mut Context<Self>) {
@@ -301,9 +314,6 @@ impl Chat {
             self.acertar_a_lista();
         } else if ficaram > eram {
             self.lista.splice(eram..eram, ficaram - eram);
-        }
-        if ficaram != eram {
-            self.marcar_lidas(cx);
         }
         cx.notify();
     }
@@ -334,11 +344,13 @@ impl Chat {
     }
 
     fn marcar_lidas(&mut self, cx: &mut Context<Self>) {
-        let (Some(lugar), Some(ultima)) = (self.lugar, ultima(&self.mensagens)) else {
+        let (Some(lugar), trazida @ 1..) = (self.lugar, self.trazida) else {
             return;
         };
         if self.comum.dados.read(cx).olhando() {
-            self.comum.dados.update(cx, |d, cx| d.li(lugar, ultima, cx));
+            self.comum
+                .dados
+                .update(cx, |d, cx| d.li(lugar, trazida, cx));
         }
     }
 
