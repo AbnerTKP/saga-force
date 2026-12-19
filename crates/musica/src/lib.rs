@@ -30,6 +30,10 @@ const LER_ATE_O_VIDEO: usize = 500;
 /// De quantas em quantas chegam as outras de uma lista do Spotify, ou de quanto em quanto.
 const LEVA: usize = 5;
 const ENTRE_LEVAS: Duration = Duration::from_secs(4);
+/// Quantas vezes refazer um download recusado antes de o bot pular a música.
+const REFAZER: u32 = 3;
+/// Uma música inteira, com as recusas.
+const PRAZO: Duration = Duration::from_secs(15 * 60);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Erro {
@@ -158,13 +162,12 @@ impl Buscador {
         }
     }
 
-    fn ligar(&self, forcar: bool, args: &[String], prazo: u64) -> Result<Programa, Erro> {
+    fn ligar(&self, forcar: bool, args: &[String], prazo: Duration) -> Result<Programa, Erro> {
         let binario = match &self.0.falso {
             Some(falso) => falso.clone(),
             None => self.0.instalacao.pronto(forcar)?,
         };
         fs::create_dir_all(&self.0.audios)?;
-        let prazo = Duration::from_secs(prazo);
         Programa::ligar(&binario, args, &self.0.audios, prazo, &self.0.rodando)
     }
 
@@ -202,24 +205,9 @@ impl Buscador {
     /// Volta assim que se sabe que música é; o som continua vindo por trás.
     fn baixar(&self, alvo: &str, origem: &'static str) -> Result<MusicaAchada, Erro> {
         self.limpar_audios();
-        let args = [
-            "--ignore-config",
-            "--no-warnings",
-            "--no-playlist",
-            "--quiet",
-            "-f",
-            "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio",
-            "--print",
-            "before_dl:%()j",
-            "--no-simulate",
-            "-o",
-            "%(id)s.%(ext)s",
-            "--",
-            alvo,
-        ]
-        .map(str::to_owned);
+        let args = para_baixar(alvo);
         let tentar = |forcar| {
-            let programa = self.ligar(forcar, &args, 15 * 60)?;
+            let programa = self.ligar(forcar, &args, PRAZO)?;
             let Some(linha) = programa.linha()? else {
                 programa.fim()?;
                 return Err(Erro::diga("Não achei nada com esse nome."));
@@ -229,8 +217,10 @@ impl Buscador {
             Ok(musica)
         };
         match tentar(false) {
-            Err(Erro::Outro(erro)) => {
-                eprintln!("música: {erro}; tentando com a versão mais nova do yt-dlp");
+            Err(Erro::Outro(erro)) if !self.0.rodando.fechou() => {
+                anotar(&format!(
+                    "{erro}; tentando com a versão mais nova do yt-dlp"
+                ));
                 tentar(true)
             }
             certo => certo,
@@ -242,10 +232,7 @@ impl Buscador {
         let espera = Arc::<Espera>::default();
         este.baixando().insert(id.clone(), espera.clone());
         std::thread::spawn(move || {
-            let como = programa.fim();
-            if let Err(erro) = &como {
-                eprintln!("música: baixar {id}: {erro}");
-            }
+            let como = este.insistir(&id, programa);
             let mut todos = este.baixando();
             if todos.get(&id).is_some_and(|e| Arc::ptr_eq(e, &espera)) {
                 todos.remove(&id);
@@ -253,6 +240,28 @@ impl Buscador {
             drop(todos);
             espera.acabou(como);
         });
+    }
+
+    /// O YouTube recusa ao acaso o arquivo de uma música que ele mesmo achou (HTTP 403), e o aceita
+    /// segundos depois. Refaz pelo id, porque a mesma busca de novo poderia trazer outra música.
+    fn insistir(&self, id: &str, primeira: Programa) -> Result<(), Erro> {
+        let ate = Instant::now() + PRAZO;
+        let mut como = primeira.fim();
+        for vez in 1..=REFAZER {
+            let Err(erro) = &como else { break };
+            let falta = ate.saturating_duration_since(Instant::now());
+            if falta.is_zero() || self.0.rodando.fechou() {
+                break;
+            }
+            anotar(&format!("baixar {id}: {erro}; refazendo ({vez})"));
+            // A última vai com a versão mais nova do programa, e as outras não esperam por ela.
+            let outra = self.ligar(vez == REFAZER, &para_baixar(&endereco(id)), falta);
+            como = outra.and_then(Programa::fim);
+            if como.is_ok() {
+                anotar(&format!("baixar {id}: deu certo ao refazer"));
+            }
+        }
+        como
     }
 
     fn baixando(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<Espera>>> {
@@ -312,7 +321,7 @@ impl Buscador {
         ]
         .map(str::to_owned);
         let ler = |forcar| {
-            let programa = self.ligar(forcar, &args, 60)?;
+            let programa = self.ligar(forcar, &args, Duration::from_secs(60))?;
             let linha = programa.linha()?.unwrap_or_default();
             programa.fim()?;
             ler_json(&linha)
@@ -324,7 +333,7 @@ impl Buscador {
         };
         // Versão nova não abre a lista que o dono fechou.
         let lida = match ler(false) {
-            Err(Erro::Outro(erro)) if !privada(&erro) => ler(true),
+            Err(Erro::Outro(erro)) if !privada(&erro) && !self.0.rodando.fechou() => ler(true),
             outro => outro,
         };
         leitura::lista(&lida.unwrap_or_default(), a_partir_de)
@@ -376,7 +385,7 @@ impl Buscador {
         let mut args: Vec<_> = fixos.map(str::to_owned).into();
         args.extend(termos.iter().map(|t| format!("ytsearch1:{t}")));
         Ok(Resto {
-            programa: self.ligar(false, &args, 5 * 60)?,
+            programa: self.ligar(false, &args, Duration::from_secs(5 * 60))?,
             achadas: 0,
             de: termos.len(),
         })
@@ -415,13 +424,40 @@ fn ler_json(linha: &str) -> Result<Value, Erro> {
     serde_json::from_str(linha).map_err(|_| Erro::Outro("o yt-dlp respondeu outra coisa".into()))
 }
 
+/// Acha e baixa numa ida só, e conta que música é antes de baixar.
+fn para_baixar(alvo: &str) -> [String; 13] {
+    [
+        "--ignore-config",
+        "--no-warnings",
+        "--no-playlist",
+        "--quiet",
+        "-f",
+        "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio",
+        "--print",
+        "before_dl:%()j",
+        "--no-simulate",
+        "-o",
+        "%(id)s.%(ext)s",
+        "--",
+        alvo,
+    ]
+    .map(str::to_owned)
+}
+
+/// Para o registro de erros do app, que escuta este nome.
+pub(crate) fn anotar(texto: &str) {
+    #[cfg(test)]
+    println!("{texto}");
+    log::info!(target: "música", "{texto}");
+}
+
 fn endereco(id: &str) -> String {
     format!("https://www.youtube.com/watch?v={id}")
 }
 
 fn pagina(url: &str, nao_deu: &str) -> Result<String, Erro> {
     let bytes = programa::baixar(url, Duration::from_secs(15)).map_err(|e| {
-        eprintln!("música: abrir a página do Spotify: {e}");
+        anotar(&format!("abrir a página do Spotify: {e}"));
         Erro::diga(nao_deu)
     })?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())

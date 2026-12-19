@@ -23,8 +23,18 @@ fn main() {
     } else if !alvos[0].contains("nada") {
         let id = alvos[0].rsplit('=').next().expect("sempre há um");
         let id = if id.len() == 11 { id } else { "ccccccccccc" };
+        // "recusa-2-xx" é recusada duas vezes, e na terceira vem.
+        let recusas: usize = id
+            .strip_prefix("recusa-")
+            .map_or(0, |r| r[..1].parse().expect("um número"));
+        let ja = fs::read_to_string(format!("{id}.txt")).unwrap_or_default() + "x";
+        fs::write(format!("{id}.txt"), &ja).expect("a pasta é do teste");
         println!("{}", video(id, "Coração"));
         sleep(Duration::from_millis(300));
+        if ja.len() <= recusas {
+            eprintln!("ERROR: unable to download video data: HTTP Error 403: Forbidden");
+            std::process::exit(1);
+        }
         let vezes = fs::read_to_string("vezes.txt").unwrap_or_default() + "x";
         fs::write("vezes.txt", vezes).expect("a pasta é do teste");
         fs::write(format!("{id}.webm"), "som").expect("a pasta é do teste");

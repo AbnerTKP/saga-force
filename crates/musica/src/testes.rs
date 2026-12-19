@@ -42,6 +42,42 @@ fn acha_antes_de_baixar_e_baixa_uma_vez_so() {
     let _ = fs::remove_dir_all(pasta);
 }
 
+fn link(id: &str) -> String {
+    format!("https://youtu.be/{id}")
+}
+
+#[test]
+fn o_download_recusado_e_refeito_em_vez_de_pular_a_musica() {
+    let (b, pasta) = buscador("recusa");
+    let vezes = |id: &str| fs::read_to_string(pasta.join(format!("audios/{id}.txt"))).unwrap();
+    // Recusada em todas menos na última.
+    b.achar(&link("recusa-3-xx")).unwrap();
+    assert!(b.preparar("recusa-3-xx").is_ok());
+    assert_eq!(vezes("recusa-3-xx"), "xxxx");
+    // Recusada sempre: desiste, e quem esperava fica sabendo por quê.
+    b.achar(&link("recusa-9-xx")).unwrap();
+    let Err(Erro::Outro(erro)) = b.preparar("recusa-9-xx") else {
+        panic!("baixou o que foi recusado sempre");
+    };
+    assert!(erro.contains("403"), "{erro}");
+    assert_eq!(vezes("recusa-9-xx"), "x".repeat(1 + REFAZER as usize));
+    let _ = fs::remove_dir_all(pasta);
+}
+
+#[test]
+fn o_app_fechando_encerra_o_download_e_ele_nao_recomeca() {
+    let (b, pasta) = buscador("fechou");
+    b.achar(&link("recusa-9-yy")).unwrap();
+    let outro = b.clone();
+    let espera = std::thread::spawn(move || outro.preparar("recusa-9-yy"));
+    b.encerrar();
+    assert!(espera.join().unwrap().is_err());
+    let vezes = fs::read_to_string(pasta.join("audios/recusa-9-yy.txt")).unwrap();
+    assert_eq!(vezes, "x");
+    assert!(b.achar("outra").is_err(), "começou outro depois de fechar");
+    let _ = fs::remove_dir_all(pasta);
+}
+
 #[test]
 fn o_erro_do_pedido_e_o_do_programa() {
     let (b, pasta) = buscador("erros");
@@ -83,5 +119,38 @@ fn o_resto_da_lista_chega_em_levas() {
     assert_eq!(resto.mais().unwrap().len(), 2);
     assert_eq!((resto.achadas, resto.de), (7, 7));
     assert!(resto.mais().is_none());
+    let _ = fs::remove_dir_all(pasta);
+}
+
+/// Para quando o YouTube mudar: diz se ainda se acha, se baixa e se a recusa se contorna.
+///
+///     SAGA_YT_DLP=<o yt-dlp> cargo test -p musica -- --ignored --nocapture
+#[test]
+#[ignore = "fala com o YouTube"]
+fn o_youtube_de_verdade() {
+    let programa = std::env::var_os("SAGA_YT_DLP").expect("falta SAGA_YT_DLP");
+    let pasta = std::env::temp_dir().join(format!("saga-musica-youtube-{}", std::process::id()));
+    let b = Buscador::com_programa(&pasta, programa.into());
+    for pedido in [
+        "https://youtu.be/dQw4w9WgXcQ",
+        "https://youtu.be/fJ9rUzIMcZQ",
+        "https://youtu.be/kJQP7kiw5Fk",
+        "https://youtu.be/hT_nvWreIhg",
+        "https://youtu.be/JGwWNGJdvx8",
+        "https://youtu.be/uelHwf8o7_U",
+        "Toto Africa",
+        "Queen Don't Stop Me Now",
+    ] {
+        let comeco = Instant::now();
+        let Ok(Achada::Uma(musica)) = b.achar(pedido) else {
+            panic!("não achou {pedido}");
+        };
+        let achou = comeco.elapsed();
+        let arquivo = b.preparar(&musica.id).unwrap();
+        let mb = fs::metadata(arquivo).unwrap().len() as f32 / 1e6;
+        let baixou = comeco.elapsed();
+        println!("{pedido}: achou em {achou:.1?}, pronta em {baixou:.1?}, {mb:.1} MB");
+        assert!(mb > 0.5);
+    }
     let _ = fs::remove_dir_all(pasta);
 }

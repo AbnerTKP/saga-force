@@ -2,7 +2,7 @@
 //! no instalador porque o YouTube o quebra quase todo mês, e cada quebra pediria uma versão nova do
 //! app inteiro.
 
-use crate::Erro;
+use crate::{Erro, anotar};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -10,7 +10,7 @@ use std::{
     io::{BufRead, BufReader, Read},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::{Arc, Mutex, PoisonError, Weak, mpsc},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, mpsc},
     thread::JoinHandle,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -109,7 +109,7 @@ impl Instalacao {
             // Sem conseguir saber da nova, a velha ainda pode servir.
             Err(erro) => match atual.filter(|_| !forcar) {
                 Some(atual) => {
-                    eprintln!("música: conferir a versão do yt-dlp: {erro}");
+                    anotar(&format!("conferir a versão do yt-dlp: {erro}"));
                     Ok(self.binario(&atual))
                 }
                 None => Err(erro),
@@ -132,7 +132,7 @@ impl Instalacao {
     }
 
     fn instalar(&self, versao: String) -> Result<Instalado, Erro> {
-        eprintln!("música: baixando o yt-dlp {versao}");
+        anotar(&format!("baixando o yt-dlp {versao}"));
         let onde = format!("{ONDE}/download/{versao}");
         let pacote = baixar(&format!("{onde}/{PACOTE}"), Duration::from_secs(300))?;
         let somas = baixar(&format!("{onde}/SHA2-256SUMS"), Duration::from_secs(30))?;
@@ -162,7 +162,7 @@ impl Instalacao {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(destino.join(&nome), fs::Permissions::from_mode(0o755))?;
         }
-        eprintln!("música: yt-dlp {versao} instalado");
+        anotar(&format!("yt-dlp {versao} instalado"));
         Ok(Instalado {
             versao,
             nome,
@@ -260,15 +260,31 @@ fn sem_janela(comando: &mut Command) {
 }
 
 /// Os programas que estão rodando, para acabarem junto com o app.
-#[derive(Clone, Default)]
-pub(crate) struct Rodando(Arc<Mutex<Vec<Weak<Mutex<Child>>>>>);
+#[derive(Default)]
+pub(crate) struct Rodando(Mutex<Filhos>);
+
+#[derive(Default)]
+struct Filhos {
+    todos: Vec<Weak<Mutex<Child>>>,
+    fechou: bool,
+}
 
 impl Rodando {
+    fn filhos(&self) -> MutexGuard<'_, Filhos> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Mata os que há, e não deixa começar outro.
     pub(crate) fn matar(&self) {
-        let todos = std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner));
-        for filho in todos.iter().filter_map(Weak::upgrade) {
+        let mut filhos = self.filhos();
+        filhos.fechou = true;
+        for filho in filhos.todos.drain(..).filter_map(|f| f.upgrade()) {
             let _ = filho.lock().unwrap_or_else(PoisonError::into_inner).kill();
         }
+    }
+
+    pub(crate) fn fechou(&self) -> bool {
+        self.filhos().fechou
     }
 }
 
@@ -299,6 +315,11 @@ impl Programa {
             .env("PYTHONIOENCODING", "utf-8")
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        // A lista fica presa enquanto ele nasce: o app que fecha nesse instante também o mata.
+        let mut filhos = rodando.filhos();
+        if filhos.fechou {
+            return Err(Erro::Outro("o app está fechando".into()));
+        }
         let mut filho = comando.spawn()?;
         let (saida, falha) = (filho.stdout.take(), filho.stderr.take());
         let (manda, linhas) = mpsc::channel();
@@ -319,9 +340,9 @@ impl Programa {
             String::from_utf8_lossy(&tudo).into_owned()
         });
         let filho = Arc::new(Mutex::new(filho));
-        let mut todos = rodando.0.lock().unwrap_or_else(PoisonError::into_inner);
-        todos.retain(|f| f.strong_count() > 0);
-        todos.push(Arc::downgrade(&filho));
+        filhos.todos.retain(|f| f.strong_count() > 0);
+        filhos.todos.push(Arc::downgrade(&filho));
+        drop(filhos);
         Ok(Self {
             filho,
             linhas,
