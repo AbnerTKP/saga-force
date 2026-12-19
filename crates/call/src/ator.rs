@@ -3,8 +3,9 @@
 //! guardado em dois lugares para depois discordar.
 
 use crate::{
-    Aparelhos, Cameras, Comando, Estado, Fonte, Medida, Pessoa, Quadro, Situacao, Vitrine, camera,
-    conexao, diario,
+    Aparelhos, Cameras, Comando, Estado, Fonte, Medida, Pessoa, Quadro, Situacao, Vitrine,
+    assistindo::Escolha,
+    camera, conexao, diario,
     microfone::{Microfone, Noticia},
     musica::{Musica, Tocador},
     som_do_pc,
@@ -20,7 +21,7 @@ use livekit::{
         audio_source::native::NativeAudioSource,
         audio_stream::native::NativeAudioStream,
         prelude::{
-            AudioFrame, AudioSourceOptions, I420Buffer, RtcVideoSource, VideoBuffer,
+            AudioFrame, AudioSourceOptions, I420Buffer, RtcVideoSource, RtcVideoTrack, VideoBuffer,
             VideoFormatType, VideoResolution,
         },
         video_frame::native::VideoFrameBufferExt,
@@ -42,7 +43,7 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::{
     sync::{mpsc, watch},
@@ -105,10 +106,10 @@ struct SalaAberta {
     musica: Option<Musica>,
     ouvindo: HashMap<TrackSid, Ouvindo>,
     cameras: HashMap<TrackSid, Vendo>,
-    assistindo: Option<String>,
+    assisto: Escolha,
     /// O que os outros já sabem de mim: a quem assisto e se estou sem fone.
     anunciado: Option<(Option<String>, bool)>,
-    video: Option<(TrackSid, [Tarefa; 2])>,
+    video: Option<(TrackSid, Vec<Tarefa>)>,
     falando: HashSet<String>,
     conexao: Option<[Tarefa; 2]>,
 }
@@ -308,7 +309,7 @@ impl Ator {
             musica: None,
             ouvindo: HashMap::new(),
             cameras: HashMap::new(),
-            assistindo: None,
+            assisto: Escolha::default(),
             anunciado: None,
             video: None,
             falando: HashSet::new(),
@@ -458,7 +459,7 @@ impl Ator {
             Comando::Surdo(surdo) => self.surdo = surdo,
             Comando::Assistir(quem) => {
                 if let Some(sala) = &mut self.sala {
-                    sala.assistindo = quem;
+                    sala.assisto.escolher(quem);
                 }
             }
             Comando::Transmitir {
@@ -562,17 +563,15 @@ impl Ator {
     /// Conta aos outros o que o LiveKit não conta: a quem eu assisto e se estou sem fone.
     async fn anunciar(&mut self) {
         let Some(sala) = &mut self.sala else { return };
-        let agora = (sala.assistindo.clone(), self.surdo);
+        let assisto = sala.assisto.quem().map(str::to_owned);
+        let agora = (assisto.clone(), self.surdo);
         // Sem conexão, o anúncio se perderia depois de prender a call esperando a resposta.
         if sala.anunciado.as_ref() == Some(&agora) || !sala.conectada() {
             return;
         }
         sala.anunciado = Some(agora);
         let atributos = HashMap::from([
-            (
-                ASSISTINDO.to_owned(),
-                sala.assistindo.clone().unwrap_or_default(),
-            ),
+            (ASSISTINDO.to_owned(), assisto.unwrap_or_default()),
             (
                 SURDO.to_owned(),
                 if self.surdo {
@@ -655,21 +654,40 @@ impl Ator {
             musica.volume(volume(Som::Musica, ""));
         }
 
-        let mut no_palco = None;
+        let eu = sala.room.local_participant().identity();
+        let todos = sala.room.remote_participants();
+        // Enquanto a conexão volta, a sala fica vazia: não dá para saber quem parou de transmitir.
+        if sala.conectada() {
+            let no_ar = |quem: &str| {
+                let mut outros = todos.iter();
+                (quem == eu.as_str() && sala.tela.is_some())
+                    || outros.any(|(id, p)| id.as_str() == quem && transmitindo(p))
+            };
+            sala.assisto.conferir(no_ar, Instant::now());
+        }
+        let assisto = sala.assisto.quem();
+        // A minha live não dá a volta pela internet para eu ver como ela está.
+        let minha = sala.tela.as_ref().and_then(|t| t.faixas.first());
+        let mut no_palco = match minha {
+            Some(LocalTrack::Video(tela)) if assisto == Some(eu.as_str()) => {
+                Some((tela.sid(), VideoTrack::Local(tela.clone())))
+            }
+            _ => None,
+        };
         let (mut ouvindo, mut vendo) = (HashSet::new(), HashSet::new());
-        for (identidade, pessoa) in sala.room.remote_participants() {
+        for (identidade, pessoa) in todos {
             let dono = identidade.as_str();
             for (sid, faixa) in pessoa.track_publications() {
                 let som = que_som(&faixa);
                 let camera = (faixa.source() == TrackSource::Camera && !faixa.is_muted())
                     .then(|| self.mostram.de(dono));
                 let quero = match (&som, &camera) {
-                    (Some(som), _) => audivel::recebe_som(*som, dono, sala.assistindo.as_deref()),
+                    (Some(som), _) => audivel::recebe_som(*som, dono, assisto),
                     // Câmera fora da tela não gasta nem a banda.
                     (_, Some(vitrine)) => vitrine.a_vista(),
                     _ => {
                         faixa.source() == TrackSource::Screenshare
-                            && audivel::recebe_tela(dono, sala.assistindo.as_deref())
+                            && audivel::recebe_tela(dono, assisto)
                     }
                 };
                 if faixa.is_desired() != quero {
@@ -717,7 +735,9 @@ impl Ator {
                         }
                         vendo.insert(sid);
                     }
-                    (Some(RemoteTrack::Video(chega)), ..) => no_palco = Some((sid, chega)),
+                    (Some(RemoteTrack::Video(chega)), ..) => {
+                        no_palco = Some((sid, VideoTrack::Remote(chega)));
+                    }
                     _ => {}
                 }
             }
@@ -731,25 +751,21 @@ impl Ator {
             fica
         });
 
-        // Quem eu assistia parou de transmitir ou saiu: o palco fecha sozinho.
-        let continua = sala.assistindo.as_deref().is_some_and(|quem| {
-            sala.room
-                .remote_participants()
-                .iter()
-                .any(|(id, p)| id.as_str() == quem && transmitindo(p))
-        });
-        if sala.assistindo.is_some() && !continua {
-            sala.assistindo = None;
-            no_palco = None;
-        }
-
         let atual = sala.video.as_ref().map(|(sid, _)| sid);
         if atual != no_palco.as_ref().map(|(sid, _)| sid) {
             if sala.video.take().is_some() {
                 self.vitrine.esvaziar();
             }
             if let Some((sid, video)) = no_palco {
-                let tarefas = ver_faixa(video, self.vitrine.clone(), "a live que vejo".into());
+                let vitrine = self.vitrine.clone();
+                let tarefas = match video {
+                    VideoTrack::Remote(deles) => {
+                        ver_faixa(deles, vitrine, "a live que vejo".into()).into()
+                    }
+                    VideoTrack::Local(minha) => {
+                        vec![Tarefa(tokio::spawn(mostrar(minha.rtc_track(), vitrine)))]
+                    }
+                };
                 sala.video = Some((sid, tarefas));
             }
         }
@@ -761,6 +777,7 @@ impl Ator {
         if let Some(sala) = &self.sala {
             let eu = sala.room.local_participant();
             let identidade = eu.identity().to_string();
+            let assisto = sala.assisto.quem().map(str::to_owned);
             pessoas = sala
                 .room
                 .remote_participants()
@@ -795,7 +812,7 @@ impl Ator {
                     falando: sala.falando.contains(&identidade),
                     transmitindo: sala.tela.is_some(),
                     camera: sala.camera.is_some(),
-                    assistindo: sala.assistindo.clone(),
+                    assistindo: assisto,
                     identidade,
                 },
             );
@@ -818,7 +835,10 @@ impl Ator {
                 .and_then(|s| s.musica.as_ref())
                 .map_or(Tocador::Parado, |m| m.estado.clone()),
             sem_microfone: self.sem_microfone.clone(),
-            assistindo: self.sala.as_ref().and_then(|s| s.assistindo.clone()),
+            assistindo: self
+                .sala
+                .as_ref()
+                .and_then(|s| s.assisto.quem().map(str::to_owned)),
             aviso: self.aviso.clone(),
             caiu: self.caiu,
             tentativas: self.tentativas,
@@ -1041,7 +1061,8 @@ fn anotar_faixa(o_que: String, faixa: impl Into<Track>) -> Tarefa {
 
 fn ver_faixa(faixa: RemoteVideoTrack, vitrine: Arc<Vitrine>, o_que: String) -> [Tarefa; 2] {
     let diario = anotar_faixa(o_que, RemoteTrack::Video(faixa.clone()));
-    [Tarefa(tokio::spawn(mostrar(faixa, vitrine))), diario]
+    let mostra = tokio::spawn(mostrar(faixa.rtc_track(), vitrine));
+    [Tarefa(mostra), diario]
 }
 
 fn ouvir_faixa(faixa: RemoteAudioTrack, fonte: som::Fonte, o_que: String) -> Ouvindo {
@@ -1061,8 +1082,8 @@ fn ouvir_faixa(faixa: RemoteAudioTrack, fonte: som::Fonte, o_que: String) -> Ouv
     }
 }
 
-async fn mostrar(video: RemoteVideoTrack, vitrine: Arc<Vitrine>) {
-    let mut quadros = NativeVideoStream::new(video.rtc_track());
+async fn mostrar(video: RtcVideoTrack, vitrine: Arc<Vitrine>) {
+    let mut quadros = NativeVideoStream::new(video);
     while let Some(quadro) = quadros.next().await {
         vitrine.por(converter_para(quadro.buffer.to_i420(), &vitrine));
     }

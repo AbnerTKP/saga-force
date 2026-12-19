@@ -1,6 +1,7 @@
 //! A call: LiveKit, microfone, tela e som do computador. Não sabe de janela: quem desenha lê o
 //! [`Estado`] e os quadros da [`Vitrine`], e manda o que quer pela [`Call`].
 
+mod assistindo;
 mod ator;
 mod camera;
 mod conexao;
