@@ -1,5 +1,13 @@
 //! O som do computador para a live, sem o que o próprio FORCE toca. É o que impede quem está na
-//! call de se ouvir de volta: no Windows, a captura por processo deixa de fora a nossa árvore.
+//! call de se ouvir de volta: no Windows, a captura por processo deixa de fora a nossa árvore; no Linux,
+//! grava-se cada um dos outros programas. No Mac, por enquanto, a live vai sem som.
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as este;
+#[cfg(windows)]
+use windows as este;
 
 use livekit::webrtc::audio_source::native::NativeAudioSource;
 use std::{
@@ -10,7 +18,7 @@ use std::{
 pub(crate) const TAXA: u32 = 48_000;
 pub(crate) const CANAIS: u32 = 2;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) fn capturar(
     destino: NativeAudioSource,
     parar: Arc<AtomicBool>,
@@ -20,7 +28,7 @@ pub(crate) fn capturar(
     let (abriu, resposta) = std::sync::mpsc::channel();
     let fio = thread::Builder::new()
         .name("som do pc".into())
-        .spawn(move || match windows::Escuta::sem_nos() {
+        .spawn(move || match este::Escuta::sem_nos() {
             Ok(escuta) => {
                 let _ = abriu.send(Ok(()));
                 escuta.rodar(&parar, |pedaco| {
@@ -45,13 +53,13 @@ pub(crate) fn capturar(
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub(crate) fn capturar(
     _destino: NativeAudioSource,
     _parar: Arc<AtomicBool>,
     _runtime: tokio::runtime::Handle,
 ) -> Result<thread::JoinHandle<()>, String> {
-    Err("o som do computador ainda só funciona no Windows".into())
+    Err("no Mac, o som do computador ainda não vai junto".into())
 }
 
 #[cfg(windows)]
@@ -141,11 +149,23 @@ pub(crate) mod windows {
     }
 }
 
+/// A altura de um tom no que foi escutado, pela conta de Goertzel.
+#[cfg(all(test, any(windows, target_os = "linux")))]
+fn altura_do_tom(amostras: &[f32], tom: f32) -> f32 {
+    let passo = 2. * f64::from(tom / TAXA as f32 * std::f32::consts::TAU).cos();
+    let (mut a, mut b) = (0f64, 0f64);
+    for x in amostras {
+        (a, b) = (f64::from(*x) + passo * a - b, a);
+    }
+    let potencia = a * a + b * b - passo * a * b;
+    (potencia.max(0.).sqrt() * 2. / amostras.len() as f64) as f32
+}
+
 /// Toca um tom que ninguém ouve (19,5 kHz, a -66 dB do máximo) e confere quem o escuta. Precisa
 /// de uma saída de som: `cargo test -p call -- --ignored`.
 #[cfg(all(test, windows))]
 mod testes {
-    use super::{TAXA, windows::Escuta};
+    use super::{TAXA, altura_do_tom, windows::Escuta};
     use std::{
         f32::consts::TAU,
         sync::{
@@ -191,17 +211,6 @@ mod testes {
         cliente.stop_stream().unwrap();
     }
 
-    /// A altura do tom no que foi escutado, pela conta de Goertzel.
-    fn altura_do_tom(amostras: &[f32]) -> f32 {
-        let passo = 2. * (TOM / TAXA as f32 * TAU).cos();
-        let (mut a, mut b) = (0f64, 0f64);
-        for x in amostras {
-            (a, b) = (f64::from(*x) + f64::from(passo) * a - b, a);
-        }
-        let potencia = a * a + b * b - f64::from(passo) * a * b;
-        (potencia.max(0.).sqrt() * 2. / amostras.len() as f64) as f32
-    }
-
     /// Escuta por dois segundos e devolve a altura do tom e quantos segundos de som vieram.
     fn escutar(so_nos: bool) -> (f32, f32) {
         let escuta = Escuta::abrir(std::process::id(), so_nos).unwrap();
@@ -222,7 +231,7 @@ mod testes {
             if util.is_empty() {
                 0.
             } else {
-                altura_do_tom(util)
+                altura_do_tom(util, TOM)
             },
             segundos,
         )
