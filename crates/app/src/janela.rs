@@ -41,6 +41,9 @@ pub struct Janela {
     tela: Tela,
     _ouve: Option<Subscription>,
     _tarefa: Option<Task<()>>,
+    /// A pasta dos ajustes da bancada.
+    #[cfg(feature = "foto")]
+    bancada: Option<Option<std::path::PathBuf>>,
 }
 
 impl Janela {
@@ -52,6 +55,8 @@ impl Janela {
             tela: Tela::Abrindo { erro: None },
             _ouve: None,
             _tarefa: None,
+            #[cfg(feature = "foto")]
+            bancada: None,
         }
     }
 
@@ -69,6 +74,14 @@ impl Janela {
         janela
     }
 
+    fn no_cofre(&self) -> bool {
+        #[cfg(feature = "foto")]
+        if self.bancada.is_some() {
+            return false;
+        }
+        true
+    }
+
     /// Onde a sessão fica no cofre do sistema. Um servidor de teste tem a sua.
     fn cofre(&self) -> String {
         format!("SAGA FORCE {}", self.endereco)
@@ -78,15 +91,20 @@ impl Janela {
     fn abrir(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.tela = Tela::Abrindo { erro: None };
         let guardada = cx.read_credentials(&self.cofre());
-        let servidor = Servidor::novo(&self.endereco);
         self._tarefa = Some(cx.spawn_in(window, async move |this, cx| {
             let token = guardada.await.ok().flatten();
             let token = token.and_then(|(_, t)| String::from_utf8(t).ok());
-            let Some(token) = token else {
-                let _ = this.update_in(cx, |this, window, cx| this.pedir_conta(None, window, cx));
-                return;
-            };
-            let servidor = servidor.com_sessao(&token);
+            let _ = this.update_in(cx, |this, window, cx| match token {
+                Some(token) => this.conferir(token, window, cx),
+                None => this.pedir_conta(None, window, cx),
+            });
+        }));
+        cx.notify();
+    }
+
+    fn conferir(&mut self, token: String, window: &mut Window, cx: &mut Context<Self>) {
+        let servidor = Servidor::novo(&self.endereco).com_sessao(&token);
+        self._tarefa = Some(cx.spawn_in(window, async move |this, cx| {
             let pergunta = servidor.clone();
             let resposta = cx.background_spawn(async move { pergunta.eu() }).await;
             let _ = this.update_in(cx, |this, window, cx| match resposta {
@@ -114,7 +132,7 @@ impl Janela {
         self._ouve =
             Some(
                 cx.subscribe_in(&tela, window, |this, _, entrou: &Entrou, window, cx| {
-                    if let Some(token) = &entrou.sessao.token {
+                    if let Some(token) = entrou.sessao.token.as_ref().filter(|_| this.no_cofre()) {
                         let nome = &entrou.sessao.eu.nome;
                         let guarda = cx.write_credentials(&this.cofre(), nome, token.as_bytes());
                         // Sem cofre, a pessoa só terá de entrar de novo da próxima vez.
@@ -135,7 +153,13 @@ impl Janela {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let call = match Call::nova(Aparelhos::DoComputador) {
+        let (aparelhos, pasta) = (Aparelhos::DoComputador, crate::ajustes::pasta());
+        #[cfg(feature = "foto")]
+        let (aparelhos, pasta) = match &self.bancada {
+            Some(pasta) => (Aparelhos::DeMentira, pasta.clone()),
+            None => (aparelhos, pasta),
+        };
+        let call = match Call::nova(aparelhos) {
             Ok(call) => call,
             Err(erro) => {
                 self.tela = Tela::Abrindo {
@@ -146,7 +170,7 @@ impl Janela {
             }
         };
         let despedida = servidor.clone();
-        let (logo, pasta) = (self.logo.clone(), crate::ajustes::pasta());
+        let logo = self.logo.clone();
         let casa = cx.new(|cx| Casa::nova(servidor, sessao, call, logo, pasta, window, cx));
         casa.update(cx, |casa, cx| casa.ligar(cx));
         self._ouve = Some(
@@ -169,6 +193,9 @@ impl Janela {
     }
 
     fn esquecer(&self, cx: &Context<Self>) {
+        if !self.no_cofre() {
+            return;
+        }
         let apaga = cx.delete_credentials(&self.cofre());
         cx.background_spawn(async move { drop(apaga.await) })
             .detach();
@@ -306,6 +333,24 @@ impl Render for Janela {
 
 #[cfg(feature = "foto")]
 impl Janela {
+    /// A janela de verdade contra um servidor de teste, sem tocar no cofre nem nos aparelhos de
+    /// som de quem a roda.
+    pub fn da_bancada(
+        sessao: Option<String>,
+        pasta: Option<std::path::PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut janela = Self::vazia();
+        assert_ne!(janela.endereco, servidor::PRODUCAO, "diga o SAGA_SERVIDOR");
+        janela.bancada = Some(pasta);
+        match sessao {
+            Some(token) => janela.conferir(token, window, cx),
+            None => janela.pedir_conta(None, window, cx),
+        }
+        janela
+    }
+
     /// A janela com uma tela inventada, sem rede nem cofre.
     pub fn de_mentira(qual: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut janela = Self::vazia();

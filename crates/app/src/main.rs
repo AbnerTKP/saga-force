@@ -28,6 +28,8 @@ mod palco;
 mod pecas;
 mod perfil;
 mod regua;
+#[cfg(feature = "foto")]
+mod roteiro;
 mod trilha;
 mod voz;
 
@@ -53,7 +55,17 @@ fn main() {
     let foto = argumento("--foto").map(std::path::PathBuf::from);
     #[cfg(not(feature = "foto"))]
     let foto: Option<std::path::PathBuf> = None;
-    let visivel = foto.is_none();
+    #[cfg(feature = "foto")]
+    let roteiro = argumento("--roteiro").map(std::path::PathBuf::from);
+    #[cfg(not(feature = "foto"))]
+    let roteiro: Option<std::path::PathBuf> = None;
+    let visivel = foto.is_none() && roteiro.is_none();
+    // Um argumento que não se conhece não pode acabar numa janela à mostra.
+    assert!(
+        !visivel || std::env::args().len() == 1,
+        "não sei o que fazer com {:?}",
+        std::env::args().skip(1).collect::<Vec<_>>()
+    );
 
     let app = gpui_platform::application().with_assets(icones::Icones);
     app.run(move |cx: &mut App| {
@@ -81,6 +93,12 @@ fn main() {
             },
             |window, cx| {
                 #[cfg(feature = "foto")]
+                if argumento("--roteiro").is_some() {
+                    let texto = |nome| argumento(nome).and_then(|a| a.into_string().ok());
+                    let pasta = argumento("--pasta").map(std::path::PathBuf::from);
+                    return cx.new(|cx| Janela::da_bancada(texto("--sessao"), pasta, window, cx));
+                }
+                #[cfg(feature = "foto")]
                 if let Some(qual) = argumento("--tela") {
                     return cx.new(|cx| Janela::de_mentira(&qual.to_string_lossy(), window, cx));
                 }
@@ -97,8 +115,13 @@ fn main() {
                 }
             };
             #[cfg(feature = "foto")]
-            if let Some(caminho) = foto {
-                match fotografar(janela, &caminho, cx).await {
+            if foto.is_some() || roteiro.is_some() {
+                let deu = match (&foto, &roteiro) {
+                    (Some(caminho), _) => fotografar(janela, caminho, cx).await,
+                    (_, Some(roteiro)) => ensaiar(janela, roteiro, cx).await,
+                    _ => Ok(()),
+                };
+                match deu {
                     Ok(()) => std::process::exit(0),
                     Err(erro) => {
                         eprintln!("a foto não saiu: {erro:#}");
@@ -106,7 +129,7 @@ fn main() {
                     }
                 }
             }
-            let _ = (janela, cx);
+            let _ = (janela, cx, roteiro);
         })
         .detach();
 
@@ -168,12 +191,34 @@ async fn passar_quadros(
     Ok(())
 }
 
-/// Escondida, a janela nasce do tamanho que o Windows quiser, e a logo só fica pronta depois do
-/// primeiro desenho. A foto espera as duas coisas.
 #[cfg(feature = "foto")]
 async fn fotografar(
     janela: gpui::WindowHandle<Janela>,
     caminho: &std::path::Path,
+    cx: &mut gpui::AsyncApp,
+) -> gpui::Result<()> {
+    esperar_a_janela(janela, cx).await?;
+    if let Some(n) = argumento("--quadros").and_then(|n| n.to_str()?.parse().ok()) {
+        passar_quadros(janela, n, cx).await?;
+    }
+    guardar_foto(janela.into(), caminho, cx)
+}
+
+#[cfg(feature = "foto")]
+async fn ensaiar(
+    janela: gpui::WindowHandle<Janela>,
+    roteiro: &std::path::Path,
+    cx: &mut gpui::AsyncApp,
+) -> gpui::Result<()> {
+    esperar_a_janela(janela, cx).await?;
+    roteiro::seguir(janela, roteiro, cx).await
+}
+
+/// Escondida, a janela nasce do tamanho que o Windows quiser, e a logo só fica pronta depois do
+/// primeiro desenho. A foto espera as duas coisas.
+#[cfg(feature = "foto")]
+async fn esperar_a_janela(
+    janela: gpui::WindowHandle<Janela>,
     cx: &mut gpui::AsyncApp,
 ) -> gpui::Result<()> {
     use std::time::{Duration, Instant};
@@ -191,13 +236,18 @@ async fn fotografar(
             .await;
     }
 
-    if let Some(n) = argumento("--quadros").and_then(|n| n.to_str()?.parse().ok()) {
-        passar_quadros(janela, n, cx).await?;
-    }
+    Ok(())
+}
 
-    // Pelo AnyWindowHandle: o `update` da própria janela segura a Janela, e desenhar precisa
-    // dela livre ("already being updated").
-    let imagem = gpui::AnyWindowHandle::from(janela).update(cx, |_, window, cx| {
+/// Pelo `AnyWindowHandle`: o `update` da própria janela segura a Janela, e desenhar precisa dela
+/// livre ("already being updated").
+#[cfg(feature = "foto")]
+fn guardar_foto(
+    janela: gpui::AnyWindowHandle,
+    caminho: &std::path::Path,
+    cx: &mut gpui::AsyncApp,
+) -> gpui::Result<()> {
+    let imagem = janela.update(cx, |_, window, cx| {
         window.draw(cx).clear(cx);
         window.render_to_image()
     })??;
