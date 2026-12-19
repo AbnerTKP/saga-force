@@ -13,8 +13,10 @@ use livekit::{
     webrtc::{
         audio_source::native::NativeAudioSource,
         prelude::{
-            AudioFrame, AudioSourceOptions, RtcVideoSource, VideoFormatType, VideoResolution,
+            AudioFrame, AudioSourceOptions, RtcVideoSource, VideoBuffer, VideoFormatType,
+            VideoResolution,
         },
+        video_frame::native::VideoFrameBufferExt,
         video_source::native::NativeVideoSource,
         video_stream::native::NativeVideoStream,
     },
@@ -552,11 +554,16 @@ fn microfone_mudo(pessoa: &RemoteParticipant) -> bool {
 async fn mostrar(video: RemoteVideoTrack, vitrine: Arc<Vitrine>) {
     let mut quadros = NativeVideoStream::new(video.rtc_track());
     while let Some(quadro) = quadros.next().await {
-        let (largura, altura) = (quadro.buffer.width(), quadro.buffer.height());
+        let mut imagem = quadro.buffer.to_i420();
+        let original = (imagem.width(), imagem.height());
+        let (largura, altura) = vitrine.medida(original);
+        if (largura, altura) != original {
+            imagem = imagem.scale(largura as i32, altura as i32);
+        }
         let passo = largura * 4;
         let mut bgra = vec![0; (passo * altura) as usize];
         // "ARGB" é o nome do inteiro: na memória os bytes saem B, G, R, A.
-        quadro.buffer.to_argb(
+        imagem.to_argb(
             VideoFormatType::ARGB,
             &mut bgra,
             passo,

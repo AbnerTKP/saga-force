@@ -2,20 +2,24 @@
 //! janela não.
 
 use call::{Quadro, Vitrine};
-use gpui::{Context, ObjectFit, RenderImage, Task, Window, div, img, prelude::*, px, rgb};
+use gpui::{
+    Context, ObjectFit, Pixels, RenderImage, Task, Window, canvas, div, img, prelude::*, px, rgb,
+};
 use nucleo::tema;
 use std::sync::Arc;
 
 pub struct Palco {
+    vitrine: Arc<Vitrine>,
     quadro: Option<Arc<RenderImage>>,
     _chegada: Task<()>,
 }
 
 impl Palco {
     pub fn novo(vitrine: Arc<Vitrine>, window: &Window, cx: &mut Context<Self>) -> Self {
+        let recebe = vitrine.clone();
         let chegada = cx.spawn_in(window, async move |this, cx| {
             loop {
-                let quadro = vitrine.proximo().await;
+                let quadro = recebe.proximo().await;
                 let seguiu = this.update_in(cx, |this, window, cx| this.trocar(quadro, window, cx));
                 if seguiu.is_err() {
                     break;
@@ -23,6 +27,7 @@ impl Palco {
             }
         });
         Self {
+            vitrine,
             quadro: None,
             _chegada: chegada,
         }
@@ -51,6 +56,7 @@ impl Palco {
 
 impl Render for Palco {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let vitrine = self.vitrine.clone();
         div()
             .relative()
             .flex()
@@ -60,6 +66,17 @@ impl Render for Palco {
             .rounded(px(12.))
             .bg(rgb(0x000000))
             .text_color(rgb(tema::TEXTO_APAGADO))
+            .child(
+                canvas(
+                    move |area, window, _| {
+                        let pontos = |p: Pixels| (f32::from(p) * window.scale_factor()) as u32;
+                        vitrine.cabe_em(pontos(area.size.width), pontos(area.size.height));
+                    },
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
             .map(|d| match &self.quadro {
                 Some(quadro) => d.child(
                     // Fora do fluxo: dentro dele, a proporção da imagem alargaria a janela toda.
