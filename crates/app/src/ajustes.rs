@@ -1,6 +1,10 @@
 //! O que a Saga lembra neste computador: até onde se leu, que sala estava aberta, os volumes.
 
-use nucleo::{qualidade::Qualidade, salas::Leituras};
+use nucleo::{
+    qualidade::Qualidade,
+    salas::Leituras,
+    som::{AjustesDoMicrofone, Volumes},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -23,6 +27,10 @@ pub struct Ajustes {
     /// O que eu ouço do soundboard e do bot de música.
     pub volume_dos_sons: f32,
     pub volume_da_musica: f32,
+    pub microfone: AjustesDoMicrofone,
+    /// Vazias seguem o sistema.
+    pub saida: Option<String>,
+    pub camera: Option<String>,
 }
 
 impl Default for Ajustes {
@@ -36,6 +44,9 @@ impl Default for Ajustes {
             live_sem_som: false,
             volume_dos_sons: 1.,
             volume_da_musica: 0.5,
+            microfone: AjustesDoMicrofone::default(),
+            saida: None,
+            camera: None,
         }
     }
 }
@@ -68,6 +79,16 @@ impl Ajustes {
         let parte = caminho.with_extension("parte");
         std::fs::write(&parte, serde_json::to_vec_pretty(self)?)?;
         std::fs::rename(parte, caminho)
+    }
+
+    /// Os volumes, do jeito que a call os quer.
+    pub fn volumes_da_call(&self) -> Volumes {
+        Volumes {
+            pessoas: self.volumes.clone(),
+            lives: self.volumes_da_live.clone(),
+            soundboard: self.volume_dos_sons,
+            musica: self.volume_da_musica,
+        }
     }
 
     pub fn da_conta(&self, conta: i64) -> Option<&DaConta> {

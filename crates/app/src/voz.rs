@@ -3,6 +3,7 @@
 use crate::{
     comum::Comum,
     icones::{self, icone},
+    palco::Palco,
     pecas::{FORTE, NEGRITO, TENUE, Tom, avatar, botao, botao_miudo, dica, explica, selo_ao_vivo},
     regua::{Mexeu, Regua},
 };
@@ -13,7 +14,7 @@ use gpui::{
     point, prelude::*, px, rgb, rgba,
 };
 use nucleo::{pessoas::Pessoa, tema};
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 /// Quanto os controles da live ficam à vista sem ninguém mexer o mouse.
 const A_VISTA: Duration = Duration::from_millis(2500);
@@ -28,6 +29,10 @@ pub struct Voz {
     volume: Option<(String, Entity<Regua>, Subscription)>,
     /// Onde a live flutua sobre o chat, contado do canto de baixo à direita.
     canto: Point<Pixels>,
+    /// As câmeras que estão na tela, pela identidade de quem aparece.
+    cameras: BTreeMap<String, Entity<Palco>>,
+    /// A câmera que cliquei para ver grande.
+    foco: Option<String>,
 }
 
 /// A live flutuante sendo arrastada.
@@ -56,6 +61,8 @@ impl Voz {
             some: None,
             volume: None,
             canto: point(px(16.), px(84.)),
+            cameras: BTreeMap::new(),
+            foco: None,
         }
     }
 
@@ -74,6 +81,42 @@ impl Voz {
             });
             (dono, regua, ouve)
         });
+    }
+
+    /// Uma vista para cada câmera ligada, e nenhuma para as que se desligaram.
+    fn acertar_cameras(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let chamada = self.comum.chamada.read(cx);
+        let preencher = self.comum.dados.read(cx).ajustes().preencher_a_live;
+        // Com a live na tela inteira, nenhuma câmera aparece.
+        let pessoas = chamada.estado.pessoas.iter().filter(|p| p.camera);
+        let ligadas = pessoas.filter(|_| !chamada.tela_cheia);
+        let mut ficam = BTreeMap::new();
+        let mut novas = Vec::new();
+        for p in ligadas {
+            match self.cameras.remove(&p.identidade) {
+                Some(camera) => {
+                    ficam.insert(p.identidade.clone(), camera);
+                }
+                None => novas.push((p.identidade.clone(), chamada.call.camera(&p.identidade))),
+            }
+        }
+        self.largar_cameras(window, cx);
+        for (quem, vitrine) in novas {
+            let camera = cx.new(|cx| Palco::novo(vitrine, window, cx).de_camera(preencher));
+            ficam.insert(quem, camera);
+        }
+        for camera in ficam.values() {
+            camera.update(cx, |p, cx| p.preencher(preencher, cx));
+        }
+        self.cameras = ficam;
+        self.foco.take_if(|quem| !self.cameras.contains_key(quem));
+    }
+
+    /// O palco saiu da tela: câmera que ninguém vê não gasta nem a internet.
+    pub fn largar_cameras(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for camera in std::mem::take(&mut self.cameras).into_values() {
+            camera.update(cx, |p, cx| p.esvaziar(window, cx));
+        }
     }
 
     fn mostrar_controles(&mut self, cx: &mut Context<Self>) {
@@ -445,22 +488,88 @@ impl Voz {
             )
     }
 
-    /// Quem está na call, embaixo da live.
+    /// A câmera de alguém. Clicar a põe grande, ou a devolve ao lugar.
+    fn quadro_da_camera(&self, p: &NaCall, cx: &Context<Self>) -> Stateful<Div> {
+        let quem = self.pessoa(p, cx);
+        let (dono, menu) = (p.identidade.clone(), quem.clone());
+        let nome = if p.eu {
+            format!("{} (você)", quem.nome)
+        } else {
+            quem.nome
+        };
+        quadro(&format!("camera {}", p.identidade), p.falando)
+            .cursor_pointer()
+            .children(self.cameras.get(&p.identidade).cloned())
+            .child(etiqueta(p, &nome))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.foco = (this.foco.as_ref() != Some(&dono)).then(|| dono.clone());
+                cx.notify();
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                    this.comum
+                        .menu_da_pessoa(menu.clone(), e.position, window, cx);
+                }),
+            )
+    }
+
+    fn quadro_de_voz(&self, p: &NaCall, rosto: f32, cx: &Context<Self>) -> Stateful<Div> {
+        let quem = self.pessoa(p, cx);
+        let quadro = quadro(&p.identidade, p.falando)
+            .child(avatar(&quem, rosto, cx))
+            .child(etiqueta(p, &quem.nome));
+        self.clicavel(&quem, quadro, cx)
+    }
+
+    /// Câmeras ligadas e nenhuma live: todo mundo do mesmo tamanho.
+    fn grade(&self, pessoas: &[NaCall], cx: &Context<Self>) -> impl IntoElement + use<> {
+        let colunas = match pessoas.len() {
+            1 => 1,
+            2..=4 => 2,
+            5..=9 => 3,
+            _ => 4,
+        };
+        let linhas = pessoas.len().div_ceil(colunas);
+        let quadros: Vec<_> = pessoas
+            .iter()
+            .map(|p| {
+                if p.camera {
+                    self.quadro_da_camera(p, cx)
+                } else {
+                    self.quadro_de_voz(p, 80., cx)
+                }
+            })
+            .collect();
+        div()
+            .grid()
+            .grid_cols(colunas as u16)
+            .grid_rows(linhas as u16)
+            .flex_1()
+            .min_h_0()
+            .gap(px(8.))
+            .children(quadros)
+    }
+
+    /// Quem está na call, embaixo do que está grande.
     fn fita(&self, pessoas: &[NaCall], cx: &Context<Self>) -> impl IntoElement + use<> {
         let assistindo = self.comum.chamada.read(cx).estado.assistindo.clone();
         let quadros: Vec<_> = pessoas
             .iter()
-            .map(|p| {
-                if p.transmitindo {
+            .flat_map(|p| {
+                let live = p.transmitindo.then(|| {
                     self.quadro_da_live(p, assistindo.as_deref() == Some(&p.identidade), cx)
+                });
+                let grande = assistindo.is_none() && self.foco.as_ref() == Some(&p.identidade);
+                let pessoa = if p.camera && !grande {
+                    Some(self.quadro_da_camera(p, cx))
+                } else if live.is_none() && !grande {
+                    Some(self.quadro_de_voz(p, 34., cx))
                 } else {
-                    let quem = self.pessoa(p, cx);
-                    let quadro = quadro(&p.identidade, p.falando)
-                        .w(px(180.))
-                        .child(avatar(&quem, 34., cx))
-                        .child(etiqueta(p, &quem.nome));
-                    self.clicavel(&quem, quadro, cx).into_any_element()
-                }
+                    None
+                };
+                let pessoa = pessoa.map(|q| q.w(px(180.)).into_any_element());
+                live.into_iter().chain(pessoa)
             })
             .collect();
         div()
@@ -976,7 +1085,8 @@ fn controle(
 }
 
 impl Render for Voz {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.acertar_cameras(window, cx);
         let chamada = self.comum.chamada.read(cx);
         let pessoas = chamada.estado.pessoas.clone();
         let assistindo = chamada.estado.assistindo.clone();
@@ -1008,16 +1118,29 @@ impl Render for Voz {
             );
         }
         let no_ar: Vec<_> = pessoas.iter().filter(|p| p.transmitindo).collect();
+        let grande = pessoas
+            .iter()
+            .find(|p| self.foco.as_ref() == Some(&p.identidade));
         let corpo = match &dono {
             Some(dono) => moldura
                 .child(self.no_palco(dono, cx))
                 .child(self.fita(&pessoas, cx)),
-            None if no_ar.is_empty() => moldura.child(self.rostos(&pessoas, cx)),
+            None if grande.is_some() => moldura
+                .children(grande.map(|p| self.quadro_da_camera(p, cx).flex_1().min_h_0()))
+                .child(self.fita(&pessoas, cx)),
+            None if no_ar.is_empty() && self.cameras.is_empty() => {
+                moldura.child(self.rostos(&pessoas, cx))
+            }
+            None if no_ar.is_empty() => moldura.child(self.grade(&pessoas, cx)),
             None => {
+                // As lives já estão grandes ali em cima, esperando a escolha.
                 let outros: Vec<_> = pessoas
                     .iter()
-                    .filter(|p| !p.transmitindo)
-                    .cloned()
+                    .filter(|p| !p.transmitindo || p.camera)
+                    .map(|p| NaCall {
+                        transmitindo: false,
+                        ..p.clone()
+                    })
                     .collect();
                 moldura
                     .child(self.escolher_live(&no_ar, cx))

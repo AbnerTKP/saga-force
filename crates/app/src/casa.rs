@@ -12,6 +12,7 @@ use crate::{
     lateral::Lateral,
     membros::Membros,
     pecas::{avatar, botao_de_icone, cabecalho, com_presenca, explica},
+    sons::Aviso,
     trilha::Trilha,
     voz::Voz,
 };
@@ -25,6 +26,7 @@ use nucleo::{
     tema,
 };
 use servidor::Servidor;
+use som::Saida;
 use std::{path::PathBuf, rc::Rc, sync::Arc};
 
 /// Por que se voltou à tela de entrar.
@@ -53,7 +55,7 @@ impl Casa {
     pub fn nova(
         servidor: Servidor,
         sessao: Sessao,
-        call: Call,
+        (call, saida): (Call, Saida),
         logo: Arc<Image>,
         pasta: Option<PathBuf>,
         window: &mut Window,
@@ -67,7 +69,7 @@ impl Casa {
         let caminho = pasta.map(|p| p.join("ajustes.json"));
         let comum = Comum {
             dados: cx.new(|_| Dados::novo(servidor, sessao, caminho)),
-            chamada: cx.new(|cx| Chamada::nova(call, window, cx)),
+            chamada: cx.new(|cx| Chamada::nova(call, saida, window, cx)),
             camadas: cx.new(|_| Camadas::default()),
         };
         let ouve = vec![
@@ -77,10 +79,13 @@ impl Casa {
                 let olhando = window.is_window_active();
                 this.comum.dados.update(cx, |d, cx| d.olhar(olhando, cx));
             }),
-            cx.observe(&comum.dados, |_, _, cx| cx.notify()),
+            cx.observe(&comum.dados, |this, _, cx| {
+                this.passar_ajustes(cx);
+                cx.notify();
+            }),
             cx.observe(&comum.chamada, |_, _, cx| cx.notify()),
         ];
-        Self {
+        let este = Self {
             trilha: cx.new(|cx| Trilha::nova(comum.clone(), cx)),
             lateral: cx.new(|cx| Lateral::nova(comum.clone(), cx)),
             membros: cx.new(|cx| Membros::novo(comum.clone(), cx)),
@@ -91,7 +96,14 @@ impl Casa {
             gente_a_vista: true,
             comum,
             _ouve: ouve,
-        }
+        };
+        este.passar_ajustes(cx);
+        este
+    }
+
+    fn passar_ajustes(&self, cx: &mut App) {
+        let ajustes = self.comum.dados.read(cx).ajustes().clone();
+        self.comum.chamada.update(cx, |c, _| c.ajustar(&ajustes));
     }
 
     pub fn ligar(&self, cx: &mut App) {
@@ -117,6 +129,9 @@ impl Casa {
             Aconteceu::Recado(tipo, texto) => self.comum.recado(*tipo, texto.clone(), cx),
             Aconteceu::Movido(m) => self.fui_movido(m, cx),
             Aconteceu::Chamaram(conversa) => {
+                self.comum
+                    .chamada
+                    .update(cx, |c, _| c.avisar(Aviso::Mensagem));
                 let id = conversa.id;
                 let comum = self.comum.clone();
                 let texto = format!("{} te mandou uma mensagem.", conversa.com.nome);
@@ -236,10 +251,12 @@ impl Casa {
             .into_any_element()
     }
 
-    fn meio(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn meio(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let dados = self.comum.dados.read(cx);
         if let (Aberto::Amigos, Some(amigos)) = (dados.aberto, &self.amigos) {
-            return amigos.clone().into_any_element();
+            let amigos = amigos.clone().into_any_element();
+            self.voz.update(cx, |v, cx| v.largar_cameras(window, cx));
+            return amigos;
         }
         let de_voz = dados.sala_aberta().is_some_and(|s| s.de_voz());
         if de_voz {
@@ -252,6 +269,7 @@ impl Casa {
                 .child(div().flex_1().min_h_0().child(voz))
                 .into_any_element();
         }
+        self.voz.update(cx, |v, cx| v.largar_cameras(window, cx));
         let (faixa, flutuante) = self.voz.update(cx, |v, cx| (v.faixa(cx), v.flutuante(cx)));
         let corpo = div()
             .relative()
@@ -272,7 +290,7 @@ impl Casa {
 }
 
 impl Render for Casa {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chamada = self.comum.chamada.read(cx);
         if chamada.tela_cheia && chamada.estado.assistindo.is_some() {
             return div()
@@ -294,7 +312,13 @@ impl Render for Casa {
                     return d.child(div().flex_1().min_w_0().child(self.inicio.clone()));
                 }
                 d.child(self.lateral.clone())
-                    .child(div().flex_1().min_w_0().h_full().child(self.meio(cx)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .child(self.meio(window, cx)),
+                    )
                     .when(com_gente, |d| d.child(self.membros.clone()))
             })
             .child(self.comum.camadas.clone())
@@ -306,6 +330,7 @@ impl Render for Casa {
 pub mod de_mentira {
     use super::*;
     use call::{Estado, Pessoa, Situacao};
+    use nucleo::conexao::Leitura;
     use nucleo::protocolo::{
         Amizades, Cargo, Categoria, Conta, Conversa, ConversaAberta, DadosDoServidor, Membro,
         NaSala, Sala, Servidor as Grupo,
@@ -514,9 +539,10 @@ pub mod de_mentira {
             cx: &mut Context<Self>,
         ) -> Self {
             let call = Call::nova(call::Aparelhos::DeMentira).expect("a thread da call abre");
+            let som = (call, Saida::muda());
             let sessao = Sessao::default();
             let servidor = Servidor::novo("http://127.0.0.1:9");
-            let mut casa = Self::nova(servidor, sessao, call, logo, None, window, cx);
+            let mut casa = Self::nova(servidor, sessao, som, logo, None, window, cx);
             let comum = casa.comum.clone();
             comum.dados.update(cx, |d, _| {
                 encher(d);
@@ -560,6 +586,16 @@ pub mod de_mentira {
                     let onde = gpui::point(px(700.), px(150.));
                     comum.menu_da_pessoa(quem.expect("ele está na lista"), onde, window, cx);
                 }
+                "soundboard" => crate::soundboard::de_mentira(&comum, window, cx),
+                "conexao" => {
+                    let cartao = crate::conexao::cartao(&comum, cx);
+                    comum.camadas.update(cx, |c, cx| {
+                        c.abrir_cartao(gpui::point(px(250.), px(400.)), cartao, window, cx);
+                    });
+                }
+                "microfone" => {
+                    comum.ajustar_microfone(gpui::point(px(170.), px(700.)), window, cx);
+                }
                 "relatar" => crate::saga::relatar(&comum, window, cx),
                 "registro" => crate::saga::registro(&comum, window, cx),
                 _ if let Some(pagina) = crate::config::Pagina::da_foto(qual) => {
@@ -570,8 +606,21 @@ pub mod de_mentira {
                 }
                 _ => {}
             }
-            let live = matches!(qual, "live" | "flutuante");
-            if live || matches!(qual, "call" | "escolher" | "aviso" | "escolher-live") {
+            let live = matches!(qual, "live" | "flutuante" | "camera-e-live");
+            if live
+                || matches!(
+                    qual,
+                    "call"
+                        | "escolher"
+                        | "aviso"
+                        | "escolher-live"
+                        | "soundboard"
+                        | "microfone"
+                        | "cameras"
+                        | "conexao"
+                        | "camera-e-live"
+                )
+            {
                 Self::por_na_call(&comum, qual, window, cx);
             }
             casa.chat.update(cx, |c, cx| c.de_mentira(cx));
@@ -612,10 +661,26 @@ pub mod de_mentira {
                     ],
                     ..Default::default()
                 };
-                if matches!(qual, "live" | "flutuante") {
+                if matches!(qual, "live" | "flutuante" | "camera-e-live") {
                     c.estado.assistindo = Some("u2".into());
                     c.palco
                         .update(cx, |p, cx| p.trocar(quadro_de_cores(), window, cx));
+                }
+                for i in 0..20 {
+                    c.conexao.guardar(Leitura {
+                        ping: Some([22, 25, 21, 34, 28][i % 5] + if i == 13 { 120 } else { 0 }),
+                        enviados: Some(i as u64 * 100),
+                        perdidos: Some(0),
+                    });
+                }
+                if qual.starts_with("camera") {
+                    c.estado.pessoas[1].transmitindo = qual == "camera-e-live";
+                    for p in &mut c.estado.pessoas[..3] {
+                        p.camera = true;
+                        c.call
+                            .camera(&p.identidade)
+                            .mostrar_de_mentira(quadro_de_cores());
+                    }
                 }
                 cx.notify();
             });

@@ -1,14 +1,29 @@
 //! A call em que se está: em que sala, com quem, e a volta sozinha quando a rede cai.
 
-use crate::palco::Palco;
+use crate::{
+    ajustes::Ajustes,
+    palco::Palco,
+    sistema,
+    sons::{Aviso, Sons},
+};
 use call::{Call, Estado, Pessoa, Situacao};
 use gpui::{Context, Entity, EventEmitter, Task, Window, prelude::*};
+use nucleo::{
+    conexao::Conexao,
+    som::{AjustesDoMicrofone, Volumes},
+};
 use servidor::{Erro, Servidor};
-use std::time::{Duration, Instant};
+use som::{Saida, Som};
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 
 /// Por quanto tempo se tenta voltar, e de quanto em quanto.
 const INSISTE: Duration = Duration::from_secs(30);
 const ENTRE_TENTATIVAS: Duration = Duration::from_secs(3);
+/// Quantos sons se soltam por entrada na sala sem o Berserk.
+pub const SONS_POR_ENTRADA: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SalaDaVoz {
@@ -33,18 +48,30 @@ pub struct Chamada {
     pub palco: Entity<Palco>,
     /// A live ocupa a tela inteira do computador.
     pub tela_cheia: bool,
+    /// O arquivo do som do soundboard que eu soltei, enquanto ele toca.
+    pub som: Option<String>,
+    soltos: u32,
+    /// O nome do arquivo é o resumo do conteúdo: um som guardado aqui nunca fica velho.
+    baixados: HashMap<String, Som>,
+    sons: Sons,
+    pub conexao: Conexao,
+    /// Quantos medidores estão na tela.
+    medindo: usize,
+    /// O que a call já sabe dos ajustes.
+    ajustes: Option<(Volumes, AjustesDoMicrofone, Option<String>)>,
     /// Quem pede o crachá. É do servidor da sala, que pode não ser o que está na tela.
     servidor: Option<Servidor>,
     /// Quem assistir assim que entrar.
     assistir: Option<String>,
     entrando: Option<Task<()>>,
     _ouve: Task<()>,
+    _acompanha: Task<()>,
 }
 
 impl EventEmitter<NaCall> for Chamada {}
 
 impl Chamada {
-    pub fn nova(call: Call, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn nova(call: Call, saida: Saida, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let palco = cx.new(|cx| Palco::novo(call.vitrine(), window, cx));
         let mut estado = call.estado();
         let agora = estado.borrow().clone();
@@ -57,17 +84,129 @@ impl Chamada {
                 }
             }
         });
+        let mut conexao = call.conexao();
+        let acompanha = cx.spawn(async move |this, cx| {
+            while conexao.changed().await.is_ok() {
+                let nova = conexao.borrow_and_update().clone();
+                let seguiu = this.update(cx, |this, cx| {
+                    // De novo a cada leitura: o sistema pode ter tirado a call da frente.
+                    sistema::por_a_voz_na_frente(this.dentro());
+                    this.conexao = nova;
+                    cx.notify();
+                });
+                if seguiu.is_err() {
+                    break;
+                }
+            }
+        });
         Self {
             call,
             estado: agora,
             sala: None,
             palco,
             tela_cheia: false,
+            som: None,
+            soltos: 0,
+            baixados: HashMap::new(),
+            sons: Sons::novos(saida),
+            conexao: Conexao::default(),
+            medindo: 0,
+            ajustes: None,
             servidor: None,
             assistir: None,
             entrando: None,
             _ouve: ouve,
+            _acompanha: acompanha,
         }
+    }
+
+    /// Passa à call o que mudou nos ajustes.
+    pub fn ajustar(&mut self, ajustes: &Ajustes) {
+        let microfone = ajustes.microfone.clone();
+        let agora = (ajustes.volumes_da_call(), microfone, ajustes.saida.clone());
+        let antes = self.ajustes.as_ref();
+        if antes.map(|a| &a.0) != Some(&agora.0) {
+            self.call.volumes(agora.0.clone());
+        }
+        if antes.map(|a| &a.1) != Some(&agora.1) {
+            self.call.ajustar_microfone(agora.1.clone());
+        }
+        if antes.map(|a| &a.2) != Some(&agora.2) {
+            self.sons.saida().escolher(agora.2.clone());
+        }
+        self.ajustes = Some(agora);
+    }
+
+    /// Toca um aviso da Saga. Sem fone, nada toca.
+    pub fn avisar(&mut self, aviso: Aviso) {
+        if !self.estado.surdo {
+            self.sons.tocar(aviso);
+        }
+    }
+
+    /// O microfone fica aberto enquanto houver um medidor na tela.
+    pub fn medir(&mut self, sim: bool) {
+        self.medindo = if sim {
+            self.medindo + 1
+        } else {
+            self.medindo.saturating_sub(1)
+        };
+        self.call.medir_microfone(self.medindo > 0);
+    }
+
+    /// Quantos sons ainda dá para soltar nesta entrada. `None` é à vontade.
+    pub fn sons_que_faltam(&self, berserk: bool) -> Option<u32> {
+        (!berserk).then(|| SONS_POR_ENTRADA.saturating_sub(self.soltos))
+    }
+
+    /// Solta um som para a call inteira, baixando-o antes se for a primeira vez.
+    pub fn soltar_som(
+        &mut self,
+        arquivo: String,
+        url: String,
+        servidor: Servidor,
+        cx: &mut Context<Self>,
+    ) {
+        self.som = Some(arquivo.clone());
+        self.soltos += 1;
+        cx.notify();
+        if let Some(som) = self.baixados.get(&arquivo) {
+            return self.call.tocar_som(som.clone());
+        }
+        cx.spawn(async move |this, cx| {
+            let baixa = cx.background_spawn(async move {
+                let bytes = servidor.baixar(&url).map_err(|e| e.to_string())?;
+                Som::de_arquivo(bytes).map_err(|e| e.to_string())
+            });
+            let baixado = baixa.await;
+            let _ = this.update(cx, |this, cx| {
+                // Enquanto baixava, dava para sair da sala ou desistir.
+                let ainda = this.som.as_ref() == Some(&arquivo) && this.dentro();
+                match baixado {
+                    Ok(som) => {
+                        this.baixados.insert(arquivo, som.clone());
+                        if ainda {
+                            this.call.tocar_som(som);
+                        }
+                    }
+                    Err(erro) => {
+                        this.soltos = this.soltos.saturating_sub(1);
+                        if ainda {
+                            this.som = None;
+                        }
+                        cx.emit(NaCall::Recado(format!("Som: {erro}")));
+                        cx.notify();
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub fn parar_som(&mut self, cx: &mut Context<Self>) {
+        self.som = None;
+        self.call.parar_som();
+        cx.notify();
     }
 
     pub fn na_sala(&self, id: i64) -> bool {
@@ -164,6 +303,20 @@ impl Chamada {
     fn mudou(&mut self, novo: Estado, window: &mut Window, cx: &mut Context<Self>) {
         let antes = std::mem::replace(&mut self.estado, novo);
         let agora = &self.estado;
+        self.sons.na_call(&antes, agora);
+        // Acabou sozinho, não deu para tocar, ou a call acabou antes dele.
+        let parou = antes.som_tocando && !agora.som_tocando;
+        let nao_deu = agora.aviso.is_some() && !agora.som_tocando;
+        if parou || nao_deu || agora.situacao == Situacao::Fora {
+            self.som = None;
+        }
+        if agora.situacao == Situacao::Dentro
+            && agora.sem_microfone != antes.sem_microfone
+            && let Some(erro) = &agora.sem_microfone
+        {
+            let texto = format!("Você está na call, mas sem microfone: {erro}");
+            cx.emit(NaCall::Recado(texto));
+        }
         if agora.assistindo.is_none() && std::mem::take(&mut self.tela_cheia) {
             window.toggle_fullscreen();
         }
@@ -171,6 +324,7 @@ impl Chamada {
             self.palco.update(cx, |p, cx| p.esvaziar(window, cx));
         }
         if agora.situacao == Situacao::Dentro && antes.situacao == Situacao::Entrando {
+            self.soltos = 0;
             cx.emit(NaCall::Entrei);
         }
         if let Some(aviso) = agora.aviso.clone().filter(|_| agora.aviso != antes.aviso) {

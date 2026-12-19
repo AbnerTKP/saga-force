@@ -1,7 +1,9 @@
 //! A segunda coluna: as salas com quem está nelas, ou as conversas; embaixo, a call e eu.
 
 use crate::{
+    chamada::Chamada,
     comum::Comum,
+    conexao,
     dados::{Aberto, Dados},
     icones::{self, icone},
     pecas::{
@@ -918,35 +920,46 @@ impl Lateral {
                 .border_color(rgb(tema::REALCE))
                 .child(
                     div()
-                        .id("voltar-para-a-call")
                         .flex()
                         .items_center()
-                        .gap(px(8.))
-                        .mx(px(-6.))
+                        .gap(px(4.))
                         .mb(px(8.))
-                        .px(px(6.))
-                        .py(px(4.))
-                        .rounded(px(6.))
-                        .cursor_pointer()
-                        .tab_index(0)
-                        .hover(|s| s.bg(rgb(tema::REALCE)))
-                        .focus_visible(|s| s.bg(rgb(tema::REALCE)))
-                        .tooltip(dica("Voltar para a call"))
-                        .on_click(cx.listener(|this, _, _, cx| this.comum.abrir_o_palco(cx)))
-                        .child(div().flex_none().size(px(8.)).rounded_full().bg(rgb(cor)))
                         .child(
                             div()
+                                .id("voltar-para-a-call")
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .mx(px(-6.))
                                 .flex_1()
                                 .min_w_0()
+                                .px(px(6.))
+                                .py(px(4.))
+                                .rounded(px(6.))
+                                .cursor_pointer()
+                                .tab_index(0)
+                                .hover(|s| s.bg(rgb(tema::REALCE)))
+                                .focus_visible(|s| s.bg(rgb(tema::REALCE)))
+                                .tooltip(dica("Voltar para a call"))
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.comum.abrir_o_palco(cx)),
+                                )
+                                .child(div().flex_none().size(px(8.)).rounded_full().bg(rgb(cor)))
                                 .child(
                                     div()
-                                        .text_size(px(14.))
-                                        .font_weight(FORTE)
-                                        .text_color(rgb(tema::TEXTO_FORTE))
-                                        .child(texto),
-                                )
-                                .child(explica(onde).text_size(px(12.5)).truncate()),
-                        ),
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(
+                                            div()
+                                                .text_size(px(14.))
+                                                .font_weight(FORTE)
+                                                .text_color(rgb(tema::TEXTO_FORTE))
+                                                .child(texto),
+                                        )
+                                        .child(explica(onde).text_size(px(12.5)).truncate()),
+                                ),
+                        )
+                        .child(self.sinal(chamada)),
                 )
                 .child(
                     div()
@@ -992,6 +1005,18 @@ impl Lateral {
                 )
                 .into_any_element(),
         )
+    }
+
+    /// As barrinhas da conexão. Com o mouse nelas, o porquê.
+    fn sinal(&self, chamada: &Chamada) -> impl IntoElement + use<> {
+        let estado = chamada.conexao.estado();
+        let comum = self.comum.clone();
+        div()
+            .id("sinal")
+            .flex_none()
+            .p(px(6.))
+            .child(conexao::barrinhas(estado.barras(), estado.cor()))
+            .hoverable_tooltip(move |_, cx| conexao::cartao(&comum, cx).into())
     }
 
     fn quem_sou_eu(&self, dados: &Dados, cx: &Context<Self>) -> impl IntoElement + use<> {

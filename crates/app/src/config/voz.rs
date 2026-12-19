@@ -2,22 +2,50 @@
 
 use super::{
     Folha,
-    folha::{Seletor, folha, linha, ponte, primeira, secao},
+    folha::{Seletor, aviso, folha, linha, ponte, primeira, secao, segmento, segmentos},
 };
 use crate::{
     ajustes::Ajustes,
     comum::Comum,
     menu::fazer,
+    microfone::{Medidor, OPCOES},
+    pecas::{FORTE, explica},
     regua::{Mexeu, Regua},
 };
-use gpui::{AnyElement, Context, Entity, Subscription, Window, div, prelude::*, px};
-use nucleo::qualidade::Qualidade;
+use call::AparelhoDeCamera;
+use gpui::{AnyElement, Context, Entity, Subscription, Task, Window, div, prelude::*, px, rgb};
+use nucleo::{qualidade::Qualidade, tema};
+use som::Aparelho;
+
+/// O que está ligado neste computador agora.
+#[derive(Default)]
+struct Ligados {
+    microfones: Vec<(String, String)>,
+    saidas: Vec<(String, String)>,
+    cameras: Vec<(String, String)>,
+}
+
+impl Ligados {
+    /// Pergunta ao sistema, o que demora: nunca na janela.
+    fn procurar() -> Self {
+        let de_som = |a: Aparelho| (a.id, a.nome);
+        let de_video = |a: AparelhoDeCamera| (a.id, a.nome);
+        Self {
+            microfones: som::entradas().into_iter().map(de_som).collect(),
+            saidas: som::saidas().into_iter().map(de_som).collect(),
+            cameras: call::cameras().into_iter().map(de_video).collect(),
+        }
+    }
+}
 
 pub struct Voz {
     comum: Comum,
+    ligados: Option<Ligados>,
+    medidor: Entity<Medidor>,
     dos_sons: Entity<Regua>,
     da_musica: Entity<Regua>,
-    _ouve: [Subscription; 3],
+    _procura: Task<()>,
+    _ouve: [Subscription; 4],
 }
 
 /// Uma régua presa num volume dos ajustes.
@@ -41,12 +69,128 @@ impl Voz {
     pub fn nova(comum: Comum, _: &mut Window, cx: &mut Context<Self>) -> Self {
         let (dos_sons, um) = volume(&comum, |a| &mut a.volume_dos_sons, cx);
         let (da_musica, outro) = volume(&comum, |a| &mut a.volume_da_musica, cx);
+        let procura = cx.spawn(async move |this, cx| {
+            let achados = cx.background_spawn(async { Ligados::procurar() }).await;
+            let _ = this.update(cx, |this, cx| {
+                this.ligados = Some(achados);
+                cx.notify();
+            });
+        });
         Self {
-            _ouve: [um, outro, cx.observe(&comum.dados, |_, _, cx| cx.notify())],
+            medidor: cx.new(|cx| Medidor::novo(&comum, false, cx)),
+            ligados: None,
+            _procura: procura,
+            _ouve: [
+                um,
+                outro,
+                cx.observe(&comum.dados, |_, _, cx| cx.notify()),
+                cx.observe(&comum.chamada, |_, _, cx| cx.notify()),
+            ],
             comum,
             dos_sons,
             da_musica,
         }
+    }
+
+    /// Que aparelho usar. O escolhido que se desligou continua escolhido: ele volta.
+    fn aparelho(
+        &self,
+        id: &'static str,
+        nome: &'static str,
+        texto: &'static str,
+        lista: fn(&Ligados) -> &Vec<(String, String)>,
+        qual: fn(&mut Ajustes) -> &mut Option<String>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let escolhido = qual(&mut self.comum.dados.read(cx).ajustes().clone()).clone();
+        let todos = self.ligados.as_ref().map(lista).cloned();
+        let (todos, procurando) = (todos.clone().unwrap_or_default(), todos.is_none());
+        let diz = match &escolhido {
+            _ if procurando => "Procurando…".to_owned(),
+            None => "O do sistema".into(),
+            Some(id) => todos
+                .iter()
+                .find(|(este, _)| este == id)
+                .map_or("Desligado — usando o do sistema".into(), |a| a.1.clone()),
+        };
+        let comum = self.comum.clone();
+        let seletor = Seletor::novo(id, &self.comum, diz, move |_| {
+            let do_sistema = (None, "O do sistema".to_owned());
+            let achados = todos.iter().cloned().map(|(id, nome)| (Some(id), nome));
+            std::iter::once(do_sistema)
+                .chain(achados)
+                .map(|(id, nome)| {
+                    let (comum, este) = (comum.clone(), id == escolhido);
+                    fazer(nome, move |_, cx| {
+                        comum.dados.update(cx, |d, cx| {
+                            *qual(d.ajustar(cx)) = id.clone();
+                            cx.notify();
+                        });
+                    })
+                    .escolhido(este)
+                })
+                .collect()
+        })
+        .largura(300.)
+        .parado(procurando);
+        linha(nome, texto).child(seletor).into_any_element()
+    }
+
+    fn supressao(&self, cx: &Context<Self>) -> AnyElement {
+        let atual = self.comum.dados.read(cx).ajustes().microfone.supressao;
+        let longa = OPCOES.iter().find(|o| o.qual == atual).map(|o| o.longa);
+        let opcoes = OPCOES.iter().map(|o| {
+            let (qual, comum) = (o.qual, self.comum.clone());
+            segmento(o.nome, o.nome, qual == atual, move |_, _, cx| {
+                comum.mudar_microfone(|m| m.supressao = qual, cx);
+            })
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(
+                div()
+                    .text_size(px(14.))
+                    .font_weight(FORTE)
+                    .text_color(rgb(tema::TEXTO_FORTE))
+                    .child("Supressão de ruído"),
+            )
+            .child(segmentos("supressao").children(opcoes))
+            .children(longa.map(explica))
+            .into_any_element()
+    }
+
+    fn microfone(&self, cx: &Context<Self>) -> AnyElement {
+        let nao_abre = self.comum.chamada.read(cx).estado.sem_microfone.clone();
+        primeira(secao("Seu microfone"))
+            .child(self.aparelho(
+                "escolher-microfone",
+                "Microfone",
+                "Se ele sumir no meio da call, o do sistema assume até ele voltar.",
+                |l| &l.microfones,
+                |a| &mut a.microfone.aparelho,
+                cx,
+            ))
+            .children(
+                nao_abre.map(|erro| aviso(format!("O microfone não abriu: {erro}"), tema::AMBAR)),
+            )
+            .child(self.supressao(cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .pt(px(16.))
+                    .child(self.medidor.clone())
+                    .child(explica(
+                        "A barra anda com o seu microfone, e o que fica à esquerda do corte não \
+                         sai para a call. Arraste a bolinha para logo acima do barulho de casa, \
+                         falando normalmente. Vale só para o SEU microfone: para você não ouvir a \
+                         casa de alguém, é ele quem precisa disto ligado.",
+                    )),
+            )
+            .into_any_element()
     }
 
     fn qualidade(&self, cx: &Context<Self>) -> AnyElement {
@@ -112,7 +256,24 @@ impl Render for Voz {
             "Voz e vídeo",
             "Fica guardado neste computador. Em outro, você ajusta de novo.",
         )
-        .child(primeira(secao("Compartilhar tela")).child(self.qualidade(cx)))
+        .child(self.microfone(cx))
+        .child(secao("O que você ouve").child(self.aparelho(
+            "escolher-saida",
+            "Saída de som",
+            "A call, a live e os avisos da Saga. O resto do computador não muda.",
+            |l| &l.saidas,
+            |a| &mut a.saida,
+            cx,
+        )))
+        .child(secao("Câmera").child(self.aparelho(
+            "escolher-camera",
+            "Câmera",
+            "Vale a partir da próxima vez que você a ligar.",
+            |l| &l.cameras,
+            |a| &mut a.camera,
+            cx,
+        )))
+        .child(secao("Compartilhar tela").child(self.qualidade(cx)))
         .when(dono, |d| {
             d.child(secao("Soundboard").child(com_regua(
                 "Volume dos sons",

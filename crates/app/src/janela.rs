@@ -12,6 +12,7 @@ use gpui::{
 };
 use nucleo::{protocolo::Sessao, tema};
 use servidor::Servidor;
+use som::Saida;
 use std::sync::Arc;
 
 /// A altura da faixa da Saga, para quem vier dela não estranhar.
@@ -153,11 +154,12 @@ impl Janela {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (aparelhos, pasta) = (Aparelhos::DoComputador, crate::ajustes::pasta());
+        let (saida, pasta) = (Saida::nova(), crate::ajustes::pasta());
+        let aparelhos = Aparelhos::DoComputador(saida.clone());
         #[cfg(feature = "foto")]
-        let (aparelhos, pasta) = match &self.bancada {
-            Some(pasta) => (Aparelhos::DeMentira, pasta.clone()),
-            None => (aparelhos, pasta),
+        let (aparelhos, saida, pasta) = match &self.bancada {
+            Some(pasta) => (Aparelhos::DeMentira, Saida::muda(), pasta.clone()),
+            None => (aparelhos, saida, pasta),
         };
         let call = match Call::nova(aparelhos) {
             Ok(call) => call,
@@ -171,7 +173,8 @@ impl Janela {
         };
         let despedida = servidor.clone();
         let logo = self.logo.clone();
-        let casa = cx.new(|cx| Casa::nova(servidor, sessao, call, logo, pasta, window, cx));
+        let casa =
+            cx.new(|cx| Casa::nova(servidor, sessao, (call, saida), logo, pasta, window, cx));
         casa.update(cx, |casa, cx| casa.ligar(cx));
         self._ouve = Some(
             cx.subscribe_in(&casa, window, move |this, _, saiu, window, cx| {

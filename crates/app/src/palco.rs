@@ -3,7 +3,7 @@
 
 use call::{Quadro, Vitrine};
 use gpui::{
-    Context, ObjectFit, Pixels, RenderImage, Task, Window, canvas, div, img, prelude::*, rgb,
+    Context, ObjectFit, Pixels, RenderImage, Task, Window, canvas, div, img, prelude::*, px, rgb,
 };
 use nucleo::tema;
 use std::sync::Arc;
@@ -12,6 +12,9 @@ pub struct Palco {
     vitrine: Arc<Vitrine>,
     quadro: Option<Arc<RenderImage>>,
     preencher: bool,
+    /// O que dizer enquanto nenhum quadro chegou, e o canto do quadro.
+    espera: &'static str,
+    raio: f32,
     _chegada: Task<()>,
 }
 
@@ -31,13 +34,25 @@ impl Palco {
             vitrine,
             quadro: None,
             preencher: false,
+            espera: "Carregando a transmissão…",
+            raio: 0.,
             _chegada: chegada,
         }
     }
 
-    pub fn preencher(&mut self, preencher: bool, cx: &mut Context<Self>) {
+    /// A câmera de alguém, dentro de um quadro de canto redondo.
+    pub fn de_camera(mut self, preencher: bool) -> Self {
+        self.espera = "";
+        self.raio = 8.;
         self.preencher = preencher;
-        cx.notify();
+        self
+    }
+
+    pub fn preencher(&mut self, preencher: bool, cx: &mut Context<Self>) {
+        if self.preencher != preencher {
+            self.preencher = preencher;
+            cx.notify();
+        }
     }
 
     pub fn trocar(&mut self, quadro: Quadro, window: &mut Window, cx: &mut Context<Self>) {
@@ -61,6 +76,13 @@ impl Palco {
     }
 }
 
+/// Fora da tela, a câmera de alguém nem precisa vir.
+impl Drop for Palco {
+    fn drop(&mut self) {
+        self.vitrine.sumiu();
+    }
+}
+
 impl Render for Palco {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let vitrine = self.vitrine.clone();
@@ -71,6 +93,7 @@ impl Render for Palco {
             .items_center()
             .justify_center()
             .overflow_hidden()
+            .rounded(px(self.raio))
             .bg(rgb(0x000000))
             .text_color(rgb(tema::TEXTO_APAGADO))
             .child(
@@ -91,13 +114,14 @@ impl Render for Palco {
                         .absolute()
                         .inset_0()
                         .size_full()
+                        .rounded(px(self.raio))
                         .object_fit(if self.preencher {
                             ObjectFit::Cover
                         } else {
                             ObjectFit::Contain
                         }),
                 ),
-                None => d.child("Carregando a transmissão…"),
+                None => d.child(self.espera),
             })
     }
 }

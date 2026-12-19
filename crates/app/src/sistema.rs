@@ -50,3 +50,78 @@ pub fn abrir_com_o_sistema(liga: bool) -> Result<(), String> {
         Err("neste sistema ainda não dá".into())
     }
 }
+
+/// Em call, com um jogo pesado na frente, o Windows deixa a voz para depois: ela passa a vir antes
+/// dos programas comuns e sai da economia de energia. Fora da call, volta ao normal.
+pub fn por_a_voz_na_frente(sim: bool) {
+    #[cfg(windows)]
+    prioridade::por(sim);
+    #[cfg(not(windows))]
+    let _ = sim;
+}
+
+#[cfg(windows)]
+mod prioridade {
+    use windows_sys::Win32::System::Threading::{
+        ABOVE_NORMAL_PRIORITY_CLASS, GetCurrentProcess, GetPriorityClass, NORMAL_PRIORITY_CLASS,
+        PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION, PROCESS_POWER_THROTTLING_STATE,
+        ProcessPowerThrottling, SetPriorityClass, SetProcessInformation,
+    };
+
+    pub fn por(sim: bool) {
+        let quero = if sim {
+            ABOVE_NORMAL_PRIORITY_CLASS
+        } else {
+            NORMAL_PRIORITY_CLASS
+        };
+        // O controle diz em que se manda; o estado zerado, que nada disso se aplica. Sem controle
+        // nenhum, o Windows volta a decidir sozinho.
+        let energia = PROCESS_POWER_THROTTLING_STATE {
+            Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+            ControlMask: if sim {
+                PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+                    | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION
+            } else {
+                0
+            },
+            StateMask: 0,
+        };
+        // SAFETY: só mexe neste processo, cuja alça vale sempre; `energia` vive até o fim da
+        // chamada, e o tamanho passado é o dela.
+        unsafe {
+            let este = GetCurrentProcess();
+            if GetPriorityClass(este) == quero {
+                return;
+            }
+            let deu = SetPriorityClass(este, quero) != 0;
+            let solto = SetProcessInformation(
+                este,
+                ProcessPowerThrottling,
+                (&raw const energia).cast(),
+                size_of_val(&energia) as u32,
+            ) != 0;
+            let onde = if sim {
+                "na frente"
+            } else {
+                "no lugar de sempre"
+            };
+            eprintln!("a voz {onde}: prioridade {deu}, energia {solto}");
+        }
+    }
+
+    #[cfg(test)]
+    mod testes {
+        use super::*;
+
+        #[test]
+        fn a_voz_passa_a_frente_e_volta() {
+            // SAFETY: a alça do próprio processo vale sempre.
+            let agora = || unsafe { GetPriorityClass(GetCurrentProcess()) };
+            por(true);
+            assert_eq!(agora(), ABOVE_NORMAL_PRIORITY_CLASS);
+            por(false);
+            assert_eq!(agora(), NORMAL_PRIORITY_CLASS);
+        }
+    }
+}

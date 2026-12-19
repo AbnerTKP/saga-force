@@ -7,9 +7,9 @@ use crate::{
     pecas::{botao_de_icone, elo},
 };
 use gpui::{
-    AnyView, App, ClickEvent, Context, DismissEvent, Entity, FocusHandle, MouseButton, Pixels,
-    Point, SharedString, Subscription, Window, actions, anchored, deferred, div, prelude::*, px,
-    rgb, rgba,
+    AnyView, App, ClickEvent, Context, DismissEvent, FocusHandle, MouseButton, Pixels, Point,
+    SharedString, Subscription, Window, actions, anchored, deferred, div, prelude::*, px, rgb,
+    rgba,
 };
 use nucleo::tema;
 use std::{rc::Rc, time::Duration};
@@ -31,9 +31,9 @@ struct Recado {
 
 struct Aberto {
     onde: Point<Pixels>,
-    menu: Entity<Menu>,
+    vista: AnyView,
     foco: FocusHandle,
-    _fecha: Subscription,
+    _fecha: Option<Subscription>,
 }
 
 struct Caixa {
@@ -69,9 +69,28 @@ impl Camadas {
         });
         self.menu = Some(Aberto {
             onde,
-            menu,
+            vista: menu.into(),
             foco,
-            _fecha: fecha,
+            _fecha: Some(fecha),
+        });
+        cx.notify();
+    }
+
+    /// Um cartão solto, que fecha como um menu: com Esc ou clicando fora.
+    pub fn abrir_cartao(
+        &mut self,
+        onde: Point<Pixels>,
+        vista: impl Into<AnyView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let foco = cx.focus_handle();
+        foco.focus(window, cx);
+        self.menu = Some(Aberto {
+            onde,
+            vista: vista.into(),
+            foco,
+            _fecha: None,
         });
         cx.notify();
     }
@@ -252,7 +271,7 @@ impl Render for Camadas {
                                 this.menu = None;
                                 cx.notify();
                             }))
-                            .child(m.menu.clone()),
+                            .child(m.vista.clone()),
                     ),
             )
             .with_priority(3)

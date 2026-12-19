@@ -2,7 +2,7 @@
 
 use crate::{
     camadas::Camadas,
-    chamada::{Chamada, SalaDaVoz},
+    chamada::{Chamada, SONS_POR_ENTRADA, SalaDaVoz},
     dados::{Aberto, Dados, Tipo},
     menu::Menu,
 };
@@ -198,13 +198,46 @@ impl Comum {
         c.call.surdo(!c.estado.surdo);
     }
 
-    pub fn alternar_camera(&self, _: &mut App) {}
+    pub fn alternar_camera(&self, cx: &App) {
+        let c = self.chamada.read(cx);
+        if c.estado.camera {
+            c.call.desligar_camera();
+        } else {
+            let qual = self.dados.read(cx).ajustes().camera.clone();
+            c.call.ligar_camera(qual);
+        }
+    }
 
-    pub fn abrir_soundboard(&self, _: &mut Window, _: &mut App) {}
+    /// Solta um som para a call, ou para o que já está tocando.
+    pub fn soltar_som(&self, arquivo: &str, cx: &mut App) {
+        let dados = self.dados.read(cx);
+        let (servidor, berserk) = (dados.servidor.clone(), dados.sessao.eu.turbo);
+        let c = self.chamada.read(cx);
+        if c.som.as_deref() == Some(arquivo) {
+            return self.chamada.update(cx, |c, cx| c.parar_som(cx));
+        }
+        let recusa = if !c.dentro() {
+            Some((Tipo::Aviso, "Entre numa sala antes de tocar um som.".into()))
+        } else if c.som.is_some() {
+            let diz = "Um som por vez. Pare o que está tocando para soltar outro.";
+            Some((Tipo::Aviso, diz.into()))
+        } else if c.sons_que_faltam(berserk) == Some(0) {
+            let diz = format!(
+                "São {SONS_POR_ENTRADA} sons por entrada na sala. Soltar à vontade é do Berserk."
+            );
+            Some((Tipo::Berserk, diz))
+        } else {
+            None
+        };
+        if let Some((tipo, diz)) = recusa {
+            return self.recado(tipo, diz, cx);
+        }
+        let (arquivo, url) = (arquivo.to_owned(), servidor.url_do_arquivo(arquivo));
+        self.chamada
+            .update(cx, |c, cx| c.soltar_som(arquivo, url, servidor, cx));
+    }
 
     pub fn alternar_overlay(&self, _: &mut Window, _: &mut App) {}
-
-    pub fn ajustar_microfone(&self, _: Point<Pixels>, _: &mut Window, _: &mut App) {}
 
     pub fn alternar_tela_cheia(&self, window: &mut Window, cx: &mut App) {
         self.chamada.update(cx, |c, cx| {
