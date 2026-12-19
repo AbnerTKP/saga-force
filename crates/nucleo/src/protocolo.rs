@@ -550,14 +550,65 @@ pub struct ServidorDaSaga {
     pub banidos: i64,
     pub online: i64,
     pub em_call: i64,
-    /// Na lista vêm as contagens; no detalhe, as próprias salas, que aqui não interessam.
-    #[serde(deserialize_with = "ou_vazio")]
     pub salas: ContagemDeSalas,
     pub mensagens: ContagemDeMensagens,
     pub sou_membro: bool,
-    pub membros: Vec<Membro>,
     pub convites_ativos: i64,
     pub sons: i64,
+}
+
+impl ServidorDaSaga {
+    pub fn como_servidor(&self) -> Servidor {
+        Servidor {
+            id: self.id,
+            nome: self.nome.clone(),
+            foto: self.foto.clone(),
+            ..Default::default()
+        }
+    }
+}
+
+/// O servidor escolhido, por inteiro. Aqui `salas` são as salas, e não a contagem delas.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct DetalheDoServidor {
+    pub categorias: Vec<Categoria>,
+    pub salas: Vec<SalaDaSaga>,
+    pub cargos: Vec<CargoDaSaga>,
+    pub membros: Vec<Membro>,
+    #[serde(flatten)]
+    pub resumo: ServidorDaSaga,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SalaDaSaga {
+    pub id: i64,
+    pub nome: String,
+    pub tipo: String,
+    pub papel: Option<String>,
+    pub privada: bool,
+    pub categoria_id: Option<i64>,
+    pub cargos: Vec<i64>,
+    pub mensagens: ContagemDeMensagens,
+    pub na_call: Vec<NaSala>,
+}
+
+impl SalaDaSaga {
+    pub fn de_voz(&self) -> bool {
+        self.tipo == "voz"
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct CargoDaSaga {
+    pub id: i64,
+    pub nome: String,
+    pub cor: Option<String>,
+    pub nivel: i64,
+    pub pessoas: i64,
+    pub permissoes: Vec<String>,
 }
 
 /// O crachá da call: onde está o LiveKit e o que mostrar na porta.

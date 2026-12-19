@@ -54,6 +54,24 @@ pub fn pode_configurar(cargo: Option<&Cargo>) -> bool {
     .any(|p| pode(cargo, p))
 }
 
+/// Os outros cargos do mesmo nível: entre eles, um não age sobre o outro.
+pub fn empatados(nivel: i64, cargos: &[Cargo], exceto: i64) -> Vec<&str> {
+    cargos
+        .iter()
+        .filter(|c| c.id != exceto && c.nivel == nivel)
+        .map(|c| c.nome.as_str())
+        .collect()
+}
+
+/// Quem deixa de ser o cargo mais alto, e perde o soundboard, se este passar para `nivel`.
+pub fn destronados(nivel: i64, cargos: &[Cargo], exceto: i64) -> Vec<&str> {
+    let topo = cargos.iter().map(|c| c.nivel).max().unwrap_or(0);
+    if nivel <= topo {
+        return Vec::new();
+    }
+    empatados(topo, cargos, exceto)
+}
+
 /// De onde é a mensagem que se quer apagar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lugar {
@@ -102,6 +120,26 @@ pub fn nivel_para_cargo_novo(usados: &[i64], meu: i64, sou_dono: bool) -> i64 {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn mudar_um_nivel_diz_quem_empata_e_quem_cai() {
+        let cargo = |id, nome: &str, nivel| Cargo {
+            id,
+            nome: nome.into(),
+            nivel,
+            ..Default::default()
+        };
+        let cargos = [
+            cargo(1, "Chefe", 50),
+            cargo(2, "Vice", 50),
+            cargo(3, "Gente", 1),
+        ];
+        assert_eq!(empatados(50, &cargos, 1), ["Vice"]);
+        assert!(empatados(10, &cargos, 3).is_empty());
+        assert_eq!(destronados(60, &cargos, 3), ["Chefe", "Vice"]);
+        assert_eq!(destronados(60, &cargos, 1), ["Vice"]);
+        assert!(destronados(50, &cargos, 3).is_empty());
+    }
 
     fn cargo(nivel: i64, permissoes: &[Permissao]) -> Cargo {
         Cargo {

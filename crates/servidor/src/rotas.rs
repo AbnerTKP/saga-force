@@ -607,7 +607,7 @@ impl Servidor {
         self.ler_campo("/saga/servidores", "servidores")
     }
 
-    pub fn servidor_da_saga(&self, id: i64) -> Result<ServidorDaSaga, Erro> {
+    pub fn servidor_da_saga(&self, id: i64) -> Result<DetalheDoServidor, Erro> {
         self.ler_campo(&format!("/saga/servidor?id={id}"), "servidor")
     }
 }
