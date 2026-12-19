@@ -1,0 +1,15 @@
+[package]
+name = "servidor"
+description = "A conversa do SAGA FORCE com o servidor da Saga"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+nucleo = { path = "../nucleo" }
+serde = "1"
+serde_json = "1"
+ureq = { version = "3", features = ["json"] }
+
+[lints]
+workspace = true
