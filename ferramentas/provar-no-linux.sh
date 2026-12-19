@@ -32,8 +32,9 @@ RUN apt-get update -q && apt-get install -yq --no-install-recommends xvfb xauth 
   libxkbcommon-x11-0 libx11-6 libxext6 libxfixes3 libxdamage1 libxrandr2 libxcomposite1 libxtst6 libxdo3 libv4l-0t64 \
   libvulkan1 fonts-dejavu-core
 FIM
+# Com `--init`: o `xvfb-run` espera um sinal que o primeiro processo de um contêiner não recebe.
 no_ubuntu_novo() {
-  docker run --rm --network none -e ZED_ALLOW_EMULATED_GPU -e APPIMAGE_EXTRACT_AND_RUN=1 -v "$app:/app:ro" \
+  timeout -k 10 180 docker run --rm --init --network none -e ZED_ALLOW_EMULATED_GPU -e APPIMAGE_EXTRACT_AND_RUN=1 -v "$app:/app:ro" \
     -v "$PWD/pacote:/pacote:ro" -v "$fotos:/fotos" -v "$t:/t:ro" ubuntu-de-mesa \
     xvfb-run -a -s "-screen 0 1280x800x24" "$@"
 }

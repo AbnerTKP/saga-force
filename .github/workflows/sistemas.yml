@@ -135,6 +135,7 @@ jobs:
           } 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
       - name: Abrir de verdade
         if: ${{ !cancelled() }}
+        timeout-minutes: 20
         run: |
           {
             sudo apt-get install -yq --no-install-recommends xvfb xauth x11-utils imagemagick mesa-vulkan-drivers fuse3 | tail -1
