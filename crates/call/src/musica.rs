@@ -40,7 +40,7 @@ pub(crate) struct Pedido {
 
 pub(crate) struct Musica {
     destino: NativeAudioSource,
-    sid: TrackSid,
+    faixa: LocalAudioTrack,
     vez: u32,
     uid: String,
     tocando: Option<(JoinHandle<()>, Arc<Fonte>)>,
@@ -64,10 +64,12 @@ impl Musica {
             red: false,
             ..Default::default()
         };
-        let publicada = eu.publish_track(LocalTrack::Audio(faixa), opcoes).await;
+        eu.publish_track(LocalTrack::Audio(faixa.clone()), opcoes)
+            .await
+            .map_err(|e| e.to_string())?;
         Ok(Self {
             destino,
-            sid: publicada.map_err(|e| e.to_string())?.sid(),
+            faixa,
             vez: 0,
             uid: String::new(),
             tocando: None,
@@ -77,7 +79,7 @@ impl Musica {
 
     pub(crate) async fn tirar(mut self, eu: &LocalParticipant) {
         self.parar();
-        let _ = eu.unpublish_track(&self.sid).await;
+        let _ = eu.unpublish_track(&self.faixa.sid()).await;
     }
 
     pub(crate) fn tocar(

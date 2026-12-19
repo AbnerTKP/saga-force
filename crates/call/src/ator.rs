@@ -51,10 +51,11 @@ use tokio::{
 
 type Entrada = Result<(Room, mpsc::UnboundedReceiver<RoomEvent>), String>;
 
-/// A tela ou a câmera indo para a call.
+/// A tela ou a câmera indo para a call. Guardam-se as faixas, e não o número delas: quando a conexão cai
+/// de vez, o SDK as publica de novo, e o número é outro.
 struct Transmissao {
     parar: Arc<AtomicBool>,
-    faixas: Vec<TrackSid>,
+    faixas: Vec<LocalTrack>,
     diario: Option<Tarefa>,
 }
 
@@ -94,7 +95,7 @@ struct Vendo {
 
 struct SalaAberta {
     room: Room,
-    voz: Option<LocalTrackPublication>,
+    voz: Option<LocalAudioTrack>,
     _tom: Option<Tarefa>,
     tela: Option<Transmissao>,
     camera: Option<Transmissao>,
@@ -376,8 +377,8 @@ impl Ator {
                     Err(erro) => Err(erro),
                 };
                 match publicou {
-                    Ok((sid, diario)) => {
-                        minha.faixas.push(sid);
+                    Ok((faixa, diario)) => {
+                        minha.faixas.push(faixa);
                         minha.diario = Some(diario);
                     }
                     Err(erro) => {
@@ -553,7 +554,8 @@ impl Ator {
     async fn anunciar(&mut self) {
         let Some(sala) = &mut self.sala else { return };
         let agora = (sala.assistindo.clone(), self.surdo);
-        if sala.anunciado.as_ref() == Some(&agora) {
+        // Sem conexão, o anúncio se perderia depois de prender a call esperando a resposta.
+        if sala.anunciado.as_ref() == Some(&agora) || !sala.conectada() {
             return;
         }
         sala.anunciado = Some(agora);
@@ -590,7 +592,21 @@ impl Ator {
                 }
             }
             RoomEvent::Reconnecting => self.situacao = Situacao::Voltando,
-            RoomEvent::Reconnected => self.situacao = Situacao::Dentro,
+            RoomEvent::Reconnected => {
+                self.situacao = Situacao::Dentro;
+                // Depois de uma queda inteira, a sala me recebe como quem acabou de chegar.
+                if let Some(sala) = &mut self.sala {
+                    sala.anunciado = None;
+                }
+            }
+            // Parei enquanto a conexão voltava, e o SDK acaba de pôr a faixa no ar de novo.
+            RoomEvent::LocalTrackRepublished {
+                publication: faixa,
+                participant: eu,
+                ..
+            } if self.sala.as_ref().is_some_and(|s| s.larguei(&faixa)) => {
+                tokio::spawn(async move { drop(eu.unpublish_track(&faixa.sid()).await) });
+            }
             RoomEvent::Disconnected { reason } => return Some(reason),
             _ => {}
         }
@@ -804,6 +820,19 @@ impl Ator {
 }
 
 impl SalaAberta {
+    fn conectada(&self) -> bool {
+        self.room.connection_state() == ConnectionState::Connected
+    }
+
+    /// Esta faixa é de algo que já parei de mandar.
+    fn larguei(&self, faixa: &LocalTrackPublication) -> bool {
+        match faixa.source() {
+            TrackSource::Screenshare | TrackSource::ScreenshareAudio => self.tela.is_none(),
+            TrackSource::Camera => self.camera.is_none(),
+            _ => faixa.name() == FAIXA_DE_MUSICA && self.musica.is_none(),
+        }
+    }
+
     async fn publicar_voz(
         &mut self,
         voz: NativeAudioSource,
@@ -817,12 +846,13 @@ impl SalaAberta {
             source: TrackSource::Microphone,
             ..Default::default()
         };
-        let voz = self
+        let publicada = self
             .room
             .local_participant()
             .publish_track(LocalTrack::Audio(faixa.clone()), opcoes)
             .await;
-        self.voz = Some(voz.map_err(|e| e.to_string())?);
+        publicada.map_err(|e| e.to_string())?;
+        self.voz = Some(faixa.clone());
         Ok(faixa)
     }
 
@@ -855,8 +885,7 @@ impl SalaAberta {
             }),
             ..Default::default()
         };
-        let publicada = eu
-            .publish_track(LocalTrack::Video(imagem.clone()), opcoes)
+        eu.publish_track(LocalTrack::Video(imagem.clone()), opcoes)
             .await
             .map_err(|e| format!("Não consegui transmitir: {e}"))?;
         let o_que = match fonte.tipo {
@@ -868,16 +897,16 @@ impl SalaAberta {
             "live de {o_que} em {}, {com} som",
             qualidade.nome()
         ));
-        let mut faixas = vec![publicada.sid()];
+        let mut faixas = vec![LocalTrack::Video(imagem.clone())];
         if let Err(erro) = tela::capturar(fonte, qualidade, destino, parar.clone()) {
-            let _ = eu.unpublish_track(&faixas[0]).await;
+            let _ = eu.unpublish_track(&imagem.sid()).await;
             return Err(format!("Não consegui capturar a tela: {erro}"));
         }
 
         let mut sem_som = Ok(());
         if som {
             match self.publicar_som_do_pc(parar.clone()).await {
-                Ok(sid) => faixas.push(sid),
+                Ok(som) => faixas.push(som),
                 Err(erro) => {
                     sem_som = Err(format!("Transmitindo, mas sem o som do computador: {erro}"))
                 }
@@ -892,11 +921,12 @@ impl SalaAberta {
         sem_som
     }
 
-    async fn publicar_som_do_pc(&self, parar: Arc<AtomicBool>) -> Result<TrackSid, String> {
+    async fn publicar_som_do_pc(&self, parar: Arc<AtomicBool>) -> Result<LocalTrack, String> {
         let destino = NativeAudioSource::new(som_cru(), som_do_pc::TAXA, som_do_pc::CANAIS, 0);
         som_do_pc::capturar(destino.clone(), parar, tokio::runtime::Handle::current())?;
         let faixa =
             LocalAudioTrack::create_audio_track("som-da-tela", RtcAudioSource::Native(destino));
+        let faixa = LocalTrack::Audio(faixa);
         let opcoes = TrackPublishOptions {
             source: TrackSource::ScreenshareAudio,
             audio_encoding: Some(AudioEncoding {
@@ -909,9 +939,10 @@ impl SalaAberta {
         let publicada = self
             .room
             .local_participant()
-            .publish_track(LocalTrack::Audio(faixa), opcoes)
+            .publish_track(faixa.clone(), opcoes)
             .await;
-        publicada.map(|p| p.sid()).map_err(|e| e.to_string())
+        publicada.map_err(|e| e.to_string())?;
+        Ok(faixa)
     }
 }
 
@@ -961,14 +992,14 @@ fn microfone_mudo(pessoa: &RemoteParticipant) -> bool {
 async fn tirar_do_ar(room: &Room, o_que: Transmissao) {
     o_que.parar.store(true, Ordering::Relaxed);
     for faixa in &o_que.faixas {
-        let _ = room.local_participant().unpublish_track(faixa).await;
+        let _ = room.local_participant().unpublish_track(&faixa.sid()).await;
     }
 }
 
 async fn publicar_camera(
     eu: &LocalParticipant,
     video: NativeVideoSource,
-) -> Result<(TrackSid, Tarefa), String> {
+) -> Result<(LocalTrack, Tarefa), String> {
     let faixa = LocalVideoTrack::create_video_track("camera", RtcVideoSource::Native(video));
     let opcoes = TrackPublishOptions {
         source: TrackSource::Camera,
@@ -980,12 +1011,12 @@ async fn publicar_camera(
         simulcast: true,
         ..Default::default()
     };
-    let publicada = eu
-        .publish_track(LocalTrack::Video(faixa.clone()), opcoes)
+    let faixa = LocalTrack::Video(faixa);
+    eu.publish_track(faixa.clone(), opcoes)
         .await
         .map_err(|e| e.to_string())?;
-    let diario = anotar_faixa("a minha câmera".into(), LocalTrack::Video(faixa));
-    Ok((publicada.sid(), diario))
+    let diario = anotar_faixa("a minha câmera".into(), faixa.clone());
+    Ok((faixa, diario))
 }
 
 /// Põe no diário como vai uma faixa, enquanto se tiver a tarefa.
