@@ -8,8 +8,8 @@ use crate::{
     viva::viva,
 };
 use gpui::{
-    ClickEvent, Context, Div, ElementId, MouseButton, MouseDownEvent, Stateful, Window, div,
-    prelude::*, px, rgb,
+    ClickEvent, Context, Div, ElementId, MouseButton, MouseDownEvent, Pixels, Point, Stateful,
+    Window, div, prelude::*, px, rgb,
 };
 use nucleo::{protocolo::Servidor, tema};
 
@@ -17,13 +17,33 @@ const QUADRO: f32 = 42.;
 
 pub struct Trilha {
     comum: Comum,
+    /// O menu de um servidor que ainda está chegando, e onde abri-lo. O que se pode fazer lá é o cargo
+    /// de lá que diz.
+    espera: Option<(i64, Point<Pixels>)>,
 }
 
 impl Trilha {
-    pub fn nova(comum: Comum, cx: &mut Context<Self>) -> Self {
-        cx.observe(&comum.dados, |_, _, cx| cx.notify()).detach();
+    pub fn nova(comum: Comum, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        cx.observe_in(&comum.dados, window, |this, _, window, cx| {
+            this.abrir_o_menu(window, cx);
+            cx.notify();
+        })
+        .detach();
         cx.observe(&comum.chamada, |_, _, cx| cx.notify()).detach();
-        Self { comum }
+        Self {
+            comum,
+            espera: None,
+        }
+    }
+
+    fn abrir_o_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let dados = self.comum.dados.read(cx);
+        let (aberto, chegou) = (dados.servidor.grupo(), dados.grupo.servidor.id);
+        // Outro servidor no meio da espera: o menu pedido já não é o de ninguém.
+        self.espera.take_if(|(id, _)| aberto != Some(*id));
+        if let Some((_, onde)) = self.espera.take_if(|(id, _)| chegou == *id) {
+            self.comum.menu_do_servidor(onde, window, cx);
+        }
     }
 
     fn servidor(
@@ -59,7 +79,8 @@ impl Trilha {
                     this.comum
                         .dados
                         .update(cx, |d, cx| d.trocar_servidor(id, cx));
-                    this.comum.menu_do_servidor(e.position, window, cx);
+                    this.espera = Some((id, e.position));
+                    this.abrir_o_menu(window, cx);
                 }),
             );
         viva(("vivo", id as u64), linha)

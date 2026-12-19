@@ -108,7 +108,7 @@ impl Casa {
             cx.observe(&comum.musica, |_, _, cx| cx.notify()),
         ];
         let este = Self {
-            trilha: cx.new(|cx| Trilha::nova(comum.clone(), cx)),
+            trilha: cx.new(|cx| Trilha::nova(comum.clone(), window, cx)),
             lateral: cx.new(|cx| Lateral::nova(comum.clone(), cx)),
             membros: cx.new(|cx| Membros::novo(comum.clone(), cx)),
             voz: cx.new(|cx| Voz::nova(comum.clone(), cx)),
@@ -288,7 +288,11 @@ impl Casa {
             Some(s) if s.de_voz() => icones::ALTO_FALANTE,
             _ => icones::TEXTO,
         };
-        let nome = sala.map_or("Escolha uma sala", |s| &s.name);
+        let nome = match sala {
+            Some(sala) => &sala.name,
+            None if !dados.carregou => "Carregando…",
+            None => "Escolha uma sala",
+        };
         let a_vista = self.mostra_gente(cx);
         cabecalho()
             .child(icone(desenho, 20.).text_color(rgb(tema::TEXTO_APAGADO)))

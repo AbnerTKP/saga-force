@@ -227,6 +227,7 @@ impl Chat {
         let nome = self.com_quem(cx);
         let dica = match (&nome, self.lugar) {
             _ if bloqueada => "Vocês não são mais amigos".to_owned(),
+            (None, _) | (_, None) if !self.comum.dados.read(cx).carregou => "Carregando…".into(),
             (None, _) | (_, None) => "Escolha uma sala".to_owned(),
             _ if self.anexo.is_some() => "Escreva algo junto, se quiser".to_owned(),
             (Some(nome), Some(Onde::Conversa(_))) => format!("Mensagem para {nome}"),
@@ -1173,6 +1174,7 @@ impl Chat {
             );
         }
         let texto = match self.lugar {
+            None if !self.comum.dados.read(cx).carregou => "Carregando as salas…".to_owned(),
             None => "Escolha uma sala à esquerda.".to_owned(),
             _ if !self.carregou || !self.mensagens.is_empty() => return None,
             Some(Onde::Conversa(_)) => {

@@ -74,6 +74,9 @@ pub struct Dados {
     /// A sala e o lugar das conversas em que eu estava, para voltar a eles.
     sala_de_antes: Option<i64>,
     conversas_de_antes: Option<Aberto>,
+    /// Gente dos outros servidores por onde passei. Quem está na call comigo continua tendo rosto enquanto
+    /// olho outro lugar.
+    de_fora: HashMap<i64, Pessoa>,
     pub erro_da_rede: Option<String>,
     /// Falso até as salas deste servidor chegarem.
     pub carregou: bool,
@@ -87,6 +90,7 @@ pub struct Dados {
     /// A última mensagem de cada conversa, para saber o que é novidade.
     vistas: Option<HashMap<i64, i64>>,
     olhando: bool,
+    da_sessao: Option<Task<()>>,
     das_salas: Option<Task<()>>,
     do_grupo: Option<Task<()>>,
     da_presenca: Option<Task<()>>,
@@ -120,6 +124,7 @@ impl Dados {
             conversa: None,
             sala_de_antes: None,
             conversas_de_antes: None,
+            de_fora: HashMap::new(),
             erro_da_rede: None,
             carregou: false,
             status: ["ausente", "ocupado"]
@@ -133,6 +138,7 @@ impl Dados {
             caminho,
             vistas: None,
             olhando: true,
+            da_sessao: None,
             das_salas: None,
             do_grupo: None,
             da_presenca: None,
@@ -208,7 +214,10 @@ impl Dados {
             .find(|p| p.identity == identidade);
         match na_sala {
             Some(p) => Some(p.into()),
-            None => self.conhecido(conta?).map(de_conta),
+            None => self
+                .conhecido(conta?)
+                .map(de_conta)
+                .or_else(|| self.de_fora.get(&conta?).cloned()),
         }
     }
 
@@ -416,6 +425,9 @@ impl Dados {
         self.servidor.no_servidor(Some(id));
         self.esvaziar();
         self.da_conta_mut(cx).servidor = Some(id);
+        // As salas não esperam a sessão, e insistem sozinhas quando a rede falha.
+        self.atualizar_salas(cx);
+        self.atualizar_grupo(cx);
         self.recarregar_sessao(cx);
         cx.emit(Aconteceu::Abriu);
         cx.notify();
@@ -425,7 +437,11 @@ impl Dados {
     pub fn esvaziar(&mut self) {
         self.salas.clear();
         self.categorias.clear();
-        self.grupo = DadosDoServidor::default();
+        let antes = std::mem::take(&mut self.grupo);
+        let gente = antes.membros.iter().map(|m| (m.id, m.into()));
+        self.de_fora.extend(gente);
+        // O cargo que eu tinha lá não vale aqui.
+        self.sessao.eu.cargo = None;
         self.carregou = false;
         self.das_salas = None;
         self.do_grupo = None;
@@ -436,18 +452,47 @@ impl Dados {
 
     /// Pergunta de novo quem eu sou e de quais servidores faço parte.
     pub fn recarregar_sessao(&mut self, cx: &mut Context<Self>) {
-        self.pedir(
-            |s| s.eu(),
-            |this, sessao, cx| {
-                this.servidor
-                    .no_servidor(sessao.servidor.as_ref().map(|s| s.id));
-                this.sessao = sessao;
-                this.atualizar_salas(cx);
-                this.atualizar_grupo(cx);
-                cx.notify();
-            },
-            cx,
-        );
+        let servidor = self.servidor.clone();
+        self.da_sessao = Some(cx.spawn(async move |this, cx| {
+            loop {
+                let pergunta = servidor.clone();
+                let resposta = cx.background_spawn(async move { pergunta.eu() }).await;
+                let insiste = this.update(cx, |this, cx| match resposta {
+                    Ok(sessao) => {
+                        this.chegou_a_sessao(sessao, cx);
+                        false
+                    }
+                    // Com as salas paradas, desistir deixaria o app vazio até alguém o reabrir.
+                    Err(erro) if erro.passa() && this.das_salas.is_none() => {
+                        this.erro_da_rede = Some(erro.texto);
+                        cx.notify();
+                        true
+                    }
+                    // As salas já perguntam sozinhas, e são elas que contam que a rede caiu.
+                    Err(erro) if erro.passa() => false,
+                    Err(erro) => {
+                        this.deu_errado(erro, cx);
+                        false
+                    }
+                });
+                if !insiste.unwrap_or(false) {
+                    break;
+                }
+                cx.background_executor().timer(DAS_SALAS).await;
+            }
+        }));
+    }
+
+    pub fn chegou_a_sessao(&mut self, sessao: Sessao, cx: &mut Context<Self>) {
+        let grupo = sessao.servidor.as_ref().map(|s| s.id);
+        let outro = self.servidor.grupo() != grupo || self.das_salas.is_none();
+        self.servidor.no_servidor(grupo);
+        self.sessao = sessao;
+        if outro {
+            self.atualizar_salas(cx);
+        }
+        self.atualizar_grupo(cx);
+        cx.notify();
     }
 
     // ---- leituras e ajustes ----
@@ -676,6 +721,11 @@ impl Dados {
                     .background_spawn(async move { servidor.dados_do_servidor() })
                     .await;
                 // Quem dá a notícia ruim é o `/rooms`, que pergunta mais vezes.
+                let espera = if resposta.is_ok() {
+                    DO_SERVIDOR
+                } else {
+                    DAS_SALAS
+                };
                 if let Ok(grupo) = resposta
                     && this
                         .update(cx, |this, cx| this.chegou_o_grupo(grupo, cx))
@@ -683,7 +733,7 @@ impl Dados {
                 {
                     break;
                 }
-                cx.background_executor().timer(DO_SERVIDOR).await;
+                cx.background_executor().timer(espera).await;
             }
         }));
     }
