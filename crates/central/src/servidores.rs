@@ -83,7 +83,10 @@ pub fn criar_convite(
     let expira_em = agora + DURACAO_DO_CONVITE;
     let usos = max_usos
         .filter(|v| js::verdade(Some(v)))
-        .map(|v| js::numero(Some(v)).max(1.0));
+        .map(|v| js::numero(Some(v)))
+        // O que não é número virava `NULL` no banco, que é sem limite.
+        .filter(|n| !n.is_nan())
+        .map(|n| n.max(1.0));
     convites::inserir(db, &codigo, servidor, quem.id, agora, expira_em, usos)?;
     Ok(json!({ "codigo": codigo, "expiraEm": expira_em, "maxUsos": max_usos }))
 }

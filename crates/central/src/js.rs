@@ -80,9 +80,16 @@ pub fn texto(v: Option<&Value>) -> String {
 
 fn numero_em_texto(n: f64) -> String {
     if n.is_nan() {
-        "NaN".to_owned()
-    } else {
-        format!("{n}")
+        return "NaN".to_owned();
+    }
+    // Fora desta faixa o JavaScript troca para `1e+21`; e o zero negativo ele escreve sem o sinal.
+    if n == 0.0 || (1e-6..1e21).contains(&n.abs()) {
+        return format!("{}", n + 0.0);
+    }
+    let curto = format!("{n:e}");
+    match curto.split_once('e') {
+        Some((base, expoente)) if !expoente.starts_with('-') => format!("{base}e+{expoente}"),
+        _ => curto,
     }
 }
 
@@ -186,6 +193,11 @@ mod testes {
     fn texto_como_no_javascript() {
         assert_eq!(texto(Some(&Value::Null)), "");
         assert_eq!(texto(Some(&json!(5.0))), "5");
+        assert_eq!(texto(Some(&json!(-0.0))), "0");
+        assert_eq!(texto(Some(&json!(0.5))), "0.5");
+        assert_eq!(texto(Some(&json!(1e21))), "1e+21");
+        assert_eq!(texto(Some(&json!(-1.5e300))), "-1.5e+300");
+        assert_eq!(texto(Some(&json!(1.5e-7))), "1.5e-7");
         assert_eq!(texto(Some(&json!([1, null, "a"]))), "1,,a");
         assert_eq!(texto(Some(&json!({"a": 1}))), "[object Object]");
         assert_eq!(aparar("\u{feff} oi\u{a0}\n"), "oi");
