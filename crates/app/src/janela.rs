@@ -3,15 +3,18 @@
 use crate::{
     ajustes::{self, Ajustes},
     atualiza::{Atualiza, Fase, barra, em_porcento},
+    camadas::Camadas,
     casa::{Casa, Saiu},
-    entrar::{Entrou, TelaDeEntrar},
+    entrar::{Entrou, TelaDeEntrar, do_registro},
+    falta_email::{FaltaEmail, Resolveu},
     heranca::{self, Heranca},
+    icones::{self, icone},
     pecas::{Tom, botao, elo, recado},
     sistema::{self, Depois},
 };
 use call::{Aparelhos, Call};
 use gpui::{
-    AnyView, App, Context, Entity, FontWeight, Image, ImageFormat, IntoElement, KeyBinding, Render,
+    App, Context, Entity, FontWeight, Image, ImageFormat, IntoElement, KeyBinding, Render,
     Subscription, Task, Window, WindowControlArea, actions, div, img, prelude::*, px, rgb,
 };
 use nucleo::{protocolo::Sessao, tema};
@@ -41,6 +44,7 @@ enum Tela {
         demorou: bool,
     },
     Entrar(Entity<TelaDeEntrar>),
+    FaltaEmail(Entity<FaltaEmail>),
     Casa(Entity<Casa>),
 }
 
@@ -55,6 +59,8 @@ pub struct Janela {
     logo: Arc<Image>,
     endereco: String,
     tela: Tela,
+    /// O que abre por cima enquanto não se entra. Dentro da conta, a casa tem as suas.
+    camadas: Entity<Camadas>,
     /// O que a Saga deixou aqui, até alguém entrar.
     heranca: Option<Heranca>,
     atualiza: Entity<Atualiza>,
@@ -76,6 +82,7 @@ impl Janela {
             logo: Arc::new(Image::from_bytes(ImageFormat::Png, logo)),
             endereco,
             tela: Tela::Abrindo { erro: None },
+            camadas: cx.new(|_| Camadas::default()),
             heranca: None,
             aposentou: false,
             _ve_a_versao: cx.observe_in(&atualiza, window, Self::andou_a_versao),
@@ -249,7 +256,7 @@ impl Janela {
                     if this.heranca.is_some() {
                         this.lembrar(&token, &sessao, cx);
                     }
-                    this.mostrar_a_casa(servidor, sessao, window, cx);
+                    this.entrou(servidor, sessao, window, cx);
                 }
                 Err(erro) if erro.sessao_caiu() => {
                     this.esquecer(cx);
@@ -271,7 +278,7 @@ impl Janela {
 
     fn pedir_conta(&mut self, erro: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let servidor = Servidor::novo(&self.endereco);
-        let logo = self.logo.clone();
+        let com = (self.logo.clone(), self.camadas.clone());
         let quem = match &self.heranca {
             Some(h) => h.apelido().unwrap_or_default().to_owned(),
             None => {
@@ -281,14 +288,14 @@ impl Janela {
                     .unwrap_or_default()
             }
         };
-        let tela = cx.new(|cx| TelaDeEntrar::nova(logo, servidor, &quem, erro, window, cx));
+        let tela = cx.new(|cx| TelaDeEntrar::nova(com, servidor, &quem, erro, window, cx));
         self._ouve =
             Some(
                 cx.subscribe_in(&tela, window, |this, _, entrou: &Entrou, window, cx| {
                     if let Some(token) = &entrou.sessao.token {
                         this.lembrar(token, &entrou.sessao, cx);
                     }
-                    this.mostrar_a_casa(entrou.servidor.clone(), entrou.sessao.clone(), window, cx);
+                    this.entrou(entrou.servidor.clone(), entrou.sessao.clone(), window, cx);
                 }),
             );
         self.tela = Tela::Entrar(tela);
@@ -318,6 +325,43 @@ impl Janela {
         if let Err(erro) = ajustes.gravar(&caminho) {
             crate::registro::anotar("ajustes", &format!("não foram guardados: {erro}"));
         }
+    }
+
+    /// A conta está certa; falta saber se o servidor quer um e-mail dela antes.
+    fn entrou(
+        &mut self,
+        servidor: Servidor,
+        sessao: Sessao,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !sessao.email.precisa_de_email {
+            return self.mostrar_a_casa(servidor, sessao, window, cx);
+        }
+        let (logo, camadas) = (self.logo.clone(), self.camadas.clone());
+        let tela = cx.new(|cx| FaltaEmail::nova(logo, camadas, servidor, sessao, window, cx));
+        self._ouve = Some(cx.subscribe_in(
+            &tela,
+            window,
+            |this, _, resolveu: &Resolveu, window, cx| match resolveu {
+                Resolveu::Segue(servidor, sessao) => {
+                    this.mostrar_a_casa(servidor.clone(), (**sessao).clone(), window, cx);
+                }
+                Resolveu::Sair(servidor) => {
+                    this.sair(servidor.clone(), cx);
+                    this.pedir_conta(None, window, cx);
+                }
+            },
+        ));
+        self.tela = Tela::FaltaEmail(tela);
+        cx.notify();
+    }
+
+    /// Esquece a conta aqui e encerra a sessão dela no servidor.
+    fn sair(&self, servidor: Servidor, cx: &Context<Self>) {
+        self.esquecer(cx);
+        cx.background_spawn(async move { drop(servidor.sair()) })
+            .detach();
     }
 
     fn mostrar_a_casa(
@@ -357,15 +401,15 @@ impl Janela {
         });
         self._ouve = Some(
             cx.subscribe_in(&casa, window, move |this, _, saiu, window, cx| {
-                this.esquecer(cx);
                 let erro = match saiu {
                     Saiu::PorVontade => {
-                        let servidor = despedida.clone();
-                        cx.background_spawn(async move { drop(servidor.sair()) })
-                            .detach();
+                        this.sair(despedida.clone(), cx);
                         None
                     }
-                    Saiu::SessaoCaiu(erro) => Some(erro.clone()),
+                    Saiu::SessaoCaiu(erro) => {
+                        this.esquecer(cx);
+                        Some(erro.clone())
+                    }
                 };
                 this.pedir_conta(erro, window, cx);
             }),
@@ -384,7 +428,12 @@ impl Janela {
             .detach();
     }
 
-    fn faixa(&self, window: &Window) -> impl IntoElement {
+    fn faixa(&self, window: &Window) -> impl IntoElement + use<> {
+        // Relatar precisa de uma conta: fora dela, há o registro de erros.
+        let relata = match &self.tela {
+            Tela::Casa(casa) => Some(casa.clone()),
+            _ => None,
+        };
         div()
             .flex()
             .flex_none()
@@ -408,6 +457,28 @@ impl Janela {
                             .child("SAGA FORCE"),
                     ),
             )
+            .children(relata.map(|casa| {
+                div()
+                    .id("relatar")
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(6.))
+                    .h(px(24.))
+                    .my(px(5.))
+                    .mr(px(6.))
+                    .px(px(10.))
+                    .rounded(px(6.))
+                    .cursor_pointer()
+                    .text_size(px(12.5))
+                    .text_color(rgb(tema::TEXTO_APAGADO))
+                    .hover(|s| s.bg(rgb(tema::REALCE)).text_color(rgb(tema::TEXTO_FORTE)))
+                    .child(icone(icones::RELATAR, 14.).text_color(rgb(tema::TEXTO_APAGADO)))
+                    .child("Relatar")
+                    .on_click(move |_, window, cx| {
+                        casa.update(cx, |casa, cx| casa.relatar(window, cx));
+                    })
+            }))
             .child(botao_da_janela(
                 "minimizar",
                 "\u{e921}",
@@ -486,6 +557,7 @@ impl Janela {
     }
 
     fn abrindo(&self, erro: Option<&String>, cx: &Context<Self>) -> impl IntoElement {
+        let registro = || do_registro(&self.camadas);
         self.so_a_logo().map(|d| match erro {
             None => d.child(
                 div()
@@ -493,10 +565,13 @@ impl Janela {
                     .text_color(rgb(tema::TEXTO_APAGADO))
                     .child("Abrindo…"),
             ),
-            Some(erro) => d.child(recado(erro.clone())).child(
-                botao("tentar", Tom::Principal, None, "Tentar de novo")
-                    .on_click(cx.listener(|this, _, window, cx| this.abrir(window, cx))),
-            ),
+            Some(erro) => d
+                .child(recado(erro.clone()))
+                .child(
+                    botao("tentar", Tom::Principal, None, "Tentar de novo")
+                        .on_click(cx.listener(|this, _, window, cx| this.abrir(window, cx))),
+                )
+                .child(registro()),
         })
     }
 }
@@ -552,15 +627,15 @@ impl Render for Janela {
                 d.child(self.faixa(window))
             })
             .map(|d| {
-                let tela: AnyView = match &self.tela {
-                    Tela::Abrindo { erro } => return d.child(self.abrindo(erro.as_ref(), cx)),
-                    Tela::Atualizando { demorou } => {
-                        return d.child(self.atualizando(*demorou, cx));
-                    }
-                    Tela::Entrar(tela) => tela.clone().into(),
-                    Tela::Casa(casa) => casa.clone().into(),
+                let meio = div().relative().flex().flex_1().min_h_0();
+                let meio = match &self.tela {
+                    Tela::Abrindo { erro } => meio.child(self.abrindo(erro.as_ref(), cx)),
+                    Tela::Atualizando { demorou } => meio.child(self.atualizando(*demorou, cx)),
+                    Tela::Entrar(tela) => meio.child(tela.clone()),
+                    Tela::FaltaEmail(tela) => meio.child(tela.clone()),
+                    Tela::Casa(casa) => return d.child(meio.child(casa.clone())),
                 };
-                d.child(div().flex().flex_1().min_h_0().child(tela))
+                d.child(meio.child(self.camadas.clone()))
             })
     }
 }
@@ -626,6 +701,21 @@ impl Janela {
                 if let Tela::Entrar(tela) = &janela.tela {
                     tela.update(cx, |t, cx| t.preencher("um apelido", "segredo", cx));
                 }
+            }
+            "entrar-registro" => {
+                janela.pedir_conta(None, window, cx);
+                crate::saga::registro(&janela.camadas, window, cx);
+            }
+            "falta-email" | "confirmar-email" | "email-fora" => {
+                let mut sessao = Sessao::default();
+                sessao.email.precisa_de_email = true;
+                if qual == "confirmar-email" {
+                    sessao.email.email_pendente = Some("voce@exemplo.com".into());
+                }
+                sessao.email_erro = (qual == "email-fora")
+                    .then(|| "Não consegui mandar o e-mail agora. Tente mais tarde.".into());
+                let servidor = Servidor::novo(&janela.endereco);
+                janela.entrou(servidor, sessao, window, cx);
             }
             "criar-conta" | "recuperar" => {
                 janela.pedir_conta(None, window, cx);

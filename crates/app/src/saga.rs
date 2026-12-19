@@ -1,6 +1,7 @@
 //! O que é da Saga inteira, e não de um servidor: relatar, o registro de erros e a administração.
 
 use crate::{
+    camadas::Camadas,
     campo::{self, Campo},
     comum::Comum,
     config::folha::{
@@ -210,17 +211,17 @@ impl Render for Relato {
 // ---- o registro de erros ----
 
 struct Registro {
-    comum: Comum,
+    camadas: Entity<Camadas>,
     /// `None` enquanto lê.
     texto: Option<SharedString>,
     _lendo: Task<()>,
 }
 
-pub fn registro(comum: &Comum, window: &mut Window, cx: &mut App) {
+pub fn registro(camadas: &Entity<Camadas>, window: &mut Window, cx: &mut App) {
     let vista = cx.new(|cx| {
         let leitura = cx.background_spawn(async { registro::ler() });
         Registro {
-            comum: comum.clone(),
+            camadas: camadas.clone(),
             texto: None,
             _lendo: cx.spawn(async move |this, cx| {
                 let texto = leitura.await;
@@ -231,13 +232,13 @@ pub fn registro(comum: &Comum, window: &mut Window, cx: &mut App) {
             }),
         }
     });
-    comum.abrir_caixa(vista, window, cx);
+    camadas.update(cx, |c, cx| c.abrir_caixa(vista, window, cx));
 }
 
 impl Render for Registro {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let fecha = self.comum.clone();
-        let comum = self.comum.clone();
+        let fecha = self.camadas.clone();
+        let camadas = self.camadas.clone();
         let texto = self.texto.clone().unwrap_or_default();
         let tem = !texto.is_empty();
         let copia = texto.clone();
@@ -251,7 +252,9 @@ impl Render for Registro {
                 tem,
                 move |_, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(copia.to_string()));
-                    comum.recado(Tipo::Sucesso, "Registro copiado.", cx);
+                    camadas.update(cx, |c, cx| {
+                        c.recado(Tipo::Sucesso, "Registro copiado.", cx);
+                    });
                 },
             ))
             .child(apertar(
@@ -291,7 +294,9 @@ impl Render for Registro {
                 Some(_) => d.children(linhas),
             });
         caixa("Registro de erros", 640., move |_, w, cx| {
-            fecha.fechar(w, cx)
+            fecha.update(cx, |c, cx| {
+                c.fechar(w, cx);
+            });
         })
         .child(
             miolo()

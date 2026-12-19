@@ -18,6 +18,7 @@ mod dados;
 mod dialogos;
 mod entrar;
 mod escolha;
+mod falta_email;
 mod gifs;
 mod heranca;
 mod icones;

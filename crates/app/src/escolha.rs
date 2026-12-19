@@ -55,6 +55,8 @@ struct Escolha {
     escolhida: usize,
     qualidade: Qualidade,
     som: bool,
+    /// No Mac, não achar tela nenhuma é falta de licença.
+    no_mac: bool,
     _procura: Option<Task<()>>,
 }
 
@@ -93,6 +95,16 @@ impl Comum {
                 }
             });
             Escolha::nova(self.clone(), Some(procura), cx)
+        });
+        self.abrir_caixa(vista, window, cx);
+    }
+
+    #[cfg(feature = "foto")]
+    pub fn escolher_sem_licenca(&self, window: &mut Window, cx: &mut App) {
+        let vista = cx.new(|cx| Escolha {
+            fontes: Some(Vec::new()),
+            no_mac: true,
+            ..Escolha::nova(self.clone(), None, cx)
         });
         self.abrir_caixa(vista, window, cx);
     }
@@ -164,6 +176,7 @@ impl Escolha {
                 Qualidade::P720Q30
             }),
             som,
+            no_mac: cfg!(target_os = "macos"),
             _procura: procura,
         }
     }
@@ -281,7 +294,11 @@ impl Render for Escolha {
                             d.child(explica("Procurando telas e janelas…"))
                         })
                         .when(!procurando && !achou, |d| {
-                            d.child(explica("Não achei nenhuma tela para transmitir."))
+                            d.child(if self.no_mac {
+                                sem_licenca()
+                            } else {
+                                explica("Não achei nenhuma tela para transmitir.")
+                            })
                         })
                         .when(!telas.is_empty(), |d| {
                             d.child(rotulo("TELAS").pb(px(4.))).child(grade(telas))
@@ -339,6 +356,41 @@ impl Render for Escolha {
                 ),
         )
     }
+}
+
+/// A linha velha da lista do macOS guarda a assinatura da versão anterior, e continua negando mesmo ligada.
+fn sem_licenca() -> Div {
+    let passos = [
+        "Abra Ajustes do Sistema › Privacidade e Segurança › Gravação do Áudio do Sistema e da Tela.",
+        "Ache o SAGA FORCE na lista e tire-o pelo botão −. Só desligar e ligar a chave costuma não \
+         bastar.",
+        "Feche este cartão e peça para transmitir de novo: aí o macOS pergunta se pode.",
+        "Saia do app por completo, com ⌘Q, e abra de novo.",
+    ];
+    let abre = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
+    let passos = passos.into_iter().enumerate().map(|(i, passo)| {
+        div()
+            .flex()
+            .gap(px(8.))
+            .text_size(px(14.))
+            .line_height(px(20.))
+            .child(div().flex_none().child(format!("{}.", i + 1)))
+            .child(div().flex_1().min_w_0().child(passo))
+    });
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .child(explica(
+            "O macOS não está deixando o SAGA FORCE ver as telas.",
+        ))
+        .children(passos)
+        .child(
+            div().flex().child(
+                botao("ajustes-do-mac", Tom::Principal, None, "Abrir Ajustes")
+                    .on_click(move |_, _, cx| cx.open_url(abre)),
+            ),
+        )
 }
 
 /// Três por linha.

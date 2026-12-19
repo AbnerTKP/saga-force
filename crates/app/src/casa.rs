@@ -248,6 +248,10 @@ impl Casa {
         }
     }
 
+    pub fn relatar(&self, window: &mut Window, cx: &mut App) {
+        crate::saga::relatar(&self.comum, window, cx);
+    }
+
     /// Estou numa call, e é ela que se vê no meio.
     fn no_palco(&self, cx: &App) -> bool {
         let aberta = self.comum.dados.read(cx).sala_aberta();
@@ -676,7 +680,7 @@ pub mod de_mentira {
                     crate::pix::mostrar(&comum, codigo.into(), cx);
                     comum.recado(Tipo::Sucesso, "Um recado embaixo dele", cx);
                 }
-                "registro" => crate::saga::registro(&comum, window, cx),
+                "registro" => crate::saga::registro(&comum.camadas, window, cx),
                 "cor" => {
                     comum.abrir_config(crate::config::Pagina::Cargos, window, cx);
                     let cartao = cx.new(|_| crate::config::EscolheCor::nova(0x4a8fe7));
@@ -702,6 +706,7 @@ pub mod de_mentira {
                     qual,
                     "call"
                         | "escolher"
+                        | "escolher-mac"
                         | "aviso"
                         | "escolher-live"
                         | "soundboard"
@@ -796,6 +801,7 @@ pub mod de_mentira {
             });
             match qual {
                 "escolher" => comum.escolher_de_mentira(window, cx),
+                "escolher-mac" => comum.escolher_sem_licenca(window, cx),
                 "flutuante" => comum.recado(Tipo::Info, "Ana entrou na sala.", cx),
                 "aviso" => comum.recado(
                     Tipo::Aviso,

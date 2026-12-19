@@ -202,7 +202,9 @@ impl Config {
         let comum = self.comum.clone();
         match pagina {
             Pagina::Relatar => window.defer(cx, move |w, cx| saga::relatar(&comum, w, cx)),
-            Pagina::Registro => window.defer(cx, move |w, cx| saga::registro(&comum, w, cx)),
+            Pagina::Registro => {
+                window.defer(cx, move |w, cx| saga::registro(&comum.camadas, w, cx))
+            }
             Pagina::Administracao => window.defer(cx, move |w, cx| comum.administrar(w, cx)),
             Pagina::Sair => self.sair(window, cx),
             _ if pagina == self.atual => {}

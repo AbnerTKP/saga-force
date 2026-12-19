@@ -1,13 +1,15 @@
 //! A tela de entrar: entrar na conta, criar uma, ou trocar a senha que se esqueceu.
 
 use crate::{
+    camadas::Camadas,
     campo::{Campo, Evento},
     config::folha::{com_nome, segmento, segmentos},
     pecas::{NEGRITO, PRETO, Tom, botao, elo, explica, recado},
+    saga,
 };
 use gpui::{
-    Context, Entity, EventEmitter, Focusable, Image, Subscription, Task, Window, div, img,
-    prelude::*, px, rgb,
+    Context, Div, Entity, EventEmitter, Focusable, Image, SharedString, Stateful, Subscription,
+    Task, Window, div, img, prelude::*, px, rgb,
 };
 use nucleo::{
     codigo::{self, parece_email},
@@ -36,6 +38,7 @@ enum Modo {
 
 pub struct TelaDeEntrar {
     logo: Arc<Image>,
+    camadas: Entity<Camadas>,
     servidor: Servidor,
     modo: Modo,
     /// Se este servidor sabe mandar e-mail. Enquanto não se sabe, vale que não.
@@ -55,7 +58,7 @@ impl EventEmitter<Entrou> for TelaDeEntrar {}
 
 impl TelaDeEntrar {
     pub fn nova(
-        logo: Arc<Image>,
+        (logo, camadas): (Arc<Image>, Entity<Camadas>),
         servidor: Servidor,
         quem: &str,
         erro: Option<String>,
@@ -83,6 +86,7 @@ impl TelaDeEntrar {
         let manda = cx.background_spawn(async move { pergunta.manda_email() });
         Self {
             logo,
+            camadas,
             servidor,
             modo: Modo::Entrar,
             manda_email: false,
@@ -284,7 +288,7 @@ impl TelaDeEntrar {
                 } else {
                     pelo_dono
                 };
-                vec![vai("esqueci", "Esqueci a senha", modo)]
+                vec![vai("esqueci", "esqueci a senha", modo)]
             }
             Modo::Criar => Vec::new(),
             Modo::PedirCodigo => vec![vai(
@@ -334,80 +338,105 @@ impl Render for TelaDeEntrar {
                 cx.listener(move |this, _, window, cx| this.trocar(modo, window, cx)),
             )
         };
-        let cabeca = div()
-            .flex()
-            .items_center()
-            .gap(px(14.))
-            .child(img(self.logo.clone()).size(px(52.)))
+        let recuperando = self.recuperando();
+        let elos = self.elos(cx).into_iter();
+        cartao(&self.logo, "entrar", |d| {
+            d.child(
+                segmentos("modo")
+                    .child(aba("Entrar", Modo::Entrar))
+                    .child(aba("Criar conta", Modo::Criar)),
+            )
+            .children(recuperando.map(|texto| explicado("Recuperar a senha", texto)))
+            .children(campos)
+            .children(self.erro.clone().map(recado))
             .child(
-                div()
-                    .child(
-                        div()
-                            .text_size(px(24.))
-                            .line_height(px(28.))
-                            .font_weight(PRETO)
-                            .text_color(rgb(tema::TEXTO_FORTE))
-                            .child("SAGA FORCE"),
-                    )
-                    .child(explica("Entre com a sua conta da Saga.").text_size(px(14.))),
-            );
-        div()
-            .id("entrar")
-            .flex()
-            .flex_col()
-            .flex_1()
-            .items_center()
-            .overflow_y_scroll()
+                botao("mandar", Tom::Principal, None, manda)
+                    .w_full()
+                    .when(parado, |b| b.opacity(0.45))
+                    .when(!parado, |b| {
+                        b.on_click(cx.listener(|this, _, window, cx| this.mandar(window, cx)))
+                    }),
+            )
             .child(
                 div()
                     .flex()
-                    .flex_col()
-                    .flex_none()
-                    .gap(px(16.))
-                    .w(px(380.))
-                    .my_auto()
-                    .p(px(28.))
-                    .rounded(px(14.))
-                    .bg(rgb(tema::CAIXA))
-                    .border_1()
-                    .border_color(rgb(tema::REALCE))
-                    .child(cabeca)
-                    .child(
-                        segmentos("modo")
-                            .child(aba("Entrar", Modo::Entrar))
-                            .child(aba("Criar conta", Modo::Criar)),
-                    )
-                    .children(self.recuperando().map(|texto| {
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(4.))
-                            .child(
-                                div()
-                                    .text_size(px(16.))
-                                    .font_weight(NEGRITO)
-                                    .text_color(rgb(tema::TEXTO_FORTE))
-                                    .child("Recuperar a senha"),
-                            )
-                            .child(explica(texto))
-                    }))
-                    .children(campos)
-                    .children(self.erro.clone().map(recado))
-                    .child(
-                        botao("mandar", Tom::Principal, None, manda)
-                            .w_full()
-                            .when(parado, |b| b.opacity(0.45))
-                            .when(!parado, |b| {
-                                b.on_click(
-                                    cx.listener(|this, _, window, cx| this.mandar(window, cx)),
-                                )
-                            }),
-                    )
-                    .children(
-                        self.elos(cx)
-                            .into_iter()
-                            .map(|elo| div().flex().justify_center().child(elo)),
-                    ),
+                    .flex_wrap()
+                    .justify_center()
+                    .gap_x(px(18.))
+                    .gap_y(px(8.))
+                    .children(elos)
+                    .child(do_registro(&self.camadas)),
             )
+        })
     }
+}
+
+/// O cartão do meio da janela, com a logo no alto. Rola quando a janela é baixa.
+pub fn cartao(
+    logo: &Arc<Image>,
+    id: &'static str,
+    dentro: impl FnOnce(Div) -> Div,
+) -> Stateful<Div> {
+    let cabeca = div()
+        .flex()
+        .items_center()
+        .gap(px(14.))
+        .child(img(logo.clone()).size(px(52.)))
+        .child(
+            div()
+                .child(
+                    div()
+                        .text_size(px(24.))
+                        .line_height(px(28.))
+                        .font_weight(PRETO)
+                        .text_color(rgb(tema::TEXTO_FORTE))
+                        .child("SAGA FORCE"),
+                )
+                .child(explica("Entre com a sua conta da Saga.").text_size(px(14.))),
+        );
+    let cartao = div()
+        .flex()
+        .flex_col()
+        .flex_none()
+        .gap(px(16.))
+        .w(px(380.))
+        .my_auto()
+        .p(px(28.))
+        .rounded(px(14.))
+        .bg(rgb(tema::CAIXA))
+        .border_1()
+        .border_color(rgb(tema::REALCE))
+        .child(cabeca);
+    div()
+        .id(id)
+        .flex()
+        .flex_col()
+        .flex_1()
+        .items_center()
+        .overflow_y_scroll()
+        .child(dentro(cartao))
+}
+
+/// O que se está fazendo, quando não é só entrar.
+pub fn explicado(titulo: &'static str, texto: impl Into<SharedString>) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .child(
+            div()
+                .text_size(px(16.))
+                .font_weight(NEGRITO)
+                .text_color(rgb(tema::TEXTO_FORTE))
+                .child(titulo),
+        )
+        .child(explica(texto))
+}
+
+/// Sem conta não dá para relatar: o registro é o que resta a quem não consegue entrar.
+pub fn do_registro(camadas: &Entity<Camadas>) -> Stateful<Div> {
+    let camadas = camadas.clone();
+    elo("registro", "deu erro? ver o registro").on_click(move |_, window, cx| {
+        saga::registro(&camadas, window, cx);
+    })
 }
