@@ -6,6 +6,7 @@ use crate::{
     Aparelhos, Cameras, Comando, Estado, Fonte, Medida, Pessoa, Quadro, Situacao, Vitrine,
     assistindo::Escolha,
     camera, conexao, diario,
+    fala::Fala,
     microfone::{Microfone, Noticia},
     musica::{Musica, Tocador},
     som_do_pc,
@@ -84,6 +85,8 @@ impl Drop for Tarefa {
 /// O som de alguém chegando, já na mesa.
 struct Ouvindo {
     fonte: Arc<som::Fonte>,
+    /// Só a voz diz.
+    falando: Arc<AtomicBool>,
     _tarefas: [Tarefa; 2],
 }
 
@@ -110,7 +113,9 @@ struct SalaAberta {
     /// O que os outros já sabem de mim: a quem assisto e se estou sem fone.
     anunciado: Option<(Option<String>, bool)>,
     video: Option<(TrackSid, Vec<Tarefa>)>,
+    /// Quem fala, pelo som que chega, e quem o servidor diz que fala.
     falando: HashSet<String>,
+    dizem: HashSet<String>,
     conexao: Option<[Tarefa; 2]>,
 }
 
@@ -137,6 +142,8 @@ pub(crate) struct Ator {
     situacao: Situacao,
     microfone: bool,
     sem_microfone: Option<String>,
+    /// A minha voz está saindo agora.
+    falo: bool,
     surdo: bool,
     aviso: Option<String>,
     caiu: bool,
@@ -176,6 +183,7 @@ impl Ator {
             situacao: Situacao::Fora,
             microfone: true,
             sem_microfone: None,
+            falo: false,
             surdo: false,
             aviso: None,
             caiu: false,
@@ -313,6 +321,7 @@ impl Ator {
             anunciado: None,
             video: None,
             falando: HashSet::new(),
+            dizem: HashSet::new(),
             conexao: None,
         };
         match sala.publicar_voz(voz).await {
@@ -358,6 +367,9 @@ impl Ator {
         match noticia {
             Noticia::Abriu => self.sem_microfone = None,
             Noticia::NaoAbre(erro) => self.sem_microfone = Some(erro),
+            Noticia::Falo(sim) => self.falo = sim,
+            // Quem foi se lê ao acertar a sala, que é o que vem a seguir.
+            Noticia::AlguemFalou => {}
             Noticia::SomAcabou(vez) => {
                 if let Some(soundboard) = self.sala.as_mut().and_then(|s| s.soundboard.as_mut()) {
                     soundboard.acabou(vez);
@@ -596,7 +608,7 @@ impl Ator {
         match evento {
             RoomEvent::ActiveSpeakersChanged { speakers } => {
                 if let Some(sala) = &mut self.sala {
-                    sala.falando = speakers.iter().map(|p| p.identity().to_string()).collect();
+                    sala.dizem = speakers.iter().map(|p| p.identity().to_string()).collect();
                 }
             }
             RoomEvent::Reconnecting => self.situacao = Situacao::Voltando,
@@ -674,6 +686,7 @@ impl Ator {
             }
             _ => None,
         };
+        let mut falando = HashSet::new();
         let (mut ouvindo, mut vendo) = (HashSet::new(), HashSet::new());
         for (identidade, pessoa) in todos {
             let dono = identidade.as_str();
@@ -706,19 +719,20 @@ impl Ator {
                             }
                         }
                         let volume = volume(som, dono);
-                        sala.ouvindo
-                            .entry(sid.clone())
-                            .or_insert_with(|| {
-                                let o_que = match som {
-                                    Som::Microfone => format!("a voz de {dono}"),
-                                    Som::Tela => format!("o som da live de {dono}"),
-                                    Som::Musica => "a música".into(),
-                                    Som::Soundboard => format!("um som de {dono}"),
-                                };
-                                ouvir_faixa(chega, self.saida.fonte(volume), o_que)
-                            })
-                            .fonte
-                            .volume(volume);
+                        let ouvida = sala.ouvindo.entry(sid.clone()).or_insert_with(|| {
+                            let o_que = match som {
+                                Som::Microfone => format!("a voz de {dono}"),
+                                Som::Tela => format!("o som da live de {dono}"),
+                                Som::Musica => "a música".into(),
+                                Som::Soundboard => format!("um som de {dono}"),
+                            };
+                            let conta = (som == Som::Microfone).then(|| self.conta.clone());
+                            ouvir_faixa(chega, self.saida.fonte(volume), o_que, conta)
+                        });
+                        ouvida.fonte.volume(volume);
+                        if ouvida.falando.load(Ordering::Relaxed) {
+                            falando.insert(dono.to_owned());
+                        }
                         ouvindo.insert(sid);
                     }
                     (Some(RemoteTrack::Video(chega)), _, Some(vitrine)) => {
@@ -742,6 +756,12 @@ impl Ator {
                 }
             }
         }
+        // Sem fone, o som nem chega para se medir, e vale o que o servidor diz.
+        sala.falando = if self.surdo {
+            sala.dizem.clone()
+        } else {
+            falando
+        };
         sala.ouvindo.retain(|sid, _| ouvindo.contains(sid));
         sala.cameras.retain(|sid, vendo_esta| {
             let fica = vendo.contains(sid);
@@ -778,18 +798,24 @@ impl Ator {
             let eu = sala.room.local_participant();
             let identidade = eu.identity().to_string();
             let assisto = sala.assisto.quem().map(str::to_owned);
+            let mudo = !self.aberta() || sala.voz.is_none();
+            let falo = match &self.aparelho {
+                Some(_) => self.falo,
+                None => sala.dizem.contains(&identidade),
+            };
             pessoas = sala
                 .room
                 .remote_participants()
                 .into_iter()
                 .map(|(id, p)| {
                     let identidade = id.to_string();
+                    let mudo = microfone_mudo(&p);
                     Pessoa {
                         nome: p.name(),
                         eu: false,
-                        mudo: microfone_mudo(&p),
+                        mudo,
                         surdo: p.attributes().get(SURDO).is_some_and(|v| v == "1"),
-                        falando: sala.falando.contains(&identidade),
+                        falando: !mudo && sala.falando.contains(&identidade),
                         transmitindo: transmitindo(&p),
                         camera: com_camera(&p),
                         assistindo: p
@@ -807,9 +833,9 @@ impl Ator {
                 Pessoa {
                     nome: eu.name(),
                     eu: true,
-                    mudo: !self.aberta() || sala.voz.is_none(),
+                    mudo,
                     surdo: self.surdo,
-                    falando: sala.falando.contains(&identidade),
+                    falando: !mudo && falo,
                     transmitindo: sala.tela.is_some(),
                     camera: sala.camera.is_some(),
                     assistindo: assisto,
@@ -1065,19 +1091,33 @@ fn ver_faixa(faixa: RemoteVideoTrack, vitrine: Arc<Vitrine>, o_que: String) -> [
     [Tarefa(mostra), diario]
 }
 
-fn ouvir_faixa(faixa: RemoteAudioTrack, fonte: som::Fonte, o_que: String) -> Ouvindo {
+/// `conta` é quem quer saber quando esta voz começa e quando ela para.
+fn ouvir_faixa(
+    faixa: RemoteAudioTrack,
+    fonte: som::Fonte,
+    o_que: String,
+    conta: Option<mpsc::UnboundedSender<Noticia>>,
+) -> Ouvindo {
     let diario = anotar_faixa(o_que, RemoteTrack::Audio(faixa.clone()));
-    let fonte = Arc::new(fonte);
-    let entrega = fonte.clone();
+    let (fonte, falando) = (Arc::new(fonte), Arc::<AtomicBool>::default());
+    let (entrega, diz) = (fonte.clone(), falando.clone());
     let tarefa = tokio::spawn(async move {
         let rtc = faixa.rtc_track();
         let mut chegando = NativeAudioStream::new(rtc, TAXA as i32, CANAIS as i32);
+        let mut fala = Fala::default();
         while let Some(quadro) = chegando.next().await {
             entrega.chegou(&quadro.data);
+            let Some(conta) = &conta else { continue };
+            let som = quadro.data.iter().map(|a| f32::from(*a) / 32_768.);
+            if let Some(agora) = fala.ouvir(som::nivel(&som.collect::<Vec<_>>())) {
+                diz.store(agora, Ordering::Relaxed);
+                let _ = conta.send(Noticia::AlguemFalou);
+            }
         }
     });
     Ouvindo {
         fonte,
+        falando,
         _tarefas: [Tarefa(tarefa), diario],
     }
 }

@@ -1,7 +1,7 @@
 //! O microfone: do aparelho até a call, passando pelo cancelamento de eco, pelo filtro de voz e
 //! pelo corte. Mora numa thread só dele, porque cada bloco tem dez milissegundos para ficar pronto.
 
-use crate::{camera::Destino, diario};
+use crate::{camera::Destino, diario, fala::Fala};
 use livekit::webrtc::{
     audio_frame::AudioFrame, audio_source::native::NativeAudioSource,
     native::apm::AudioProcessingModule,
@@ -41,6 +41,10 @@ pub struct Medida {
 pub(crate) enum Noticia {
     Abriu,
     NaoAbre(String),
+    /// Comecei a falar, ou parei.
+    Falo(bool),
+    /// Alguém da call começou a falar, ou parou.
+    AlguemFalou,
     /// O som de número tal do soundboard chegou ao fim.
     SomAcabou(u32),
     MusicaComecou(u32),
@@ -130,6 +134,7 @@ struct Voz {
     ja_abriu: bool,
     de_novo: Option<Instant>,
     tratamento: Option<Tratamento>,
+    fala: Fala,
 }
 
 impl Voz {
@@ -154,6 +159,7 @@ impl Voz {
             ja_abriu: false,
             de_novo: None,
             tratamento: None,
+            fala: Fala::default(),
         }
     }
 
@@ -279,6 +285,9 @@ impl Voz {
             self.saida.escutar(None);
             self.tratamento = None;
         }
+        if self.fala.calar() {
+            let _ = self.noticias.send(Noticia::Falo(false));
+        }
     }
 
     /// Fecha sem guardar o que já deu errado: da próxima vez, a primeira falha se diz de novo.
@@ -302,6 +311,10 @@ impl Voz {
             .get_or_insert_with(|| Tratamento::novo(&self.ajustes));
         tratamento.passar(&mut voz);
         if let Some(para) = para {
+            // Depois do corte: a TV da sala, que não sai para a call, também não acende o anel.
+            if let Some(agora) = self.fala.ouvir(som::nivel(&voz[..])) {
+                let _ = self.noticias.send(Noticia::Falo(agora));
+            }
             let quadro = AudioFrame {
                 data: voz
                     .iter()
