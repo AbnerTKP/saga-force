@@ -32,6 +32,9 @@ pub struct Pessoa {
     pub surdo: bool,
     pub falando: bool,
     pub transmitindo: bool,
+    pub camera: bool,
+    /// A identidade de quem esta pessoa está assistindo.
+    pub assistindo: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -42,10 +45,13 @@ pub struct Estado {
     pub microfone: bool,
     pub surdo: bool,
     pub transmitindo: bool,
+    pub camera: bool,
     /// A identidade de quem eu escolhi assistir.
     pub assistindo: Option<String>,
     /// O que não deu certo, para mostrar a quem usa. Some quando a próxima coisa dá.
     pub aviso: Option<String>,
+    /// A call acabou sem ninguém pedir: vale tentar voltar.
+    pub caiu: bool,
 }
 
 /// De onde vem e para onde vai o som da call.

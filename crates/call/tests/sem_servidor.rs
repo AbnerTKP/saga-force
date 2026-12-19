@@ -54,7 +54,7 @@ fn fechar_no_meio_da_entrada_nao_prende_a_janela() {
 #[ignore = "fala com o servidor de produção, sem entrar em nada"]
 async fn o_certificado_da_producao_e_aceito() {
     let recusa = servidor::Servidor::novo(servidor::PRODUCAO)
-        .salas()
+        .salas(&Default::default(), &Default::default())
         .unwrap_err();
     assert_eq!(recusa.codigo, Some(401), "{recusa}");
 

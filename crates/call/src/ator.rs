@@ -69,6 +69,7 @@ struct Ator {
     microfone: bool,
     surdo: bool,
     aviso: Option<String>,
+    caiu: bool,
 }
 
 pub(crate) async fn rodar(
@@ -86,6 +87,7 @@ pub(crate) async fn rodar(
         microfone: true,
         surdo: false,
         aviso: None,
+        caiu: false,
     };
     let mut eventos: Option<mpsc::UnboundedReceiver<RoomEvent>> = None;
     let mut entrando: Option<JoinHandle<Entrada>> = None;
@@ -102,12 +104,14 @@ pub(crate) async fn rodar(
                     ator.fechar().await;
                     ator.situacao = Situacao::Entrando;
                     ator.aviso = None;
+                    ator.caiu = false;
                     entrando = Some(tokio::spawn(conectar(url, token)));
                 }
                 Some(Comando::Sair) => {
                     if let Some(antes) = entrando.take() { antes.abort(); }
                     eventos = None;
                     ator.fechar().await;
+                    ator.caiu = false;
                 }
                 Some(outro) => ator.obedecer(outro).await,
             },
@@ -125,14 +129,15 @@ pub(crate) async fn rodar(
                 }
             },
             evento = async { eventos.as_mut().expect("só com a sala aberta").recv().await }, if eventos.is_some() => {
-                let caiu = match evento {
+                let acabou = match evento {
                     Some(evento) => ator.ouvir(evento),
-                    None => Some("a conexão acabou".to_owned()),
+                    None => Some(DisconnectReason::UnknownReason),
                 };
-                if let Some(motivo) = caiu {
+                if let Some(motivo) = acabou {
                     eventos = None;
                     ator.fechar().await;
-                    ator.aviso = Some(motivo);
+                    ator.caiu = ninguem_pediu(motivo);
+                    ator.aviso = por_que_acabou(motivo).map(Into::into);
                 }
             },
             _ = relogio.tick(), if ator.sala.as_ref().is_some_and(|s| s.tela.is_some()) => {
@@ -277,7 +282,7 @@ impl Ator {
     }
 
     /// Devolve o motivo, quando a sala acabou.
-    fn ouvir(&mut self, evento: RoomEvent) -> Option<String> {
+    fn ouvir(&mut self, evento: RoomEvent) -> Option<DisconnectReason> {
         match evento {
             RoomEvent::ActiveSpeakersChanged { speakers } => {
                 if let Some(sala) = &mut self.sala {
@@ -286,7 +291,7 @@ impl Ator {
             }
             RoomEvent::Reconnecting => self.situacao = Situacao::Voltando,
             RoomEvent::Reconnected => self.situacao = Situacao::Dentro,
-            RoomEvent::Disconnected { reason } => return Some(por_que_caiu(reason)),
+            RoomEvent::Disconnected { reason } => return Some(reason),
             _ => {}
         }
         None
@@ -384,6 +389,12 @@ impl Ator {
                         surdo: p.attributes().get(SURDO).is_some_and(|v| v == "1"),
                         falando: sala.falando.contains(&identidade),
                         transmitindo: transmitindo(&p),
+                        camera: false,
+                        assistindo: p
+                            .attributes()
+                            .get(ASSISTINDO)
+                            .filter(|quem| !quem.is_empty())
+                            .cloned(),
                         identidade,
                     }
                 })
@@ -398,6 +409,8 @@ impl Ator {
                     surdo: self.surdo,
                     falando: sala.falando.contains(&identidade),
                     transmitindo: sala.tela.is_some(),
+                    camera: false,
+                    assistindo: sala.assistindo.clone(),
                     identidade,
                 },
             );
@@ -408,8 +421,10 @@ impl Ator {
             microfone: self.microfone,
             surdo: self.surdo,
             transmitindo: self.sala.as_ref().is_some_and(|s| s.tela.is_some()),
+            camera: false,
             assistindo: self.sala.as_ref().and_then(|s| s.assistindo.clone()),
             aviso: self.aviso.clone(),
+            caiu: self.caiu,
         };
         self.avisa.send_if_modified(|antes| {
             let mudou = *antes != estado;
@@ -603,12 +618,28 @@ async fn tocar_tom(destino: NativeAudioSource) {
     }
 }
 
-fn por_que_caiu(motivo: DisconnectReason) -> String {
-    match motivo {
+/// Caiu, ou alguém escolheu? A call só volta sozinha no primeiro caso: voltar depois de um
+/// moderador tirar a pessoa desfaria o que ele fez.
+fn ninguem_pediu(motivo: DisconnectReason) -> bool {
+    matches!(
+        motivo,
+        DisconnectReason::UnknownReason
+            | DisconnectReason::ServerShutdown
+            | DisconnectReason::StateMismatch
+            | DisconnectReason::Migration
+            | DisconnectReason::SignalClose
+            | DisconnectReason::ConnectionTimeout
+    )
+}
+
+/// O que dizer a quem usa. Da queda quem fala é a janela, que sabe se conseguiu voltar.
+fn por_que_acabou(motivo: DisconnectReason) -> Option<&'static str> {
+    Some(match motivo {
         DisconnectReason::DuplicateIdentity => "Sua conta entrou na call por outro lugar.",
         DisconnectReason::ParticipantRemoved => "Você foi tirado da call.",
-        DisconnectReason::RoomDeleted => "A sala foi apagada.",
-        _ => "A call caiu. Entre de novo.",
-    }
-    .into()
+        DisconnectReason::RoomDeleted | DisconnectReason::RoomClosed => "A sala foi fechada.",
+        DisconnectReason::ClientInitiated => return None,
+        _ if ninguem_pediu(motivo) => return None,
+        _ => "Não consegui ficar na call. Entre de novo.",
+    })
 }
