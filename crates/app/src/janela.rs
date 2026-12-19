@@ -327,6 +327,18 @@ impl Janela {
         janela
     }
 
+    pub fn trocar_quadro(
+        &mut self,
+        i: u32,
+        largura: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Tela::Casa(casa) = &self.tela {
+            casa.update(cx, |casa, cx| casa.trocar_quadro(i, largura, window, cx));
+        }
+    }
+
     /// Se o que a janela mostra já foi carregado.
     pub fn pronta(&self, window: &mut Window, cx: &mut gpui::App) -> bool {
         self.logo.clone().get_render_image(window, cx).is_some()

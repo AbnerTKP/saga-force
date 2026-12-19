@@ -106,6 +106,45 @@ fn argumento(nome: &str) -> Option<std::ffi::OsString> {
     args.next()
 }
 
+/// Uma live de mentira (1080p, ou outra `--largura`), para medir quanto custa desenhar cada quadro e conferir que a
+/// memória não cresce. Com `--tela live`.
+#[cfg(feature = "foto")]
+async fn passar_quadros(
+    janela: gpui::WindowHandle<Janela>,
+    n: u32,
+    cx: &mut gpui::AsyncApp,
+) -> gpui::Result<()> {
+    // `--parado` desenha sempre o mesmo quadro: o que sobrar é custo da medição, e não da live.
+    let parado = std::env::args().any(|a| a == "--parado");
+    let largura = argumento("--largura")
+        .and_then(|n| n.to_str()?.parse().ok())
+        .unwrap_or(1920);
+    let mut gasto = std::time::Duration::ZERO;
+    for i in 0..n {
+        let comeco = std::time::Instant::now();
+        if !parado {
+            janela.update(cx, |janela, window, cx| {
+                janela.trocar_quadro(i, largura, window, cx)
+            })?;
+        }
+        gpui::AnyWindowHandle::from(janela)
+            .update(cx, |_, window, cx| window.draw(cx).clear(cx))?;
+        gasto += comeco.elapsed();
+        // Entrega o quadro à placa, como a janela à mostra faz. Sem isto o Direct3D não destrói
+        // nenhuma das texturas largadas, e a medição gasta gigabytes que o app não gastaria.
+        gpui::AnyWindowHandle::from(janela)
+            .update(cx, |_, window, _| window.render_to_image().map(drop))??;
+        cx.background_executor()
+            .timer(std::time::Duration::from_millis(5))
+            .await;
+    }
+    println!(
+        "{n} quadros de {largura} de largura, {:.2} ms cada",
+        gasto.as_secs_f64() * 1000. / f64::from(n)
+    );
+    Ok(())
+}
+
 /// Escondida, a janela nasce do tamanho que o Windows quiser, e a logo só fica pronta depois do
 /// primeiro desenho. A foto espera as duas coisas.
 #[cfg(feature = "foto")]
@@ -127,6 +166,10 @@ async fn fotografar(
         cx.background_executor()
             .timer(Duration::from_millis(20))
             .await;
+    }
+
+    if let Some(n) = argumento("--quadros").and_then(|n| n.to_str()?.parse().ok()) {
+        passar_quadros(janela, n, cx).await?;
     }
 
     // Pelo AnyWindowHandle: o `update` da própria janela segura a Janela, e desenhar precisa

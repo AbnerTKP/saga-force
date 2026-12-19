@@ -752,6 +752,25 @@ impl Casa {
     }
 }
 
+#[cfg(feature = "foto")]
+impl Casa {
+    pub fn trocar_quadro(
+        &mut self,
+        i: u32,
+        largura: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let altura = largura * 9 / 16;
+        let quadro = call::Quadro {
+            largura,
+            altura,
+            bgra: vec![(i % 251) as u8; (largura * altura * 4) as usize],
+        };
+        self.palco.update(cx, |p, cx| p.trocar(quadro, window, cx));
+    }
+}
+
 /// Azul à esquerda, vermelho à direita, verde embaixo: cor trocada ou imagem virada se vê.
 #[cfg(feature = "foto")]
 fn quadro_de_cores() -> call::Quadro {
