@@ -84,7 +84,7 @@ struct Microfone {
     escuta: Escuta,
     nome: String,
     cru: bool,
-    /// O Windows passou a usar outro microfone, e era o dele que se queria.
+    /// O microfone a usar passou a ser outro: o escolhido voltou, ou o do Windows mudou.
     trocou: Arc<AtomicBool>,
     _aviso: Option<DeviceEventRegistration>,
 }
@@ -93,19 +93,35 @@ impl Microfone {
     fn abrir(id: Option<&str>) -> Result<Self, WasapiError> {
         let todos = DeviceEnumerator::new()?;
         let trocou = Arc::new(AtomicBool::new(false));
-        let (aparelho, aviso) = match escolhido(&todos, id) {
+        // O `id` é o do cpal, que é quem faz a lista dos ajustes.
+        let quero = id.and_then(|id| id.strip_prefix("wasapi:"));
+        let ligado = || ligado(&todos, quero?);
+        let (aparelho, aviso) = match ligado() {
             Some(aparelho) => (aparelho, None),
             None => {
-                let avisado = trocou.clone();
                 let mut avisos = DeviceEventCallbacks::new();
+                if let Some(quero) = quero.map(str::to_owned) {
+                    let avisado = trocou.clone();
+                    avisos.set_device_state_callback(move |qual, estado| {
+                        if voltou(&quero, &qual, &estado) {
+                            avisado.store(true, Ordering::Relaxed);
+                        }
+                    });
+                }
+                let avisado = trocou.clone();
                 avisos.set_default_device_callback(move |lado, papel, _| {
                     if lado == Direction::Capture && papel == Role::Console {
                         avisado.store(true, Ordering::Relaxed);
                     }
                 });
+                let aviso = todos.register_notification_callback(avisos).ok();
+                // O fone que pisca pode ter voltado antes de haver quem avisasse.
+                if ligado().is_some() {
+                    trocou.store(true, Ordering::Relaxed);
+                }
                 (
                     todos.get_default_device_for_role(Direction::Capture, Role::Console)?,
-                    todos.register_notification_callback(avisos).ok(),
+                    aviso,
                 )
             }
         };
@@ -123,10 +139,15 @@ impl Microfone {
     }
 }
 
-/// O escolhido, se estiver ligado. O `id` é o do cpal, que é quem faz a lista dos ajustes.
-fn escolhido(todos: &DeviceEnumerator, id: Option<&str>) -> Option<Device> {
-    let aparelho = todos.get_device(id?.strip_prefix("wasapi:")?).ok()?;
+/// O aparelho, se estiver ligado.
+fn ligado(todos: &DeviceEnumerator, id: &str) -> Option<Device> {
+    let aparelho = todos.get_device(id).ok()?;
     matches!(aparelho.get_state(), Ok(DeviceState::Active)).then_some(aparelho)
+}
+
+/// O que o Windows conta de um aparelho é a volta do que se quer?
+fn voltou(quero: &str, qual: &str, estado: &DeviceState) -> bool {
+    matches!(estado, DeviceState::Active) && qual.eq_ignore_ascii_case(quero)
 }
 
 /// Cru, se o aparelho aceitar; nem todo driver aceita. Ainda não grava nada.
@@ -193,7 +214,7 @@ impl Escuta {
         let (mut bytes, mut som) = (VecDeque::new(), Vec::new());
         while !parar.load(Ordering::Relaxed) {
             if trocou.load(Ordering::Relaxed) {
-                return Err("o microfone do sistema mudou".into());
+                return Err("o microfone a usar mudou".into());
             }
             let _ = self.chegou.wait_for_event(PERGUNTA);
             self.esvaziar(&mut bytes).map_err(|e| e.to_string())?;
@@ -222,6 +243,22 @@ mod testes {
     use super::*;
     use std::{f32::consts::TAU, time::Duration};
     use windows::Win32::Media::Audio::{AUDIO_EFFECT, AUDIO_EFFECT_STATE_ON};
+
+    #[test]
+    fn so_a_volta_do_escolhido_troca_de_microfone() {
+        let fone = "{0.0.1.00000000}.{aaaa}";
+        assert!(voltou(
+            fone,
+            "{0.0.1.00000000}.{AAAA}",
+            &DeviceState::Active
+        ));
+        assert!(!voltou(fone, fone, &DeviceState::Unplugged));
+        assert!(!voltou(
+            fone,
+            "{0.0.1.00000000}.{bbbb}",
+            &DeviceState::Active
+        ));
+    }
 
     /// Só pergunta: o microfone é preparado e nunca começa a gravar.
     #[test]

@@ -1,7 +1,8 @@
 //! A saída de som do app: uma só, aberta enquanto houver o que tocar.
 
 use crate::{
-    Som, aparelhos,
+    Som,
+    aparelhos::{self, SaidaAberta},
     mesa::{Id, Mesa},
 };
 use std::{
@@ -178,7 +179,7 @@ fn cuidar(
     caiu: impl Fn() + Clone + Send + 'static,
 ) {
     let mut escolhido: Option<String> = None;
-    let mut aberta = None;
+    let mut aberta: Option<SaidaAberta> = None;
     let mut parada = 0;
     loop {
         let querendo = !tocador.mesa().vazia();
@@ -198,7 +199,10 @@ fn cuidar(
             Ok(Ordem::Caiu) => aberta = None,
             Err(RecvTimeoutError::Timeout) => {
                 parada = if querendo { 0 } else { parada + 1 };
-                if parada >= FECHA_DEPOIS {
+                let de_reserva = aberta.as_ref().is_some_and(|a| a.de_reserva);
+                let voltou =
+                    || de_reserva && escolhido.as_deref().is_some_and(aparelhos::esta_ligado);
+                if parada >= FECHA_DEPOIS || voltou() {
                     aberta = None;
                 }
             }

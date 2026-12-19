@@ -53,14 +53,23 @@ pub fn saidas() -> Vec<Aparelho> {
     }
 }
 
+/// O aparelho, se estiver ligado.
+fn ligado(sistema: &cpal::Host, id: &str) -> Option<Device> {
+    sistema.device_by_id(&id.parse::<DeviceId>().ok()?)
+}
+
+pub(crate) fn esta_ligado(id: &str) -> bool {
+    ligado(&cpal::default_host(), id).is_some()
+}
+
 /// O escolhido, se estiver ligado; senão, o do sistema.
+#[cfg(not(windows))]
 fn escolher(
     id: Option<&str>,
     do_sistema: impl Fn(&cpal::Host) -> Option<Device>,
 ) -> Option<Device> {
     let sistema = cpal::default_host();
-    id.and_then(|id| id.parse::<DeviceId>().ok())
-        .and_then(|id| sistema.device_by_id(&id))
+    id.and_then(|id| ligado(&sistema, id))
         .or_else(|| do_sistema(&sistema))
 }
 
@@ -72,13 +81,24 @@ fn acabou(erro: &cpal::Error) -> bool {
     )
 }
 
+pub(crate) struct SaidaAberta {
+    _fluxo: Stream,
+    /// O escolhido não está ligado, e toca no do sistema enquanto ele não volta.
+    pub(crate) de_reserva: bool,
+}
+
 /// Abre a saída. `encher` recebe pedaços estéreo a 48 kHz; `caiu` é chamado se o aparelho sumir.
 pub(crate) fn abrir_saida(
     id: Option<&str>,
     mut encher: impl FnMut(&mut [f32]) + Send + 'static,
     caiu: impl Fn() + Send + 'static,
-) -> Result<Stream, String> {
-    let aparelho = escolher(id, |s| s.default_output_device()).ok_or("nenhuma saída de som")?;
+) -> Result<SaidaAberta, String> {
+    let sistema = cpal::default_host();
+    let escolhida = id.and_then(|id| ligado(&sistema, id));
+    let de_reserva = id.is_some() && escolhida.is_none();
+    let aparelho = escolhida
+        .or_else(|| sistema.default_output_device())
+        .ok_or("nenhuma saída de som")?;
     let jeito = StreamConfig {
         channels: CANAIS as u16,
         sample_rate: TAXA,
@@ -97,7 +117,10 @@ pub(crate) fn abrir_saida(
         )
         .map_err(|e| e.to_string())?;
     fluxo.play().map_err(|e| e.to_string())?;
-    Ok(fluxo)
+    Ok(SaidaAberta {
+        _fluxo: fluxo,
+        de_reserva,
+    })
 }
 
 #[cfg(not(windows))]
@@ -223,6 +246,12 @@ impl<F: FnMut(&[f32; BLOCO])> EmBlocos<F> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn aparelho_que_nao_existe_nao_esta_ligado() {
+        assert!(!esta_ligado("wasapi:{0.0.0.00000000}.{nenhum}"));
+        assert!(!esta_ligado("isto não é um aparelho"));
+    }
 
     #[test]
     fn o_microfone_sai_em_blocos_iguais_venha_como_vier() {
