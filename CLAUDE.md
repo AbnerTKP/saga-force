@@ -18,21 +18,19 @@ https://claude.ai/artifact/ETCrw9MG74F7rB3fobrcZQ.
   fica pronto antes da troca.
 - **O tema é o Brasa** (`crates/nucleo/src/tema.rs`), com a logo vermelha e a caixa de novidades.
 
-A confirmar com o dono: que ninguém digite a senha de novo na troca. O FORCE leria o login e os
-ajustes `cantinho.*` que a Saga guardou naquele computador.
+A confirmar com o dono: que ninguém digite a senha de novo na troca. Está pronto assim, com o FORCE
+lendo o login e os ajustes `cantinho.*` que a Saga guardou naquele computador.
 
 ## As fases
 
-0. Esqueleto: a janela abrindo e os testes rodando. Feito em 18/12/2026.
-1. **Está aqui.** A primeira call: uma janela no Windows, com alguém na Saga do outro lado. Passa se a voz vai e
-   volta sem eco, a live da Saga aparece em 1080p, a tela sai com som sem devolver a voz dos outros,
-   e o tamanho, a memória e o processador ficam medidos ao lado da Saga. **Se não passar, o caminho
-   muda para o Tauri antes de qualquer tela refeita.**
-2. O dia a dia: salas, chat, anexos, conversas privadas, perfis, cargos, avisos.
-3. A live inteira: câmera, palco, overlay, soundboard, bot de música, "Jogando…".
-4. O servidor em Rust, lendo o mesmo banco.
-5. Ensaio da troca, com uma cópia do banco, no Windows, no Mac e no Linux.
-6. O dia da troca.
+O esqueleto, a primeira call, o dia a dia, a live inteira, o servidor em Rust e o ensaio da troca estão
+escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
+
+- **Uma call de verdade, com gente dos dois lados.** Nada de som, microfone, câmera ou live foi
+  confirmado por uma pessoa, e a regra do dono continua valendo: se a voz não for e voltar sem eco e a
+  live não aparecer em 1080p, o caminho muda antes da troca.
+- **O Mac e o Linux com alguém na frente.** Eles compilam no GitHub e ninguém os abriu.
+- **O dia da troca**, que tem roteiro em `docs/dia-da-troca.md` e só começa com o sim do dono.
 
 ## Como a call está montada
 
@@ -81,7 +79,28 @@ de hoje fala com ele sem saber da troca.
 - **Onde o Node respondia 500 por tropeçar no tipo de um campo, aqui é 400 com motivo.** Fora isso,
   diferença entre os dois é defeito daqui. Quem acha é `compat/`: os testes HTTP da Saga contra este
   binário, e o `lado-a-lado.test.mjs`, que passa o mesmo roteiro nos dois e compara cada resposta.
-- **Nunca se compila na VPS.** O `Dockerfile` só embala um binário de Linux já pronto.
+- **Nunca se compila na VPS.** O `Dockerfile` só embala um binário de Linux já pronto, feito no GitHub.
+- **O servidor novo mora em outra pasta da VPS (`/root/saga-force`) e usa os dados da Saga onde eles
+  estão.** O LiveKit e o Caddy continuam no compose dela: é por isso que a troca não derruba call.
+
+## Como o app se instala e se atualiza
+
+- **O instalador é nosso** (`crates/instalador`), com o app comprimido dentro. Vale para a primeira vez,
+  para cada versão e para quem vem da Saga, que o chama como chamava o dela (`/S --force-run --updated`).
+  Instala só para a conta de quem usa, e por isso nunca pede senha de administrador.
+- **Um programa aberto não se apaga, mas muda de nome.** É assim que a versão nova entra com o app ainda
+  na tela, e o velho sai na próxima.
+- **Quem entrega as versões é o servidor** (`/atualizacao`), porque este repositório é privado. O app
+  confere tamanho e soma. Não há assinatura além disso e do HTTPS, como na Saga.
+- **Uma versão que não pega é tentada uma vez só.** O número dela fica escrito antes de chamar o
+  instalador; se o app voltar o mesmo, ele entra e só avisa. Sem isso, um instalador com defeito abriria e
+  fecharia o app de todo mundo para sempre.
+- **A Saga antiga sai do computador quando o FORCE já entrou na conta e o servidor responde
+  `/atualizacao`**, que só o novo conhece. Antes disso ela é a garantia de alguém conseguir conversar.
+- **O login herdado vale só enquanto não existe `ajustes.json`.** Quem sai da conta no FORCE não volta a
+  entrar pela sessão que a Saga deixou.
+- **`Lugar::de_ensaio` põe tudo numa pasta e num canto do registro que o Windows não olha.** Teste de
+  instalação usa isso, e nunca as pastas do dono.
 
 ## Como trabalhamos
 

@@ -3,8 +3,9 @@
 O app novo da Saga, em Rust, sem navegador dentro. Ele vai substituir a Saga (Legacy) num dia só,
 com as contas e as mensagens levadas junto. Até lá, a Saga continua como está, no repositório dela.
 
-Hoje ele entra com a conta da Saga, mostra as salas de voz e faz a call com quem está na Saga: voz,
-assistir à live e transmitir a tela com o som do computador. O plano está no `CLAUDE.md`.
+Ele faz o que a Saga faz, menos os jogos: salas, chat, conversas privadas, perfis e cargos, call com
+câmera, live, soundboard e bot de música. O que falta provar está no `CLAUDE.md`, e a troca tem roteiro em
+`docs/dia-da-troca.md`.
 
 ## Rodar
 
@@ -71,12 +72,33 @@ instala, não.
 A primeira compilação passa por centenas de pacotes e baixa o WebRTC pronto. Num computador com pouca memória livre,
 `cargo run -j 1` compila um por vez.
 
+## Empacotar
+
+```bash
+ferramentas/empacotar.sh
+```
+
+Faz o instalador do Windows em `pacote/<versão>/`, na versão que está no `Cargo.toml`. O AppImage e o
+`.dmg` saem do GitHub (`.github/workflows/sistemas.yml`), porque cada um só se faz no próprio sistema.
+Cada compilação de lá deixa o registro num ramo:
+
+```bash
+git fetch origin ci/linux && git show FETCH_HEAD:registro.txt
+```
+
+Publicar é outra coisa, e chega a todo mundo: `ferramentas/publicar-servidor.sh` e
+`ferramentas/publicar-app.sh`, com o roteiro em `docs/dia-da-troca.md`.
+
 ## Pastas
 
 ```
-crates/nucleo/    o que não precisa de tela, som nem rede: regra, protocolo e tema
-crates/servidor/  a conversa com o servidor da Saga
-crates/central/   o servidor do FORCE, que vai tomar o lugar do da Saga
-crates/call/      a call: LiveKit, microfone, captura da tela e som do computador
-crates/app/       a janela (GPUI)
+crates/nucleo/      o que não precisa de tela, som nem rede: regra, protocolo e tema
+crates/servidor/    a conversa do app com o servidor
+crates/central/     o servidor do FORCE, que vai tomar o lugar do da Saga
+crates/call/        a call: LiveKit, microfone, captura da tela e som do computador
+crates/som/         os aparelhos de som, o filtro de ruído, a mistura e os decodificadores
+crates/musica/      o bot de música, pelo yt-dlp
+crates/app/         a janela (GPUI)
+crates/instalador/  como o app entra num Windows, se troca e sai
+ferramentas/        empacotar, publicar e ensaiar a troca
 ```
