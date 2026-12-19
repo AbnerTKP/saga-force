@@ -77,15 +77,25 @@ passo('conferir não muda quem atende');
 script('publicar-servidor.sh', '--conferir');
 assert.equal(await quemAtende(), 404, 'quem atende ainda é a Saga');
 
-passo('um servidor quebrado não chega a entrar no ar');
 const binario = join(raiz, 'pacote/servidor/saga-central');
 const bom = join(t, 'saga-central');
 copyFileSync(binario, bom);
-copyFileSync('/bin/false', binario);
-const quebrado = spawnSync('bash', [join(raiz, 'ferramentas/publicar-servidor.sh')], { cwd: raiz, env: ambiente, encoding: 'utf8' });
-copyFileSync(bom, binario);
-assert.notEqual(quebrado.status, 0, quebrado.stdout);
-assert.ok((await fetch(`${base}/health`)).ok, 'a Saga continua no ar');
+const comDefeito = (texto) => {
+  writeFileSync(binario, `#!/bin/sh\n${texto}\n`);
+  const r = spawnSync('bash', [join(raiz, 'ferramentas/publicar-servidor.sh')], { cwd: raiz, env: ambiente, encoding: 'utf8' });
+  copyFileSync(bom, binario);
+  console.log(r.stderr.trim().split('\n').at(-1));
+  assert.notEqual(r.status, 0, r.stdout);
+};
+const NAO_ABRE_O_BANCO = 'exit 1';
+const MORRE_AO_SUBIR = '[ "$1" = conferir-banco ] || exit 1';
+
+passo('um servidor quebrado não tira a Saga do ar');
+comDefeito(NAO_ABRE_O_BANCO);
+assert.equal(await quemAtende(), 404, 'a Saga nem parou');
+comDefeito(MORRE_AO_SUBIR);
+assert.equal(await quemAtende(), 404, 'a Saga voltou sozinha');
+assert.deepEqual(await retrato(), naSagaDeHoje);
 
 passo('a troca');
 const fora = await semAtender(() => script('publicar-servidor.sh'));
@@ -103,9 +113,17 @@ assert.equal(await quemAtende(), 404, 'quem atende é a Saga');
 assert.deepEqual(await retrato(), depoisDaTroca, 'o que se escreveu no servidor novo continua lá');
 await pedir('/entrar', { corpo: { apelido: 'caio', senha } });
 
-passo('a troca outra vez, e a primeira versão do app');
+passo('a troca outra vez, e um servidor quebrado por cima do novo');
 script('publicar-servidor.sh');
 assert.deepEqual(await retrato(), depoisDaTroca);
+// Só conferido, o quebrado já é a última imagem construída, e não pode ser ele a "de antes".
+writeFileSync(binario, `#!/bin/sh\n${MORRE_AO_SUBIR}\n`);
+script('publicar-servidor.sh', '--conferir');
+comDefeito(MORRE_AO_SUBIR);
+assert.equal(await quemAtende(), 200, 'o servidor de antes voltou sozinho');
+assert.deepEqual(await retrato(), depoisDaTroca);
+
+passo('a primeira versão do app');
 const pacote = join(raiz, 'pacote/9.9.9');
 mkdirSync(pacote, { recursive: true });
 const instalador = Buffer.from('um instalador de mentira '.repeat(5000));

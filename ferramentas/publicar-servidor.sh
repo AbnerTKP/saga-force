@@ -34,7 +34,7 @@ fi
 
 echo "=== 1. O que vai ==="
 [ -f "$binario" ] || parar "falta $binario: baixe do GitHub (Actions, sistemas, servidor)"
-[ "$(head -c 4 "$binario" | tail -c 3)" = ELF ] || parar "$binario não é um programa de Linux"
+[ "$VPS" = aqui ] || [ "$(head -c 4 "$binario" | tail -c 3)" = ELF ] || parar "$binario não é um programa de Linux"
 ok "$(du -h "$binario" | cut -f1) de programa"
 
 echo "=== 2. Como está o servidor ==="
@@ -44,8 +44,10 @@ la "test -f '$DA_SAGA/.env' && test -f '$DA_SAGA/dados/cantinho.db'" || erro "n�
 
 echo "=== 3. Construindo a imagem ==="
 la "mkdir -p '$DO_FORCE'"
-# A de antes fica guardada: se a nova não responder, é ela que volta.
-la "docker image inspect saga-force-token >/dev/null 2>&1 && docker tag saga-force-token saga-force-token:antes || true"
+# A que está no ar fica guardada: se a nova não responder, é ela que volta. Pergunta-se ao contêiner, porque
+# a última construída pode ser só de um `--conferir`.
+no_ar=$(la "docker ps -q --filter label=com.docker.compose.project=saga-force --filter label=com.docker.compose.oneoff=False")
+[ -z "$no_ar" ] || la "docker tag \$(docker inspect -f '{{.Image}}' $no_ar) saga-force-token:antes"
 mandar crates/central/docker-compose.yml "$DO_FORCE/docker-compose.yml"
 mandar crates/central/Dockerfile "$DO_FORCE/Dockerfile"
 mandar "$binario" "$DO_FORCE/saga-central"
