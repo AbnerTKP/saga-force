@@ -225,7 +225,10 @@ impl Voz {
                     Some(_) => "o escolhido",
                     None => "o do sistema",
                 };
-                diario::anotar(format!("microfone aberto: {qual}"));
+                let filtros = if captura.cru { "sem" } else { "com" };
+                diario::anotar(format!(
+                    "microfone aberto: {qual}, {filtros} os filtros do sistema"
+                ));
                 self.captura = Some(captura);
                 self.tentativas = 0;
                 let retorno = self.eu.clone();

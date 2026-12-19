@@ -1,5 +1,8 @@
 //! Os microfones e as saídas do computador.
 
+#[cfg(windows)]
+mod windows;
+
 use crate::{BLOCO, CANAIS, TAXA, reamostra::Reamostra};
 use cpal::{
     BufferSize, Device, DeviceId, ErrorKind, Stream, StreamConfig,
@@ -97,15 +100,42 @@ pub(crate) fn abrir_saida(
     Ok(fluxo)
 }
 
+#[cfg(not(windows))]
+type Fluxo = Stream;
+#[cfg(windows)]
+type Fluxo = windows::Fluxo;
+
 /// Um microfone aberto. Largá-lo o fecha.
 pub struct Captura {
-    _fluxo: Stream,
+    _fluxo: Fluxo,
     /// O nome do aparelho que abriu, que pode não ser o pedido.
     pub nome: String,
+    /// O som vem sem os filtros que o sistema põe no caminho.
+    pub cru: bool,
 }
 
 impl Captura {
     /// `entregar` recebe um canal só, dez milissegundos por vez.
+    #[cfg(windows)]
+    pub fn abrir(
+        id: Option<&str>,
+        entregar: impl FnMut(&[f32; BLOCO]) + Send + 'static,
+        caiu: impl Fn(String) + Send + 'static,
+    ) -> Result<Self, String> {
+        let montar = |taxa, canais| {
+            let mut blocos = EmBlocos::novo(taxa, canais, entregar);
+            move |som: &[f32]| blocos.chegou(som)
+        };
+        let aberto = windows::abrir(id, montar, caiu)?;
+        Ok(Self {
+            _fluxo: aberto.fluxo,
+            nome: aberto.nome,
+            cru: aberto.cru,
+        })
+    }
+
+    /// `entregar` recebe um canal só, dez milissegundos por vez.
+    #[cfg(not(windows))]
     pub fn abrir(
         id: Option<&str>,
         entregar: impl FnMut(&[f32; BLOCO]) + Send + 'static,
@@ -142,6 +172,7 @@ impl Captura {
         Ok(Self {
             _fluxo: fluxo,
             nome,
+            cru: false,
         })
     }
 }

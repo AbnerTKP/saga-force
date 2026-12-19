@@ -49,6 +49,12 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
 - **O eco da live tem duas defesas diferentes.** No microfone, é o cancelamento do WebRTC, a quem
   contamos tudo o que sai no alto-falante (`microfone.rs`). No som do computador, é a captura por processo
   do Windows deixando de fora a nossa árvore, e no Mac o próprio sistema (`som_do_pc.rs`).
+- **No Windows, o microfone é pedido cru** (`crates/som/src/aparelhos/windows.rs`). Sem pedir, o som já
+  chega passado pelo redutor de ruído e pelo cancelamento de eco do fabricante, e com os nossos por cima a
+  voz sai abafada: foi o que um amigo ouviu em 19/12/2026, na primeira call de verdade, com a Saga limpa
+  no mesmo microfone. O Chromium pede cru, e o cpal não sabe pedir, então quem abre somos nós. O
+  registro diz se abriu com ou sem os filtros. Não se diz ao Windows que é uma conversa: pela
+  documentação, ele baixaria o volume do jogo.
 - **O som que sai é de uma mesa nossa** (`crates/som/src/mesa.rs`), porque o SDK só sabe calar uma faixa:
   sem ela não haveria volume por pessoa.
 - **Quem cai volta sozinho, sem limite de tentativas** (`chamada.rs`): a cada 3 s no começo, a cada 30 s
