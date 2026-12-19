@@ -77,21 +77,7 @@ impl Microfone {
     ) -> std::io::Result<Self> {
         let (ordens, recebidas) = mpsc::channel();
         let este = Self(ordens);
-        let mut voz = Voz {
-            eu: este.0.clone(),
-            saida,
-            noticias,
-            medida,
-            ajustes: AjustesDoMicrofone::default(),
-            para: None,
-            falando: true,
-            medindo: false,
-            captura: None,
-            geracao: 0,
-            tentativas: 0,
-            de_novo: None,
-            tratamento: None,
-        };
+        let mut voz = Voz::nova(este.0.clone(), saida, noticias, medida);
         std::thread::Builder::new()
             .name("microfone".into())
             .spawn(move || voz.rodar(&recebidas))?;
@@ -138,11 +124,36 @@ struct Voz {
     /// Um aviso atrasado da captura de antes não pode derrubar a de agora.
     geracao: u32,
     tentativas: usize,
+    ja_abriu: bool,
     de_novo: Option<Instant>,
     tratamento: Option<Tratamento>,
 }
 
 impl Voz {
+    fn nova(
+        eu: mpsc::Sender<Ordem>,
+        saida: Saida,
+        noticias: tokio_mpsc::UnboundedSender<Noticia>,
+        medida: watch::Sender<Option<Medida>>,
+    ) -> Self {
+        Self {
+            eu,
+            saida,
+            noticias,
+            medida,
+            ajustes: AjustesDoMicrofone::default(),
+            para: None,
+            falando: true,
+            medindo: false,
+            captura: None,
+            geracao: 0,
+            tentativas: 0,
+            ja_abriu: false,
+            de_novo: None,
+            tratamento: None,
+        }
+    }
+
     fn rodar(&mut self, ordens: &mpsc::Receiver<Ordem>) {
         loop {
             let ordem = match self.de_novo {
@@ -231,6 +242,7 @@ impl Voz {
                 ));
                 self.captura = Some(captura);
                 self.tentativas = 0;
+                self.ja_abriu = true;
                 let retorno = self.eu.clone();
                 self.saida.escutar(Some(Box::new(move |som| {
                     let _ = retorno.send(Ordem::Retorno(som.to_vec()));
@@ -246,8 +258,9 @@ impl Voz {
             diario::anotar(format!("microfone: {erro}"));
         }
         let espera = DE_NOVO[self.tentativas.min(DE_NOVO.len() - 1)];
-        // Um fone que pisca volta antes disto, e ninguém precisa saber.
-        if self.tentativas == DE_NOVO.len() - 1 || self.geracao == 1 {
+        // Um fone que pisca volta antes da última, e ninguém precisa saber.
+        let de_primeira = self.tentativas == 0 && !self.ja_abriu;
+        if self.tentativas == DE_NOVO.len() - 1 || de_primeira {
             let _ = self.noticias.send(Noticia::NaoAbre(erro));
         }
         self.tentativas += 1;
@@ -406,6 +419,21 @@ mod testes {
         }
         println!("eco: de {entrou:.1} para {saiu:.1} dB");
         assert!(saiu < entrou - 20., "de {entrou} para {saiu}");
+    }
+
+    #[test]
+    fn o_microfone_que_pisca_nao_vira_erro_na_tela() {
+        let avisos = |ja_abriu, falhas| {
+            let (eu, _) = mpsc::channel();
+            let (noticias, mut recebidas) = tokio_mpsc::unbounded_channel();
+            let mut voz = Voz::nova(eu, Saida::muda(), noticias, watch::channel(None).0);
+            voz.ja_abriu = ja_abriu;
+            (0..falhas).for_each(|_| voz.falhou("sumiu".into()));
+            std::iter::from_fn(|| recebidas.try_recv().ok()).count()
+        };
+        assert_eq!(avisos(false, 1), 1, "o que nunca abriu se diz logo");
+        assert_eq!(avisos(true, DE_NOVO.len() - 1), 0);
+        assert_eq!(avisos(true, DE_NOVO.len()), 1, "o que não volta se diz");
     }
 
     #[test]
