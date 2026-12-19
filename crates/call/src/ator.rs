@@ -3,7 +3,12 @@
 //! guardado em dois lugares para depois discordar.
 
 use crate::{
-    Aparelhos, Comando, Estado, Fonte, Pessoa, Quadro, Situacao, Vitrine, som_do_pc, tela,
+    Aparelhos, Cameras, Comando, Estado, Fonte, Medida, Pessoa, Quadro, Situacao, Vitrine, camera,
+    conexao,
+    microfone::{Microfone, Noticia},
+    som_do_pc,
+    soundboard::Soundboard,
+    tela,
 };
 use futures_util::StreamExt;
 use livekit::{
@@ -12,9 +17,10 @@ use livekit::{
     prelude::*,
     webrtc::{
         audio_source::native::NativeAudioSource,
+        audio_stream::native::NativeAudioStream,
         prelude::{
-            AudioFrame, AudioSourceOptions, RtcVideoSource, VideoBuffer, VideoFormatType,
-            VideoResolution,
+            AudioFrame, AudioSourceOptions, I420Buffer, RtcVideoSource, VideoBuffer,
+            VideoFormatType, VideoResolution,
         },
         video_frame::native::VideoFrameBufferExt,
         video_source::native::NativeVideoSource,
@@ -23,9 +29,12 @@ use livekit::{
 };
 use nucleo::{
     audivel::{self, Som},
-    protocolo::{ASSISTINDO, SURDO, TOCA_MUSICA},
+    conexao::Conexao,
+    protocolo::{ASSISTINDO, FAIXA_DE_MUSICA, SURDO, TOCA_MUSICA},
     qualidade::Qualidade,
+    som::Volumes,
 };
+use som::{CANAIS, Saida, TAXA};
 use std::{
     collections::{HashMap, HashSet},
     sync::{
@@ -41,122 +50,195 @@ use tokio::{
 
 type Entrada = Result<(Room, mpsc::UnboundedReceiver<RoomEvent>), String>;
 
+/// A tela ou a câmera indo para a call.
 struct Transmissao {
     parar: Arc<AtomicBool>,
     faixas: Vec<TrackSid>,
 }
 
+impl Transmissao {
+    fn acabou(&self) -> bool {
+        self.parar.load(Ordering::Relaxed)
+    }
+}
+
+impl Drop for Transmissao {
+    fn drop(&mut self) {
+        self.parar.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Uma tarefa que acaba junto com quem a tem.
+struct Tarefa(JoinHandle<()>);
+
+impl Drop for Tarefa {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// O som de alguém chegando, já na mesa.
+struct Ouvindo {
+    fonte: Arc<som::Fonte>,
+    _tarefa: Tarefa,
+}
+
+/// A câmera de alguém chegando, e o tamanho em que pedi que viesse.
+struct Vendo {
+    vitrine: Arc<Vitrine>,
+    pedido: (u32, u32),
+    _tarefa: Tarefa,
+}
+
 struct SalaAberta {
     room: Room,
-    /// O microfone e a saída do computador. Largar isto solta os aparelhos.
-    _aparelhos: Option<PlatformAudio>,
     voz: Option<LocalTrackPublication>,
-    tom: Option<JoinHandle<()>>,
+    _tom: Option<Tarefa>,
     tela: Option<Transmissao>,
+    camera: Option<Transmissao>,
+    soundboard: Option<Soundboard>,
+    ouvindo: HashMap<TrackSid, Ouvindo>,
+    cameras: HashMap<TrackSid, Vendo>,
     assistindo: Option<String>,
     /// O que os outros já sabem de mim: a quem assisto e se estou sem fone.
     anunciado: Option<(Option<String>, bool)>,
-    video: Option<(TrackSid, JoinHandle<()>)>,
+    video: Option<(TrackSid, Tarefa)>,
     falando: HashSet<String>,
+    conexao: Option<Tarefa>,
 }
 
-struct Ator {
-    aparelhos: Aparelhos,
+/// Por onde a call conta o que se passa.
+pub(crate) struct Contam {
+    pub avisa: watch::Sender<Estado>,
+    pub mede: watch::Sender<Option<Medida>>,
+    pub le: watch::Sender<Conexao>,
+}
+
+pub(crate) struct Ator {
+    /// `None` nos testes, que mandam um tom no lugar da voz.
+    aparelho: Option<Microfone>,
+    saida: Saida,
     avisa: watch::Sender<Estado>,
+    le: watch::Sender<Conexao>,
     vitrine: Arc<Vitrine>,
+    mostram: Cameras,
+    noticias: mpsc::UnboundedReceiver<Noticia>,
+    /// Vai junto com cada som solto, para ele dizer quando acabou.
+    conta: mpsc::UnboundedSender<Noticia>,
+    volumes: Volumes,
     sala: Option<SalaAberta>,
     situacao: Situacao,
     microfone: bool,
+    sem_microfone: Option<String>,
     surdo: bool,
     aviso: Option<String>,
     caiu: bool,
 }
 
-pub(crate) async fn rodar(
-    aparelhos: Aparelhos,
-    mut comandos: mpsc::UnboundedReceiver<Comando>,
-    avisa: watch::Sender<Estado>,
-    vitrine: Arc<Vitrine>,
-) {
-    let mut ator = Ator {
-        aparelhos,
-        avisa,
-        vitrine,
-        sala: None,
-        situacao: Situacao::Fora,
-        microfone: true,
-        surdo: false,
-        aviso: None,
-        caiu: false,
-    };
-    let mut eventos: Option<mpsc::UnboundedReceiver<RoomEvent>> = None;
-    let mut entrando: Option<JoinHandle<Entrada>> = None;
-    // A captura acaba sozinha quando a janela transmitida fecha, e quem percebe é este relógio.
-    let mut relogio = tokio::time::interval(Duration::from_millis(500));
-
-    loop {
-        tokio::select! {
-            comando = comandos.recv() => match comando {
-                None => break,
-                Some(Comando::Entrar { url, token }) => {
-                    if let Some(antes) = entrando.take() { antes.abort(); }
-                    eventos = None;
-                    ator.fechar().await;
-                    ator.situacao = Situacao::Entrando;
-                    ator.aviso = None;
-                    ator.caiu = false;
-                    entrando = Some(tokio::spawn(conectar(url, token)));
-                }
-                Some(Comando::Sair) => {
-                    if let Some(antes) = entrando.take() { antes.abort(); }
-                    eventos = None;
-                    ator.fechar().await;
-                    ator.caiu = false;
-                }
-                Some(outro) => ator.obedecer(outro).await,
-            },
-            entrou = async { entrando.as_mut().expect("só com alguém entrando").await }, if entrando.is_some() => {
-                entrando = None;
-                match entrou.unwrap_or_else(|_| Err("erro interno".into())) {
-                    Ok((room, recebidos)) => {
-                        eventos = Some(recebidos);
-                        ator.abrir(room).await;
-                    }
-                    Err(erro) => {
-                        ator.situacao = Situacao::Fora;
-                        ator.aviso = Some(format!("Não consegui entrar na call: {erro}"));
-                    }
-                }
-            },
-            evento = async { eventos.as_mut().expect("só com a sala aberta").recv().await }, if eventos.is_some() => {
-                let acabou = match evento {
-                    Some(evento) => ator.ouvir(evento),
-                    None => Some(DisconnectReason::UnknownReason),
-                };
-                if let Some(motivo) = acabou {
-                    eventos = None;
-                    ator.fechar().await;
-                    ator.caiu = ninguem_pediu(motivo);
-                    ator.aviso = por_que_acabou(motivo).map(Into::into);
-                }
-            },
-            _ = relogio.tick(), if ator.sala.as_ref().is_some_and(|s| s.tela.is_some()) => {
-                let acabou = ator.sala.as_ref()
-                    .and_then(|s| s.tela.as_ref())
-                    .is_some_and(|t| t.parar.load(Ordering::Relaxed));
-                if !acabou { continue; }
-                ator.parar_de_transmitir().await;
-                ator.aviso = Some("A janela que você transmitia fechou.".into());
-            },
+impl Ator {
+    pub(crate) fn novo(
+        aparelhos: Aparelhos,
+        Contam { avisa, mede, le }: Contam,
+        vitrine: Arc<Vitrine>,
+        mostram: Cameras,
+    ) -> Self {
+        let (conta, noticias) = mpsc::unbounded_channel();
+        let (aparelho, saida) = match aparelhos {
+            Aparelhos::DoComputador(saida) => {
+                let microfone = Microfone::novo(saida.clone(), conta.clone(), mede);
+                (microfone.ok(), saida)
+            }
+            Aparelhos::DeMentira => (None, Saida::muda()),
+        };
+        Self {
+            aparelho,
+            saida,
+            avisa,
+            le,
+            vitrine,
+            mostram,
+            noticias,
+            conta,
+            volumes: Volumes::default(),
+            sala: None,
+            situacao: Situacao::Fora,
+            microfone: true,
+            sem_microfone: None,
+            surdo: false,
+            aviso: None,
+            caiu: false,
         }
-        ator.acertar();
-        ator.contar();
-        ator.anunciar().await;
     }
-    if let Some(antes) = entrando {
-        antes.abort();
+
+    pub(crate) async fn rodar(self, mut comandos: mpsc::UnboundedReceiver<Comando>) {
+        let mut ator = self;
+        let mut eventos: Option<mpsc::UnboundedReceiver<RoomEvent>> = None;
+        let mut entrando: Option<JoinHandle<Entrada>> = None;
+        // A captura acaba sozinha quando a janela transmitida fecha ou a câmera some, e o tamanho de um
+        // quadro muda sem evento nenhum: quem percebe é este relógio.
+        let mut relogio = tokio::time::interval(Duration::from_millis(500));
+
+        loop {
+            tokio::select! {
+                comando = comandos.recv() => match comando {
+                    None => break,
+                    Some(Comando::Entrar { url, token }) => {
+                        if let Some(antes) = entrando.take() { antes.abort(); }
+                        eventos = None;
+                        ator.fechar().await;
+                        ator.situacao = Situacao::Entrando;
+                        ator.aviso = None;
+                        ator.caiu = false;
+                        entrando = Some(tokio::spawn(conectar(url, token)));
+                    }
+                    Some(Comando::Sair) => {
+                        if let Some(antes) = entrando.take() { antes.abort(); }
+                        eventos = None;
+                        ator.fechar().await;
+                        ator.caiu = false;
+                    }
+                    Some(outro) => ator.obedecer(outro).await,
+                },
+                entrou = async { entrando.as_mut().expect("só com alguém entrando").await }, if entrando.is_some() => {
+                    entrando = None;
+                    match entrou.unwrap_or_else(|_| Err("erro interno".into())) {
+                        Ok((room, recebidos)) => {
+                            eventos = Some(recebidos);
+                            ator.abrir(room).await;
+                        }
+                        Err(erro) => {
+                            ator.situacao = Situacao::Fora;
+                            ator.aviso = Some(format!("Não consegui entrar na call: {erro}"));
+                        }
+                    }
+                },
+                evento = async { eventos.as_mut().expect("só com a sala aberta").recv().await }, if eventos.is_some() => {
+                    let acabou = match evento {
+                        Some(evento) => ator.ouvir(evento),
+                        None => Some(DisconnectReason::UnknownReason),
+                    };
+                    if let Some(motivo) = acabou {
+                        eventos = None;
+                        ator.fechar().await;
+                        ator.caiu = ninguem_pediu(motivo);
+                        ator.aviso = por_que_acabou(motivo).map(Into::into);
+                    }
+                },
+                Some(noticia) = ator.noticias.recv() => ator.saber(noticia).await,
+                _ = relogio.tick(), if ator.sala.is_some() => ator.conferir_transmissoes().await,
+            }
+            ator.acertar();
+            ator.contar();
+            ator.anunciar().await;
+        }
+        if let Some(antes) = entrando {
+            antes.abort();
+        }
+        ator.fechar().await;
+        if let Some(microfone) = &ator.aparelho {
+            microfone.encerrar();
+        }
     }
-    ator.fechar().await;
 }
 
 async fn conectar(url: String, token: String) -> Entrada {
@@ -172,48 +254,116 @@ async fn conectar(url: String, token: String) -> Entrada {
 impl Ator {
     async fn abrir(&mut self, room: Room) {
         self.situacao = Situacao::Dentro;
+        let voz = NativeAudioSource::new(som_cru(), TAXA, 1, 0);
+        let tom = match &self.aparelho {
+            Some(microfone) => {
+                microfone.para(Some(voz.clone()));
+                None
+            }
+            None => Some(Tarefa(tokio::spawn(tocar_tom(voz.clone())))),
+        };
         let mut sala = SalaAberta {
             room,
-            _aparelhos: None,
             voz: None,
-            tom: None,
+            _tom: tom,
             tela: None,
+            camera: None,
+            soundboard: None,
+            ouvindo: HashMap::new(),
+            cameras: HashMap::new(),
             assistindo: None,
             anunciado: None,
             video: None,
             falando: HashSet::new(),
+            conexao: None,
         };
-        if let Err(erro) = sala
-            .abrir_microfone(self.aparelhos, self.microfone && !self.surdo)
-            .await
-        {
-            self.aviso = Some(format!("Você está na call, mas sem microfone: {erro}"));
+        match sala.publicar_voz(voz, self.microfone && !self.surdo).await {
+            Ok(faixa) => {
+                let eu = sala.room.local_participant();
+                let acompanha = conexao::acompanhar(faixa, eu, self.le.clone());
+                sala.conexao = Some(Tarefa(tokio::spawn(acompanha)));
+            }
+            Err(erro) => {
+                self.aviso = Some(format!("Você está na call, mas sem microfone: {erro}"));
+            }
         }
         self.sala = Some(sala);
     }
 
     async fn fechar(&mut self) {
         self.situacao = Situacao::Fora;
-        self.vitrine.esvaziar();
-        let Some(mut sala) = self.sala.take() else {
+        if let Some(microfone) = &self.aparelho {
+            microfone.para(None);
+        }
+        self.sem_microfone = None;
+        // O resto da sala é largado aqui, antes da despedida: ninguém continua ouvindo nem sendo
+        // visto por causa de uma rede que não responde.
+        let Some(SalaAberta { room, .. }) = self.sala.take() else {
             return;
         };
-        if let Some(tela) = sala.tela.take() {
-            tela.parar.store(true, Ordering::Relaxed);
-        }
-        if let Some((_, tarefa)) = sala.video.take() {
-            tarefa.abort();
-        }
-        if let Some(tom) = sala.tom.take() {
-            tom.abort();
-        }
-        // Sem rede, a despedida não chega: não dá para prender quem quer sair por causa dela.
-        let _ = tokio::time::timeout(Duration::from_secs(3), sala.room.close()).await;
         self.vitrine.esvaziar();
+        self.mostram.esvaziar();
+        self.le.send_replace(Conexao::default());
+        // Sem rede, a despedida não chega: não dá para prender quem quer sair por causa dela.
+        let _ = tokio::time::timeout(Duration::from_secs(3), room.close()).await;
+    }
+
+    /// O que os aparelhos contam por conta própria.
+    async fn saber(&mut self, noticia: Noticia) {
+        match noticia {
+            Noticia::Abriu => self.sem_microfone = None,
+            Noticia::NaoAbre(erro) => self.sem_microfone = Some(erro),
+            Noticia::SomAcabou(vez) => {
+                if let Some(soundboard) = self.sala.as_mut().and_then(|s| s.soundboard.as_mut()) {
+                    soundboard.acabou(vez);
+                }
+            }
+            Noticia::Camera { destino, abriu } => {
+                let Some(sala) = &mut self.sala else { return };
+                let Some(minha) = &mut sala.camera else {
+                    return;
+                };
+                // A resposta de uma câmera que já desliguei não mexe na de agora.
+                if !Arc::ptr_eq(&minha.parar, &destino.parar) {
+                    return;
+                }
+                let publicou = match abriu {
+                    Ok(()) => publicar_camera(&sala.room.local_participant(), destino.video).await,
+                    Err(erro) => Err(erro),
+                };
+                match publicou {
+                    Ok(sid) => minha.faixas.push(sid),
+                    Err(erro) => {
+                        sala.camera = None;
+                        self.aviso = Some(format!("Não consegui abrir a câmera: {erro}"));
+                    }
+                }
+            }
+        }
+    }
+
+    async fn conferir_transmissoes(&mut self) {
+        let Some(sala) = &self.sala else { return };
+        let acabou = |t: &Option<Transmissao>| t.as_ref().is_some_and(Transmissao::acabou);
+        let (tela, camera) = (acabou(&sala.tela), acabou(&sala.camera));
+        if tela {
+            self.parar_de_transmitir().await;
+            self.aviso = Some("A janela que você transmitia fechou.".into());
+        }
+        if camera {
+            self.desligar_camera().await;
+            self.aviso = Some("A câmera parou de responder.".into());
+        }
     }
 
     async fn obedecer(&mut self, comando: Comando) {
-        self.aviso = None;
+        // Mexer numa régua não é responder ao que deu errado.
+        if !matches!(
+            comando,
+            Comando::Volumes(_) | Comando::AjustarMicrofone(_) | Comando::MedirMicrofone(_)
+        ) {
+            self.aviso = None;
+        }
         match comando {
             Comando::Microfone(aberto) => {
                 self.microfone = aberto;
@@ -236,16 +386,69 @@ impl Ator {
                 self.aviso = sala.transmitir(fonte, qualidade, som).await.err();
             }
             Comando::PararDeTransmitir => self.parar_de_transmitir().await,
+            Comando::Camera(qual) => {
+                self.desligar_camera().await;
+                let (Some(sala), Some(qual)) = (&mut self.sala, qual) else {
+                    return;
+                };
+                let parar = Arc::new(AtomicBool::new(false));
+                let espelho = self
+                    .mostram
+                    .de(sala.room.local_participant().identity().as_str());
+                sala.camera = Some(Transmissao {
+                    parar: parar.clone(),
+                    faixas: Vec::new(),
+                });
+                camera::capturar(qual, espelho, parar, self.conta.clone());
+            }
+            Comando::AjustarMicrofone(ajustes) => {
+                if let Some(microfone) = &self.aparelho {
+                    microfone.ajustar(ajustes);
+                }
+            }
+            Comando::MedirMicrofone(sim) => {
+                if let Some(microfone) = &self.aparelho {
+                    microfone.medir(sim);
+                }
+            }
+            Comando::Volumes(volumes) => self.volumes = volumes,
+            Comando::TocarSom(som) => {
+                let Some(sala) = &mut self.sala else { return };
+                if sala.soundboard.is_none() {
+                    match Soundboard::publicar(&sala.room.local_participant()).await {
+                        Ok(soundboard) => sala.soundboard = Some(soundboard),
+                        Err(erro) => {
+                            self.aviso = Some(format!("Som: {erro}"));
+                            return;
+                        }
+                    }
+                }
+                if let Some(soundboard) = &mut sala.soundboard {
+                    soundboard.tocar(som, &self.saida, self.conta.clone());
+                }
+            }
+            Comando::PararSom => {
+                if let Some(soundboard) = self.sala.as_mut().and_then(|s| s.soundboard.as_mut()) {
+                    soundboard.parar();
+                }
+            }
             Comando::Entrar { .. } | Comando::Sair => {}
         }
     }
 
     async fn parar_de_transmitir(&mut self) {
-        let Some(sala) = &mut self.sala else { return };
-        let Some(tela) = sala.tela.take() else { return };
-        tela.parar.store(true, Ordering::Relaxed);
-        for faixa in &tela.faixas {
-            let _ = sala.room.local_participant().unpublish_track(faixa).await;
+        if let Some(sala) = &mut self.sala
+            && let Some(tela) = sala.tela.take()
+        {
+            tirar_do_ar(&sala.room, tela).await;
+        }
+    }
+
+    async fn desligar_camera(&mut self) {
+        if let Some(sala) = &mut self.sala
+            && let Some(camera) = sala.camera.take()
+        {
+            tirar_do_ar(&sala.room, camera).await;
         }
     }
 
@@ -301,50 +504,93 @@ impl Ator {
     fn acertar(&mut self) {
         let Some(sala) = &mut self.sala else { return };
 
-        if let Some(voz) = &sala.voz {
-            let aberto = self.microfone && !self.surdo;
-            if voz.is_muted() == aberto {
-                if aberto { voz.unmute() } else { voz.mute() }
+        let aberto = self.microfone && !self.surdo;
+        if let Some(voz) = &sala.voz
+            && voz.is_muted() == aberto
+        {
+            if aberto { voz.unmute() } else { voz.mute() }
+        }
+        if let Some(microfone) = &self.aparelho {
+            microfone.falar(aberto);
+        }
+        let volume = |som, dono: &str| {
+            if self.surdo {
+                0.
+            } else {
+                self.volumes.de(som, dono)
             }
+        };
+        if let Some(soundboard) = &sala.soundboard {
+            soundboard.volume(volume(Som::Soundboard, ""));
         }
 
         let mut no_palco = None;
+        let (mut ouvindo, mut vendo) = (HashSet::new(), HashSet::new());
         for (identidade, pessoa) in sala.room.remote_participants() {
             let dono = identidade.as_str();
             for (sid, faixa) in pessoa.track_publications() {
-                let quero = match faixa.source() {
-                    TrackSource::Microphone => {
-                        audivel::recebe_som(Som::Microfone, dono, sala.assistindo.as_deref())
+                let som = que_som(&faixa);
+                let camera = (faixa.source() == TrackSource::Camera && !faixa.is_muted())
+                    .then(|| self.mostram.de(dono));
+                let quero = match (&som, &camera) {
+                    (Some(som), _) => audivel::recebe_som(*som, dono, sala.assistindo.as_deref()),
+                    // Câmera fora da tela não gasta nem a banda.
+                    (_, Some(vitrine)) => vitrine.a_vista(),
+                    _ => {
+                        faixa.source() == TrackSource::Screenshare
+                            && audivel::recebe_tela(dono, sala.assistindo.as_deref())
                     }
-                    TrackSource::ScreenshareAudio => {
-                        audivel::recebe_som(Som::Tela, dono, sala.assistindo.as_deref())
-                    }
-                    TrackSource::Unknown => {
-                        faixa.kind() == TrackKind::Audio
-                            && audivel::recebe_som(Som::Avulso, dono, sala.assistindo.as_deref())
-                    }
-                    TrackSource::Screenshare => {
-                        audivel::recebe_tela(dono, sala.assistindo.as_deref())
-                    }
-                    // A câmera entra na fase da live inteira. Até lá, nem banda ela gasta.
-                    TrackSource::Camera => false,
                 };
                 if faixa.is_desired() != quero {
                     faixa.set_subscribed(quero);
                 }
-                match faixa.track() {
-                    Some(RemoteTrack::Audio(som)) if som.is_enabled() == self.surdo => {
-                        if self.surdo {
-                            som.disable()
-                        } else {
-                            som.enable()
+                if !quero {
+                    continue;
+                }
+                match (faixa.track(), som, camera) {
+                    (Some(RemoteTrack::Audio(chega)), Some(som), _) => {
+                        if chega.is_enabled() == self.surdo {
+                            if self.surdo {
+                                chega.disable()
+                            } else {
+                                chega.enable()
+                            }
                         }
+                        let volume = volume(som, dono);
+                        sala.ouvindo
+                            .entry(sid.clone())
+                            .or_insert_with(|| ouvir_faixa(chega, self.saida.fonte(volume)))
+                            .fonte
+                            .volume(volume);
+                        ouvindo.insert(sid);
                     }
-                    Some(RemoteTrack::Video(video)) if quero => no_palco = Some((sid, video)),
+                    (Some(RemoteTrack::Video(chega)), _, Some(vitrine)) => {
+                        let vendo_esta = sala.cameras.entry(sid.clone()).or_insert_with(|| Vendo {
+                            vitrine: vitrine.clone(),
+                            pedido: (0, 0),
+                            _tarefa: Tarefa(tokio::spawn(mostrar(chega, vitrine))),
+                        });
+                        // Com camadas, o LiveKit manda a menor que enche este espaço.
+                        let espaco = vendo_esta.vitrine.espaco();
+                        if vendo_esta.pedido != espaco {
+                            vendo_esta.pedido = espaco;
+                            faixa.update_video_dimensions(TrackDimension(espaco.0, espaco.1));
+                        }
+                        vendo.insert(sid);
+                    }
+                    (Some(RemoteTrack::Video(chega)), ..) => no_palco = Some((sid, chega)),
                     _ => {}
                 }
             }
         }
+        sala.ouvindo.retain(|sid, _| ouvindo.contains(sid));
+        sala.cameras.retain(|sid, vendo_esta| {
+            let fica = vendo.contains(sid);
+            if !fica {
+                vendo_esta.vitrine.esvaziar();
+            }
+            fica
+        });
 
         // Quem eu assistia parou de transmitir ou saiu: o palco fecha sozinho.
         let continua = sala.assistindo.as_deref().is_some_and(|quem| {
@@ -360,12 +606,12 @@ impl Ator {
 
         let atual = sala.video.as_ref().map(|(sid, _)| sid);
         if atual != no_palco.as_ref().map(|(sid, _)| sid) {
-            if let Some((_, tarefa)) = sala.video.take() {
-                tarefa.abort();
+            if sala.video.take().is_some() {
                 self.vitrine.esvaziar();
             }
             if let Some((sid, video)) = no_palco {
-                sala.video = Some((sid, tokio::spawn(mostrar(video, self.vitrine.clone()))));
+                let tarefa = Tarefa(tokio::spawn(mostrar(video, self.vitrine.clone())));
+                sala.video = Some((sid, tarefa));
             }
         }
     }
@@ -389,7 +635,7 @@ impl Ator {
                         surdo: p.attributes().get(SURDO).is_some_and(|v| v == "1"),
                         falando: sala.falando.contains(&identidade),
                         transmitindo: transmitindo(&p),
-                        camera: false,
+                        camera: com_camera(&p),
                         assistindo: p
                             .attributes()
                             .get(ASSISTINDO)
@@ -409,7 +655,7 @@ impl Ator {
                     surdo: self.surdo,
                     falando: sala.falando.contains(&identidade),
                     transmitindo: sala.tela.is_some(),
-                    camera: false,
+                    camera: sala.camera.is_some(),
                     assistindo: sala.assistindo.clone(),
                     identidade,
                 },
@@ -421,7 +667,13 @@ impl Ator {
             microfone: self.microfone,
             surdo: self.surdo,
             transmitindo: self.sala.as_ref().is_some_and(|s| s.tela.is_some()),
-            camera: false,
+            camera: self.sala.as_ref().is_some_and(|s| s.camera.is_some()),
+            som_tocando: self
+                .sala
+                .as_ref()
+                .and_then(|s| s.soundboard.as_ref())
+                .is_some_and(Soundboard::tocando),
+            sem_microfone: self.sem_microfone.clone(),
             assistindo: self.sala.as_ref().and_then(|s| s.assistindo.clone()),
             aviso: self.aviso.clone(),
             caiu: self.caiu,
@@ -435,26 +687,12 @@ impl Ator {
 }
 
 impl SalaAberta {
-    async fn abrir_microfone(&mut self, aparelhos: Aparelhos, aberto: bool) -> Result<(), String> {
-        let fonte = match aparelhos {
-            Aparelhos::DoComputador => {
-                let pc = PlatformAudio::new().map_err(|e| e.to_string())?;
-                let fonte = pc.rtc_source();
-                let tem_microfone = pc.recording_devices().next().is_some();
-                // Guardado antes de desistir: sem microfone ainda se ouve os outros.
-                self._aparelhos = Some(pc);
-                if !tem_microfone {
-                    return Err("nenhum microfone encontrado".into());
-                }
-                fonte
-            }
-            Aparelhos::DeMentira => {
-                let fonte = NativeAudioSource::new(AudioSourceOptions::default(), 48_000, 1, 0);
-                self.tom = Some(tokio::spawn(tocar_tom(fonte.clone())));
-                RtcAudioSource::Native(fonte)
-            }
-        };
-        let faixa = LocalAudioTrack::create_audio_track("microfone", fonte);
+    async fn publicar_voz(
+        &mut self,
+        voz: NativeAudioSource,
+        aberto: bool,
+    ) -> Result<LocalAudioTrack, String> {
+        let faixa = LocalAudioTrack::create_audio_track("microfone", RtcAudioSource::Native(voz));
         if !aberto {
             faixa.mute();
         }
@@ -465,10 +703,10 @@ impl SalaAberta {
         let voz = self
             .room
             .local_participant()
-            .publish_track(LocalTrack::Audio(faixa), opcoes)
+            .publish_track(LocalTrack::Audio(faixa.clone()), opcoes)
             .await;
         self.voz = Some(voz.map_err(|e| e.to_string())?);
-        Ok(())
+        Ok(faixa)
     }
 
     /// O erro é o que se mostra a quem transmite. Sem som, a tela vai mesmo assim.
@@ -524,13 +762,7 @@ impl SalaAberta {
     }
 
     async fn publicar_som_do_pc(&self, parar: Arc<AtomicBool>) -> Result<TrackSid, String> {
-        // Som de verdade, sem os tratamentos de voz: o ganho automático estouraria um filme.
-        let cru = AudioSourceOptions {
-            echo_cancellation: false,
-            noise_suppression: false,
-            auto_gain_control: false,
-        };
-        let destino = NativeAudioSource::new(cru, som_do_pc::TAXA, som_do_pc::CANAIS, 0);
+        let destino = NativeAudioSource::new(som_cru(), som_do_pc::TAXA, som_do_pc::CANAIS, 0);
         som_do_pc::capturar(destino.clone(), parar, tokio::runtime::Handle::current())?;
         let faixa =
             LocalAudioTrack::create_audio_track("som-da-tela", RtcAudioSource::Native(destino));
@@ -552,44 +784,121 @@ impl SalaAberta {
     }
 }
 
-fn transmitindo(pessoa: &RemoteParticipant) -> bool {
+/// Sem os tratamentos do WebRTC: a voz já chega tratada, e num filme o ganho automático estouraria.
+pub(crate) fn som_cru() -> AudioSourceOptions {
+    AudioSourceOptions {
+        echo_cancellation: false,
+        noise_suppression: false,
+        auto_gain_control: false,
+    }
+}
+
+fn que_som(faixa: &RemoteTrackPublication) -> Option<Som> {
+    Some(match faixa.source() {
+        TrackSource::Microphone => Som::Microfone,
+        TrackSource::ScreenshareAudio => Som::Tela,
+        TrackSource::Unknown if faixa.kind() == TrackKind::Audio => {
+            if faixa.name() == FAIXA_DE_MUSICA {
+                Som::Musica
+            } else {
+                Som::Soundboard
+            }
+        }
+        _ => return None,
+    })
+}
+
+fn mandando(pessoa: &RemoteParticipant, o_que: TrackSource) -> bool {
     pessoa
         .track_publications()
         .values()
-        .any(|f| f.source() == TrackSource::Screenshare && !f.is_muted())
+        .any(|f| f.source() == o_que && !f.is_muted())
+}
+
+fn transmitindo(pessoa: &RemoteParticipant) -> bool {
+    mandando(pessoa, TrackSource::Screenshare)
+}
+
+fn com_camera(pessoa: &RemoteParticipant) -> bool {
+    mandando(pessoa, TrackSource::Camera)
 }
 
 fn microfone_mudo(pessoa: &RemoteParticipant) -> bool {
-    !pessoa
-        .track_publications()
-        .values()
-        .any(|f| f.source() == TrackSource::Microphone && !f.is_muted())
+    !mandando(pessoa, TrackSource::Microphone)
+}
+
+async fn tirar_do_ar(room: &Room, o_que: Transmissao) {
+    o_que.parar.store(true, Ordering::Relaxed);
+    for faixa in &o_que.faixas {
+        let _ = room.local_participant().unpublish_track(faixa).await;
+    }
+}
+
+async fn publicar_camera(
+    eu: &LocalParticipant,
+    video: NativeVideoSource,
+) -> Result<TrackSid, String> {
+    let faixa = LocalVideoTrack::create_video_track("camera", RtcVideoSource::Native(video));
+    let opcoes = TrackPublishOptions {
+        source: TrackSource::Camera,
+        video_encoding: Some(VideoEncoding {
+            max_bitrate: 1_700_000,
+            max_framerate: f64::from(camera::QUADROS),
+        }),
+        // Ao contrário da tela: um rosto num quadrinho não precisa vir em 720p.
+        simulcast: true,
+        ..Default::default()
+    };
+    eu.publish_track(LocalTrack::Video(faixa), opcoes)
+        .await
+        .map(|p| p.sid())
+        .map_err(|e| e.to_string())
+}
+
+fn ouvir_faixa(faixa: RemoteAudioTrack, fonte: som::Fonte) -> Ouvindo {
+    let fonte = Arc::new(fonte);
+    let entrega = fonte.clone();
+    let tarefa = tokio::spawn(async move {
+        let rtc = faixa.rtc_track();
+        let mut chegando = NativeAudioStream::new(rtc, TAXA as i32, CANAIS as i32);
+        while let Some(quadro) = chegando.next().await {
+            entrega.chegou(&quadro.data);
+        }
+    });
+    Ouvindo {
+        fonte,
+        _tarefa: Tarefa(tarefa),
+    }
 }
 
 async fn mostrar(video: RemoteVideoTrack, vitrine: Arc<Vitrine>) {
     let mut quadros = NativeVideoStream::new(video.rtc_track());
     while let Some(quadro) = quadros.next().await {
-        let mut imagem = quadro.buffer.to_i420();
-        let original = (imagem.width(), imagem.height());
-        let (largura, altura) = vitrine.medida(original);
-        if (largura, altura) != original {
-            imagem = imagem.scale(largura as i32, altura as i32);
-        }
-        let passo = largura * 4;
-        let mut bgra = vec![0; (passo * altura) as usize];
-        // "ARGB" é o nome do inteiro: na memória os bytes saem B, G, R, A.
-        imagem.to_argb(
-            VideoFormatType::ARGB,
-            &mut bgra,
-            passo,
-            largura as i32,
-            altura as i32,
-        );
-        vitrine.por(Quadro {
-            largura,
-            altura,
-            bgra,
-        });
+        vitrine.por(converter_para(quadro.buffer.to_i420(), &vitrine));
+    }
+}
+
+/// O quadro no formato da placa de vídeo e do tamanho em que vai aparecer.
+pub(crate) fn converter_para(mut imagem: I420Buffer, vitrine: &Vitrine) -> Quadro {
+    let original = (imagem.width(), imagem.height());
+    let (largura, altura) = vitrine.medida(original);
+    if (largura, altura) != original {
+        imagem = imagem.scale(largura as i32, altura as i32);
+    }
+    let passo = largura * 4;
+    let mut bgra = vec![0; (passo * altura) as usize];
+    // "ARGB" é o nome do inteiro: na memória os bytes saem B, G, R, A.
+    imagem.to_argb(
+        VideoFormatType::ARGB,
+        &mut bgra,
+        passo,
+        largura as i32,
+        altura as i32,
+    );
+    Quadro {
+        largura,
+        altura,
+        bgra,
     }
 }
 

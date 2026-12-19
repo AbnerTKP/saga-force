@@ -160,6 +160,11 @@ impl Servidor {
             .is_ok_and(|v| v["email"] == true)
     }
 
+    /// Uma ida e volta vazia, para medir a demora.
+    pub fn respira(&self) -> bool {
+        self.ler::<Value>("/health").is_ok()
+    }
+
     pub fn eu(&self) -> Result<Sessao, Erro> {
         self.ler("/eu")
     }

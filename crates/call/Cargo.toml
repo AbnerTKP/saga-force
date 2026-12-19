@@ -10,8 +10,11 @@ futures-util = { version = "0.3", default-features = false }
 # As autoridades de certificado vão dentro do programa: o Windows só baixa uma raiz quando alguém a
 # pede, e num computador que nunca a pediu a call falharia sem explicação.
 livekit = { version = "0.14", features = ["rustls-tls-webpki-roots"] }
+nokhwa = { version = "0.10", default-features = false, features = ["input-native"] }
 nucleo = { path = "../nucleo" }
+som = { path = "../som" }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] }
+zune-jpeg = "0.5"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
 
 [target.'cfg(windows)'.dependencies]

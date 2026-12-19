@@ -2,14 +2,28 @@
 //! [`Estado`] e os quadros da [`Vitrine`], e manda o que quer pela [`Call`].
 
 mod ator;
+mod camera;
+mod conexao;
+mod microfone;
 mod som_do_pc;
+mod soundboard;
 mod tela;
 mod vitrine;
 
-use nucleo::qualidade::Qualidade;
-use std::sync::Arc;
+use nucleo::{
+    conexao::Conexao,
+    qualidade::Qualidade,
+    som::{AjustesDoMicrofone, Volumes},
+};
+use som::{Saida, Som};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex, PoisonError},
+};
 use tokio::sync::{mpsc, watch};
 
+pub use camera::{AparelhoDeCamera, cameras};
+pub use microfone::Medida;
 pub use tela::{Fonte, TipoDeFonte, fontes};
 pub use vitrine::{Quadro, Vitrine};
 
@@ -46,6 +60,10 @@ pub struct Estado {
     pub surdo: bool,
     pub transmitindo: bool,
     pub camera: bool,
+    /// Um som do soundboard que eu soltei está tocando.
+    pub som_tocando: bool,
+    /// Por que a minha voz não está saindo, quando o aparelho não abre.
+    pub sem_microfone: Option<String>,
     /// A identidade de quem eu escolhi assistir.
     pub assistindo: Option<String>,
     /// O que não deu certo, para mostrar a quem usa. Some quando a próxima coisa dá.
@@ -55,10 +73,10 @@ pub struct Estado {
 }
 
 /// De onde vem e para onde vai o som da call.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone)]
 pub enum Aparelhos {
-    /// O microfone e a saída do computador, com o cancelamento de eco do WebRTC entre os dois.
-    DoComputador,
+    /// O microfone do computador e a saída de som do app, com o cancelamento de eco entre os dois.
+    DoComputador(Saida),
     /// Nada toca e nada é gravado: um tom no lugar da voz. Para os testes.
     DeMentira,
 }
@@ -79,6 +97,32 @@ enum Comando {
         som: bool,
     },
     PararDeTransmitir,
+    /// Liga com a câmera de tal id, ou com a do sistema; `None` desliga.
+    Camera(Option<Option<String>>),
+    AjustarMicrofone(AjustesDoMicrofone),
+    MedirMicrofone(bool),
+    Volumes(Volumes),
+    TocarSom(Som),
+    PararSom,
+}
+
+/// Uma vitrine por câmera ligada, pela identidade de quem aparece nela.
+#[derive(Clone, Default)]
+pub(crate) struct Cameras(Arc<Mutex<BTreeMap<String, Arc<Vitrine>>>>);
+
+impl Cameras {
+    pub(crate) fn de(&self, identidade: &str) -> Arc<Vitrine> {
+        let mut todas = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        todas.entry(identidade.to_owned()).or_default().clone()
+    }
+
+    pub(crate) fn esvaziar(&self) {
+        // Ficam no lugar: quem as desenha pode ser o mesmo na próxima sala.
+        let todas = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        for vitrine in todas.values() {
+            vitrine.esvaziar();
+        }
+    }
 }
 
 /// A alça da call. Largá-la sai da sala.
@@ -86,6 +130,9 @@ pub struct Call {
     comandos: mpsc::UnboundedSender<Comando>,
     estado: watch::Receiver<Estado>,
     vitrine: Arc<Vitrine>,
+    cameras: Cameras,
+    medida: watch::Receiver<Option<Medida>>,
+    conexao: watch::Receiver<Conexao>,
     fio: Option<std::thread::JoinHandle<()>>,
 }
 
@@ -100,21 +147,29 @@ impl Call {
             ..Default::default()
         });
         let vitrine = Arc::new(Vitrine::default());
+        let cameras = Cameras::default();
+        let (mede, medida) = watch::channel(None);
+        let (le, conexao) = watch::channel(Conexao::default());
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("call")
             .enable_all()
             .build()?;
-        let mostra = vitrine.clone();
+        let (mostra, mostram) = (vitrine.clone(), cameras.clone());
         let fio = std::thread::Builder::new()
             .name("call".into())
             .spawn(move || {
-                runtime.block_on(ator::rodar(aparelhos, recebidos, avisa, mostra));
+                let contam = ator::Contam { avisa, mede, le };
+                let ator = ator::Ator::novo(aparelhos, contam, mostra, mostram);
+                runtime.block_on(ator.rodar(recebidos));
             })?;
         Ok(Self {
             comandos,
             estado,
             vitrine,
+            cameras,
+            medida,
+            conexao,
             fio: Some(fio),
         })
     }
@@ -153,6 +208,53 @@ impl Call {
 
     pub fn parar_de_transmitir(&self) {
         self.mandar(Comando::PararDeTransmitir);
+    }
+
+    /// Liga a câmera escolhida, ou a do sistema.
+    pub fn ligar_camera(&self, qual: Option<String>) {
+        self.mandar(Comando::Camera(Some(qual)));
+    }
+
+    pub fn desligar_camera(&self) {
+        self.mandar(Comando::Camera(None));
+    }
+
+    /// A imagem da câmera de alguém da call, inclusive a minha. Só chega quadro enquanto quem
+    /// desenha disser em que espaço ela cabe.
+    pub fn camera(&self, identidade: &str) -> Arc<Vitrine> {
+        self.cameras.de(identidade)
+    }
+
+    pub fn ajustar_microfone(&self, ajustes: AjustesDoMicrofone) {
+        self.mandar(Comando::AjustarMicrofone(ajustes));
+    }
+
+    /// Liga o medidor da tela de ajustes. Fora da call, é o que abre o microfone.
+    pub fn medir_microfone(&self, sim: bool) {
+        self.mandar(Comando::MedirMicrofone(sim));
+    }
+
+    /// Como vai o caminho até o servidor da voz. Fora da call, vazia.
+    pub fn conexao(&self) -> watch::Receiver<Conexao> {
+        self.conexao.clone()
+    }
+
+    /// O que o medidor mostra, umas vinte vezes por segundo enquanto está ligado.
+    pub fn medida(&self) -> watch::Receiver<Option<Medida>> {
+        self.medida.clone()
+    }
+
+    pub fn volumes(&self, volumes: Volumes) {
+        self.mandar(Comando::Volumes(volumes));
+    }
+
+    /// Solta um som para a call inteira. Só um toca por vez.
+    pub fn tocar_som(&self, som: Som) {
+        self.mandar(Comando::TocarSom(som));
+    }
+
+    pub fn parar_som(&self) {
+        self.mandar(Comando::PararSom);
     }
 
     /// O estado de agora, e o aviso de cada mudança (`changed().await`, em qualquer executor).

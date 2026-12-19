@@ -37,17 +37,40 @@ impl Vitrine {
         self.espaco[1].store(altura, Ordering::Relaxed);
     }
 
+    /// Saiu da tela.
+    pub fn sumiu(&self) {
+        self.cabe_em(0, 0);
+    }
+
+    pub fn a_vista(&self) -> bool {
+        let (largura, altura) = self.espaco();
+        largura > 0 && altura > 0
+    }
+
+    pub(crate) fn espaco(&self) -> (u32, u32) {
+        (
+            self.espaco[0].load(Ordering::Relaxed),
+            self.espaco[1].load(Ordering::Relaxed),
+        )
+    }
+
     /// O tamanho em que um quadro deve ser entregue. Sem saber o espaço, o dele mesmo.
     pub fn medida(&self, original: (u32, u32)) -> (u32, u32) {
-        match [0, 1].map(|i: usize| self.espaco[i].load(Ordering::Relaxed)) {
-            [0, _] | [_, 0] => original,
-            [largura, altura] => caber(original, (largura, altura)),
+        if self.a_vista() {
+            caber(original, self.espaco())
+        } else {
+            original
         }
     }
 
     pub(crate) fn por(&self, quadro: Quadro) {
         *self.trancar() = Some(quadro);
         self.chegou.notify_one();
+    }
+
+    /// Para ver a tela sem câmera nenhuma.
+    pub fn mostrar_de_mentira(&self, quadro: Quadro) {
+        self.por(quadro);
     }
 
     pub(crate) fn esvaziar(&self) {
