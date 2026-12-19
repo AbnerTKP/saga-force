@@ -19,10 +19,14 @@ use windows_sys::{
             GetDIBits, GetObjectW, HBITMAP, ReleaseDC,
         },
         System::{
+            DataExchange::{
+                CloseClipboard, GetClipboardData, OpenClipboard, RegisterClipboardFormatW,
+            },
             Diagnostics::ToolHelp::{
                 CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
                 TH32CS_SNAPPROCESS,
             },
+            Memory::{GlobalLock, GlobalSize, GlobalUnlock},
             SystemInformation::GetTickCount,
         },
         UI::{
@@ -34,7 +38,7 @@ use windows_sys::{
             },
         },
     },
-    core::BOOL,
+    core::{BOOL, w},
 };
 
 pub const STEAM: &str = "steam.exe";
@@ -245,9 +249,64 @@ unsafe fn pontos(imagem: HBITMAP) -> Option<image::RgbaImage> {
     }
 }
 
+/// O HTML do que se copiou, que uma página manda junto do texto puro.
+pub fn html_copiado() -> Option<String> {
+    // SAFETY: a área de transferência é fechada aqui, uma vez, e só se abriu; o bloco é dela, e só é
+    // lido, dentro do tamanho que o Windows diz, enquanto está preso.
+    unsafe {
+        let formato = RegisterClipboardFormatW(w!("HTML Format"));
+        if formato == 0 || OpenClipboard(null_mut()) == 0 {
+            return None;
+        }
+        let bloco = GetClipboardData(formato);
+        let onde = if bloco.is_null() {
+            null_mut()
+        } else {
+            GlobalLock(bloco)
+        };
+        let bytes = (!onde.is_null()).then(|| {
+            let bytes = std::slice::from_raw_parts(onde.cast::<u8>(), GlobalSize(bloco));
+            let bytes = bytes.to_vec();
+            GlobalUnlock(bloco);
+            bytes
+        });
+        CloseClipboard();
+        fragmento(&bytes?)
+    }
+}
+
+/// O envelope do Windows diz em que byte começa e acaba o que se copiou.
+fn fragmento(bytes: &[u8]) -> Option<String> {
+    let texto = String::from_utf8_lossy(bytes);
+    let onde = |nome: &str| {
+        let (_, depois) = texto.split_once(nome)?;
+        depois.lines().next()?.trim().parse::<usize>().ok()
+    };
+    let pedaco = bytes.get(onde("StartFragment:")?..onde("EndFragment:")?)?;
+    Some(String::from_utf8_lossy(pedaco).into_owned())
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn o_html_copiado_sai_do_envelope() {
+        let dentro = "<ul><li>pão</li></ul>";
+        let envelope = |de: usize, ate: usize| {
+            format!(
+                "Version:0.9\r\nStartHTML:0000000105\r\nEndHTML:0000000200\r\n\
+                 StartFragment:{de:010}\r\nEndFragment:{ate:010}\r\n<html><body>\
+                 <!--StartFragment-->{dentro}<!--EndFragment--></body></html>"
+            )
+        };
+        let de = envelope(0, 0).find(dentro).unwrap();
+        let inteiro = envelope(de, de + dentro.len());
+        assert_eq!(fragmento(inteiro.as_bytes()).as_deref(), Some(dentro));
+        assert_eq!(fragmento(envelope(50, 9999).as_bytes()), None);
+        assert_eq!(fragmento(b"lixo"), None);
+    }
+
     use windows_sys::Win32::UI::WindowsAndMessaging::{IDI_APPLICATION, LoadIconW};
 
     #[test]

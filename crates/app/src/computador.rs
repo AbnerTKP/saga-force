@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub use este::{janelas, parado_ha};
+pub use este::{html_copiado, janelas, parado_ha};
 
 /// O jogo aberto agora. O Steam diz na hora e sabe o nome certo, então vem antes.
 pub fn jogo_aberto(ajustes: &AjustesDoJogo) -> Option<Jogo> {

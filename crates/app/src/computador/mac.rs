@@ -60,3 +60,8 @@ pub fn parado_ha() -> Option<Duration> {
 pub fn icone(_: &str) -> Option<image::RgbaImage> {
     None
 }
+
+/// Ainda não: aqui a lista copiada de uma página cola como texto puro.
+pub fn html_copiado() -> Option<String> {
+    None
+}

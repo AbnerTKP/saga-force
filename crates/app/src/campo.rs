@@ -1,7 +1,10 @@
 //! O campo de texto, de uma linha ou de várias. O GPUI não traz um pronto: este nasceu do exemplo
 //! `input.rs` dele (Apache 2.0), com senha, várias linhas, desfazer e palavras inteiras.
 
-use crate::icones::{self, icone};
+use crate::{
+    computador,
+    icones::{self, icone},
+};
 use gpui::{
     App, Bounds, ClipboardEntry, ClipboardItem, ContentMask, Context, CursorStyle, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, EventEmitter, ExternalPaths, FocusHandle,
@@ -10,7 +13,7 @@ use gpui::{
     SharedString, Style, TextAlign, TextRun, TextStyle, UTF16Selection, UnderlineStyle, Window,
     WrappedLine, actions, div, fill, point, prelude::*, px, relative, rgb, rgba, size,
 };
-use nucleo::tema;
+use nucleo::{colagem::lista_colada, tema};
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -535,6 +538,7 @@ impl Campo {
         };
         // Copiar uma imagem do navegador traz também o endereço dela em texto: o texto ganha.
         if let Some(texto) = item.text().filter(|t| !t.is_empty()) {
+            let texto = self.lista_copiada().unwrap_or(texto);
             let texto = texto.replace("\r\n", "\n").replace('\r', "\n");
             self.replace_text_in_range(None, &texto, window, cx);
             return;
@@ -546,6 +550,13 @@ impl Campo {
             }
             _ => {}
         }
+    }
+
+    /// A lista copiada de uma página, com os marcadores que o texto puro dela perdeu. Os testes usam
+    /// uma área de transferência de mentira, e não a deste computador.
+    fn lista_copiada(&self) -> Option<String> {
+        let vale = self.varias() && !cfg!(test);
+        lista_colada(&vale.then(computador::html_copiado).flatten()?)
     }
 
     /// Senha não vai para a área de transferência.

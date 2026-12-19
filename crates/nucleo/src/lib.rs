@@ -4,6 +4,7 @@
 pub mod audivel;
 pub mod busca;
 pub mod codigo;
+pub mod colagem;
 pub mod conexao;
 pub mod conversa;
 pub mod enquadramento;
