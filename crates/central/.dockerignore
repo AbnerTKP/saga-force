@@ -1,0 +1,3 @@
+# O contexto é só o binário: sem isto, `dados` (o banco de todos) subiria para o Docker a cada imagem.
+*
+!saga-central
