@@ -29,7 +29,9 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
 - **Uma call de verdade, com gente dos dois lados.** Nada de som, microfone, câmera ou live foi
   confirmado por uma pessoa, e a regra do dono continua valendo: se a voz não for e voltar sem eco e a
   live não aparecer em 1080p, o caminho muda antes da troca.
-- **O Mac e o Linux com alguém na frente.** Eles compilam no GitHub e ninguém os abriu.
+- **O Mac e o Linux com alguém na frente.** No GitHub, o AppImage abre e desenha num Fedora, no X11 e no
+  Wayland, e a captura da tela chega a 1080p com 60 quadros nos dois, tudo sem placa de vídeo. O `.dmg` só
+  foi compilado. Nenhum dos dois foi aberto por uma pessoa.
 - **O dia da troca**, que tem roteiro em `docs/dia-da-troca.md` e só começa com o sim do dono.
 
 ## Como a call está montada
