@@ -86,6 +86,9 @@ impl Heranca {
         let mut a = Ajustes::default();
         a.volumes = volumes("volumes");
         a.volumes_da_live = volumes("volumesDaTela");
+        if let Some(pouso) = self.json("minilive") {
+            a.pouso_da_live = pouso;
+        }
         a.preencher_a_live = self.texto("preencherDaLive") == Some("1");
         a.qualidade = self.texto("qualidade").and_then(|q| match q {
             "720p30" => Some(Qualidade::P720Q30),

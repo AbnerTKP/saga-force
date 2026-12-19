@@ -119,6 +119,16 @@ pub fn botao_de_icone(
         .child(NaCorDoTexto(desenho, (tamanho * 0.6).clamp(14., 20.)))
 }
 
+/// O alto-falante que tira e devolve o som de uma live.
+pub fn som_da_live(id: &'static str, mudo: bool, tamanho: f32) -> Stateful<Div> {
+    let (desenho, diz) = if mudo {
+        (icones::ALTO_FALANTE_MUDO, "Ouvir de novo")
+    } else {
+        (icones::ALTO_FALANTE, "Tirar o som desta live")
+    };
+    botao_de_icone(id, desenho, tamanho, diz)
+}
+
 /// Texto que se clica.
 pub fn elo(id: impl Into<ElementId>, texto: impl Into<SharedString>) -> Stateful<Div> {
     div()

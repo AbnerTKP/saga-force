@@ -33,6 +33,14 @@ pub struct SalaDaVoz {
     pub nome_do_servidor: String,
 }
 
+/// O que ocupa a tela inteira do computador.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Cheia {
+    Live,
+    /// De quem é a câmera.
+    Camera(String),
+}
+
 pub enum NaCall {
     Entrei,
     Sai,
@@ -46,8 +54,9 @@ pub struct Chamada {
     /// A sala em que estou ou estou entrando.
     pub sala: Option<SalaDaVoz>,
     pub palco: Entity<Palco>,
-    /// A live ocupa a tela inteira do computador.
-    pub tela_cheia: bool,
+    pub tela_cheia: Option<Cheia>,
+    /// O volume de cada live antes de alguém tirar o som dela.
+    pub antes_do_mudo: HashMap<String, f32>,
     /// O arquivo do som do soundboard que eu soltei, enquanto ele toca.
     pub som: Option<String>,
     soltos: u32,
@@ -104,7 +113,8 @@ impl Chamada {
             estado: agora,
             sala: None,
             palco,
-            tela_cheia: false,
+            tela_cheia: None,
+            antes_do_mudo: HashMap::new(),
             som: None,
             soltos: 0,
             baixados: HashMap::new(),
@@ -317,7 +327,16 @@ impl Chamada {
             let texto = format!("Você está na call, mas sem microfone: {erro}");
             cx.emit(NaCall::Recado(texto));
         }
-        if agora.assistindo.is_none() && std::mem::take(&mut self.tela_cheia) {
+        let acabou = match &self.tela_cheia {
+            None => false,
+            Some(Cheia::Live) => agora.assistindo.is_none(),
+            Some(Cheia::Camera(quem)) => {
+                let mut pessoas = agora.pessoas.iter();
+                !pessoas.any(|p| p.identidade == *quem && p.camera)
+            }
+        };
+        if acabou {
+            self.tela_cheia = None;
             window.toggle_fullscreen();
         }
         if agora.assistindo != antes.assistindo {

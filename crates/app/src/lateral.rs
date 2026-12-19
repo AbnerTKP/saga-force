@@ -9,7 +9,7 @@ use crate::{
     musica::avatar_do_bot,
     pecas::{
         FORTE, NEGRITO, PRETO, TENUE, avatar, botao_de_icone, cabecalho, com_presenca, como_se_le,
-        contagem, dica, explica, nome, quadro_do_servidor,
+        contagem, dica, explica, nome, quadro_do_servidor, som_da_live,
     },
     regua::{Mexeu, Regua},
     viva::viva,
@@ -151,8 +151,7 @@ impl Lateral {
             NaLive::Minha => {}
             NaLive::Assistindo => self.comum.abrir_o_palco(cx),
             NaLive::Assistir | NaLive::EntrarEAssistir => {
-                self.comum.entrar_na_voz(sala, Some(dono.into()), cx);
-                self.comum.abrir_o_palco(cx);
+                self.comum.assistir_da_lista(sala, dono, cx);
             }
         }
         cx.notify();
@@ -511,8 +510,7 @@ impl Lateral {
         // Já com um cartão aberto, o próximo não espera.
         let espera = if self.cartao.is_some() { 0 } else { 60 };
         self.depois(espera, cx, move |this, cx| {
-            let volumes = &this.comum.dados.read(cx).ajustes().volumes_da_live;
-            let volume = volumes.get(&dono).copied().unwrap_or(1.);
+            let volume = this.comum.volume_da_live(&dono, cx);
             let regua = cx.new(|cx| Regua::nova(volume, cx));
             let quem = dono.clone();
             cx.subscribe(&regua, move |this, _, Mexeu(v), cx| {
@@ -553,6 +551,8 @@ impl Lateral {
         };
         let na_live = self.na_live(&c.dono, c.sala, cx);
         let (identidade, onde) = (c.dono.clone(), c.sala);
+        let mudo = self.comum.volume_da_live(&c.dono, cx) <= 0.;
+        let dono_do_som = c.dono.clone();
         let cartao =
             div()
                 .id("cartao-da-live")
@@ -609,10 +609,11 @@ impl Lateral {
                                 .flex()
                                 .items_center()
                                 .gap(px(8.))
-                                .child(
-                                    icone(icones::ALTO_FALANTE, 16.)
-                                        .text_color(rgb(tema::TEXTO_APAGADO)),
-                                )
+                                .child(som_da_live("som-do-cartao", mudo, 28.).on_click(
+                                    cx.listener(move |this, _, _, cx| {
+                                        this.comum.alternar_som_da_live(&dono_do_som, cx);
+                                    }),
+                                ))
                                 .child(c.regua.clone()),
                         )
                         .child(

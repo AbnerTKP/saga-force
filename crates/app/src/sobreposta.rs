@@ -287,8 +287,6 @@ pub struct Quadro {
     comum: Comum,
     palco: Entity<Palco>,
     vitrine: Arc<Vitrine>,
-    /// O volume da live antes de tirar o som dela.
-    volume: f32,
     travada: bool,
     /// Os controles à mostra, até o ponteiro sossegar.
     controles: Option<Task<()>>,
@@ -319,7 +317,6 @@ impl Quadro {
             vitrine: comum.chamada.read(cx).call.vitrine(),
             comum,
             palco,
-            volume: 1.,
             travada: true,
             controles: None,
             esticando: None,
@@ -394,9 +391,7 @@ impl Quadro {
     }
 
     fn botoes(&self, dono: Option<&str>, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let volumes = &self.comum.dados.read(cx).ajustes().volumes_da_live;
-        let volume = dono.and_then(|d| volumes.get(d)).copied().unwrap_or(1.);
-        let mudo = volume <= 0.;
+        let mudo = dono.is_some_and(|d| self.comum.volume_da_live(d, cx) <= 0.);
         let quem = dono.map(str::to_owned);
         let (desenho, diz) = if mudo {
             (icones::ALTO_FALANTE_MUDO, "Ouvir de novo")
@@ -418,12 +413,7 @@ impl Quadro {
             .children(quem.map(|quem| {
                 botao("som-da-live", desenho, diz, mudo).on_click(cx.listener(
                     move |this, _, _, cx| {
-                        if mudo {
-                            this.comum.mudar_volume_da_live(&quem, this.volume, cx);
-                        } else {
-                            this.volume = volume;
-                            this.comum.mudar_volume_da_live(&quem, 0., cx);
-                        }
+                        this.comum.alternar_som_da_live(&quem, cx);
                     },
                 ))
             }))

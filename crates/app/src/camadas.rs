@@ -54,6 +54,8 @@ pub struct Camadas {
     /// O aviso de versão nova, embaixo de tudo. Sem ela, não desenha nada.
     versao_nova: Option<AnyView>,
     proximo: usize,
+    /// Até onde a live que flutua ocupa o canto de baixo: os recados ficam em cima dela.
+    pub canto_ocupado: Option<Pixels>,
 }
 
 impl Camadas {
@@ -311,7 +313,7 @@ impl Render for Camadas {
                     div()
                         .absolute()
                         .right(px(16.))
-                        .bottom(px(80.))
+                        .bottom(self.canto_ocupado.unwrap_or(px(80.)))
                         .flex()
                         .flex_col()
                         .items_end()

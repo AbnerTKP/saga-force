@@ -2,7 +2,7 @@
 
 use crate::{
     camadas::Camadas,
-    chamada::{Chamada, SONS_POR_ENTRADA, SalaDaVoz},
+    chamada::{Chamada, Cheia, SONS_POR_ENTRADA, SalaDaVoz},
     dados::{Aberto, Dados, Tipo},
     jogando::Jogando,
     menu::Menu,
@@ -149,6 +149,19 @@ impl Comum {
         });
     }
 
+    /// Entra na sala e assiste à live de alguém. Quem está lendo um chat continua nele, com a live no
+    /// quadro que flutua.
+    pub fn assistir_da_lista(&self, id: i64, dono: &str, cx: &mut App) {
+        let dados = self.dados.read(cx);
+        let Some(sala) = dados.sala(id) else { return };
+        let na_voz = self.chamada.read(cx).sala.as_ref().map(|s| s.id);
+        let abrir = ao_clicar(sala, dados.sala_aberta(), na_voz).abrir;
+        self.entrar_na_voz(id, Some(dono.into()), cx);
+        if abrir {
+            self.dados.update(cx, |d, cx| d.abrir(Aberto::Sala(id), cx));
+        }
+    }
+
     pub fn clicar_na_sala(&self, id: i64, cx: &mut App) {
         let dados = self.dados.read(cx);
         let Some(sala) = dados.sala(id) else { return };
@@ -254,9 +267,9 @@ impl Comum {
         });
     }
 
-    pub fn alternar_tela_cheia(&self, window: &mut Window, cx: &mut App) {
+    pub fn alternar_tela_cheia(&self, oque: Cheia, window: &mut Window, cx: &mut App) {
         self.chamada.update(cx, |c, cx| {
-            c.tela_cheia = !c.tela_cheia;
+            c.tela_cheia = c.tela_cheia.is_none().then_some(oque);
             cx.notify();
         });
         window.toggle_fullscreen();
@@ -286,7 +299,26 @@ impl Comum {
         });
     }
 
+    pub fn volume_da_live(&self, identidade: &str, cx: &App) -> f32 {
+        let volumes = &self.dados.read(cx).ajustes().volumes_da_live;
+        volumes.get(identidade).copied().unwrap_or(1.)
+    }
+
+    /// Tira o som da live ou o devolve, no volume de antes.
+    pub fn alternar_som_da_live(&self, identidade: &str, cx: &mut App) {
+        let antes = self.chamada.read(cx).antes_do_mudo.get(identidade).copied();
+        let mudo = self.volume_da_live(identidade, cx) <= 0.;
+        let volume = if mudo { antes.unwrap_or(1.) } else { 0. };
+        self.mudar_volume_da_live(identidade, volume, cx);
+    }
+
     pub fn mudar_volume_da_live(&self, identidade: &str, volume: f32, cx: &mut App) {
+        let antes = self.volume_da_live(identidade, cx);
+        if antes > 0. {
+            self.chamada.update(cx, |c, _| {
+                c.antes_do_mudo.insert(identidade.into(), antes);
+            });
+        }
         self.dados.update(cx, |d, cx| {
             let volumes = &mut d.ajustar(cx).volumes_da_live;
             volumes.insert(identidade.into(), volume);

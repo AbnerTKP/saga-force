@@ -8,6 +8,7 @@ pub mod colagem;
 pub mod conexao;
 pub mod conversa;
 pub mod enquadramento;
+pub mod flutuante;
 pub mod guardado;
 pub mod jogo;
 pub mod musica;

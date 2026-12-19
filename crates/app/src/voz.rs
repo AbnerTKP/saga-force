@@ -1,21 +1,31 @@
 //! O palco da sala de voz: quem está nela, as lives e os controles da call.
 
 use crate::{
+    chamada::Cheia,
     comum::Comum,
     icones::{self, icone},
     musica::{avatar_do_bot, selo_do_bot},
     palco::Palco,
-    pecas::{FORTE, NEGRITO, TENUE, Tom, avatar, botao, botao_miudo, dica, explica, selo_ao_vivo},
+    pecas::{
+        FORTE, NEGRITO, TENUE, Tom, avatar, botao, botao_de_icone, botao_miudo, dica, explica,
+        selo_ao_vivo, som_da_live,
+    },
     regua::{Mexeu, Regua},
     sobreposta,
 };
 use call::Pessoa as NaCall;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point,
-    SharedString, Stateful, Subscription, Task, Window, div, linear_color_stop, linear_gradient,
-    point, prelude::*, px, rgb, rgba,
+    AnyElement, App, ClickEvent, Context, CursorStyle, Div, Entity, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Stateful, Subscription, Task,
+    Window, canvas, div, linear_color_stop, linear_gradient, prelude::*, px, rgb, rgba,
 };
-use nucleo::{musica::nome_da_musica, pessoas::Pessoa, tema};
+use nucleo::{
+    flutuante::{Area, Caixa, altura_de},
+    musica::nome_da_musica,
+    pessoas::Pessoa,
+    sobreposta::Quina,
+    tema,
+};
 use std::{collections::BTreeMap, time::Duration};
 
 /// Quanto os controles da live ficam à vista sem ninguém mexer o mouse.
@@ -29,28 +39,37 @@ pub struct Voz {
     some: Option<Task<()>>,
     /// O volume da live que está no palco, e de quem ela é.
     volume: Option<(String, Entity<Regua>, Subscription)>,
-    /// Onde a live flutua sobre o chat, contado do canto de baixo à direita.
-    canto: Point<Pixels>,
+    /// O espaço em que a live flutua, e a mão que a arrasta ou estica.
+    area: Area,
+    mao: Option<Mao>,
     /// As câmeras que estão na tela, pela identidade de quem aparece.
     cameras: BTreeMap<String, Entity<Palco>>,
     /// A câmera que cliquei para ver grande.
     foco: Option<String>,
 }
 
-/// A live flutuante sendo arrastada.
-struct Arrasta;
-
-struct Nada;
-
-impl Render for Nada {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-    }
+/// A live flutuante sendo arrastada, ou puxada por uma quina.
+struct Mao {
+    quina: Option<Quina>,
+    inicio: Caixa,
+    mouse: Point<Pixels>,
+    agora: Caixa,
 }
+
+/// Abaixo desta largura, a barra do quadro que flutua só tem os botões.
+const CABE_A_REGUA: f32 = 300.;
 
 impl Voz {
     pub fn nova(comum: Comum, cx: &mut Context<Self>) -> Self {
-        cx.observe(&comum.dados, |_, _, cx| cx.notify()).detach();
+        cx.observe(&comum.dados, |this, _, cx| {
+            // O volume também muda de fora daqui: pelo cartão da lista e por cima do jogo.
+            if let Some((dono, regua, _)) = &this.volume {
+                let volume = this.comum.volume_da_live(dono, cx);
+                regua.update(cx, |r, cx| r.por(volume, cx));
+            }
+            cx.notify();
+        })
+        .detach();
         cx.observe(&comum.musica, |_, _, cx| cx.notify()).detach();
         cx.observe(&comum.chamada, |this, _, cx| {
             this.acertar_volume(cx);
@@ -63,7 +82,8 @@ impl Voz {
             segurando: false,
             some: None,
             volume: None,
-            canto: point(px(16.), px(84.)),
+            area: Area::default(),
+            mao: None,
             cameras: BTreeMap::new(),
             foco: None,
         }
@@ -75,8 +95,7 @@ impl Voz {
             return;
         }
         self.volume = dono.map(|dono| {
-            let volumes = &self.comum.dados.read(cx).ajustes().volumes_da_live;
-            let volume = volumes.get(&dono).copied().unwrap_or(1.);
+            let volume = self.comum.volume_da_live(&dono, cx);
             let regua = cx.new(|cx| Regua::nova(volume, cx).clara());
             let quem = dono.clone();
             let ouve = cx.subscribe(&regua, move |this, _, Mexeu(v), cx| {
@@ -90,9 +109,13 @@ impl Voz {
     fn acertar_cameras(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let chamada = self.comum.chamada.read(cx);
         let preencher = self.comum.dados.read(cx).ajustes().preencher_a_live;
-        // Com a live na tela inteira, nenhuma câmera aparece.
+        // Com algo na tela inteira, só a câmera que estiver nela aparece.
         let pessoas = chamada.estado.pessoas.iter().filter(|p| p.camera);
-        let ligadas = pessoas.filter(|_| !chamada.tela_cheia);
+        let ligadas = pessoas.filter(|p| match &chamada.tela_cheia {
+            None => true,
+            Some(Cheia::Live) => false,
+            Some(Cheia::Camera(quem)) => p.identidade == *quem,
+        });
         let mut ficam = BTreeMap::new();
         let mut novas = Vec::new();
         for p in ligadas {
@@ -112,7 +135,11 @@ impl Voz {
             camera.update(cx, |p, cx| p.preencher(preencher, cx));
         }
         self.cameras = ficam;
-        self.foco.take_if(|quem| !self.cameras.contains_key(quem));
+        let pessoas = &self.comum.chamada.read(cx).estado.pessoas;
+        self.foco.take_if(|quem| {
+            let mut ligadas = pessoas.iter().filter(|p| p.camera);
+            !ligadas.any(|p| p.identidade == *quem)
+        });
     }
 
     /// O palco saiu da tela: câmera que ninguém vê não gasta nem a internet.
@@ -395,7 +422,7 @@ impl Voz {
     /// A imagem com os controles por cima, que somem sozinhos.
     fn no_palco(&self, dono: &NaCall, cx: &Context<Self>) -> Stateful<Div> {
         let chamada = self.comum.chamada.read(cx);
-        let cheia = chamada.tela_cheia;
+        let cheia = chamada.tela_cheia.is_some();
         div()
             .id("palco")
             .relative()
@@ -415,7 +442,7 @@ impl Voz {
             }))
             .on_click(cx.listener(|this, e: &ClickEvent, window, cx| {
                 if e.click_count() == 2 {
-                    this.comum.alternar_tela_cheia(window, cx);
+                    this.comum.alternar_tela_cheia(Cheia::Live, window, cx);
                 }
             }))
             .when(self.a_vista, |d| {
@@ -465,8 +492,8 @@ impl Voz {
                     .child(sair)
                     .on_click(cx.listener(|this, _, window, cx| {
                         cx.stop_propagation();
-                        if this.comum.chamada.read(cx).tela_cheia {
-                            this.comum.alternar_tela_cheia(window, cx);
+                        if this.comum.chamada.read(cx).tela_cheia.is_some() {
+                            this.comum.alternar_tela_cheia(Cheia::Live, window, cx);
                         }
                         this.assistir(None, cx);
                     })),
@@ -495,14 +522,22 @@ impl Voz {
             .bottom_0()
             .pt(px(28.))
             .on_hover(cx.listener(|this, dentro: &bool, _, cx| this.segurar(*dentro, cx)))
-            .children(regua.map(|(_, regua, _)| {
+            .children(regua.map(|(quem, regua, _)| {
                 let quanto = (regua.read(cx).valor() * 100.).round();
+                let quem = quem.clone();
                 div()
                     .flex()
                     .items_center()
                     .gap(px(8.))
                     .text_size(px(12.))
-                    .child(icone(icones::ALTO_FALANTE, 18.).text_color(rgb(0xffffff)))
+                    .child(
+                        som_da_live("som-do-palco", quanto == 0., 34.)
+                            .text_color(rgb(0xffffff))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.comum.alternar_som_da_live(&quem, cx);
+                            })),
+                    )
                     .child(div().w(px(110.)).child(regua.clone()))
                     .child(format!("{quanto}%"))
             }))
@@ -546,7 +581,7 @@ impl Voz {
                 )
                 .on_click(cx.listener(|this, _, window, cx| {
                     cx.stop_propagation();
-                    this.comum.alternar_tela_cheia(window, cx);
+                    this.comum.alternar_tela_cheia(Cheia::Live, window, cx);
                 })),
             )
     }
@@ -564,8 +599,13 @@ impl Voz {
             .cursor_pointer()
             .children(self.cameras.get(&p.identidade).cloned())
             .child(etiqueta(p, &nome))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
+                // O segundo clique desfaz o que o primeiro fez com o tamanho dela.
                 this.foco = (this.foco.as_ref() != Some(&dono)).then(|| dono.clone());
+                if e.click_count() == 2 {
+                    let cheia = Cheia::Camera(dono.clone());
+                    this.comum.alternar_tela_cheia(cheia, window, cx);
+                }
                 cx.notify();
             }))
             .on_mouse_down(
@@ -822,120 +862,259 @@ impl Voz {
         )
     }
 
-    /// A live num quadro pequeno por cima do chat, que se arrasta pela barra dele.
+    /// A live num quadro pequeno por cima do chat: arrasta-se pela barra e estica-se pelas quinas.
     pub fn flutuante(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let chamada = self.comum.chamada.read(cx);
         let dono = chamada.pessoa(chamada.estado.assistindo.as_deref()?)?;
-        let canto = self.canto;
         let por_cima = self.por_cima(cx);
         let sair = if dono.eu {
             "Fechar a prévia"
         } else {
             "Sair da live"
         };
+        let pouso = self.comum.dados.read(cx).ajustes().pouso_da_live;
+        let caixa = self.caixa(cx);
+        let regua = self.volume.as_ref().filter(|_| !dono.eu);
+        let botoes = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(6.))
+            // Quem aperta um botão não está pegando a barra.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .children(regua.map(|(quem, _, _)| {
+                let mudo = self.comum.volume_da_live(quem, cx) <= 0.;
+                let quem = quem.clone();
+                som_da_live("som-da-flutuante", mudo, 28.).on_click(
+                    cx.listener(move |this, _, _, cx| this.comum.alternar_som_da_live(&quem, cx)),
+                )
+            }))
+            .children(
+                regua
+                    .filter(|_| caixa.largura >= CABE_A_REGUA)
+                    .map(|v| div().w(px(64.)).child(v.1.clone())),
+            )
+            .when(!dono.eu && sobreposta::DA, |d| {
+                d.child(
+                    botao_de_icone("por-cima-do-jogo", icones::PARA_FORA, 28., por_cima.0)
+                        .when(por_cima.1, |d| d.bg(rgb(tema::REALCE)))
+                        .on_click(cx.listener(|this, _, _, cx| this.comum.alternar_sobreposta(cx))),
+                )
+            })
+            .child(
+                botao_de_icone("voltar-ao-palco", icones::EXPANDIR, 28., "Voltar ao palco")
+                    .on_click(cx.listener(|this, _, _, cx| this.comum.abrir_o_palco(cx))),
+            )
+            .child(
+                botao_de_icone("sair-da-flutuante", icones::FECHAR, 28., sair)
+                    .on_click(cx.listener(|this, _, _, cx| this.assistir(None, cx))),
+            );
+        let barra = div()
+            .id("barra-da-flutuante")
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .h(px(44.))
+            .px(px(10.))
+            .cursor(if self.mao.is_some() {
+                CursorStyle::ClosedHand
+            } else {
+                CursorStyle::OpenHand
+            })
+            .on_mouse_down(MouseButton::Left, self.pegar(None, cx))
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(6.))
+                    .rounded_full()
+                    .bg(rgb(tema::ACENTO)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(13.))
+                    .font_weight(FORTE)
+                    .text_color(rgb(tema::TEXTO_FORTE))
+                    .child(dono.nome.clone()),
+            )
+            .child(botoes);
+        let (direita, baixo) = (
+            self.area.largura - caixa.x - caixa.largura,
+            self.area.altura - caixa.y - altura_de(caixa.largura),
+        );
+        let medida = self.area.largura > 0.;
         Some(
             div()
                 .id("live-flutuante")
                 .absolute()
-                .right(canto.x)
-                .bottom(canto.y)
+                // Contado do canto em que ela pousou, acompanha a janela que muda de tamanho.
+                .map(|d| match (medida, pouso.de_direita) {
+                    (true, true) => d.right(px(direita)),
+                    (true, false) => d.left(px(caixa.x)),
+                    (false, true) => d.right(px(pouso.dx)),
+                    (false, false) => d.left(px(pouso.dx)),
+                })
+                .map(|d| match (medida, pouso.de_baixo) {
+                    (true, true) => d.bottom(px(baixo)),
+                    (true, false) => d.top(px(caixa.y)),
+                    (false, true) => d.bottom(px(pouso.dy)),
+                    (false, false) => d.top(px(pouso.dy)),
+                })
                 .occlude()
-                .w(px(320.))
+                .w(px(caixa.largura))
                 .rounded(px(10.))
                 .overflow_hidden()
                 .bg(rgb(tema::LATERAL))
                 .border_1()
                 .border_color(rgb(tema::REALCE))
                 .shadow_lg()
-                .child(div().h(px(180.)).child(chamada.palco.clone()))
                 .child(
                     div()
-                        .id("barra-da-flutuante")
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .h(px(44.))
-                        .px(px(10.))
-                        .cursor_grab()
-                        .on_drag(Arrasta, |_, _, _, cx| cx.new(|_| Nada))
-                        .child(
-                            div()
-                                .flex_none()
-                                .size(px(6.))
-                                .rounded_full()
-                                .bg(rgb(tema::ACENTO)),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .text_size(px(13.))
-                                .font_weight(FORTE)
-                                .text_color(rgb(tema::TEXTO_FORTE))
-                                .child(dono.nome.clone()),
-                        )
-                        .children(
-                            self.volume
-                                .as_ref()
-                                .filter(|_| !dono.eu)
-                                .map(|v| div().w(px(64.)).child(v.1.clone())),
-                        )
-                        .when(!dono.eu && sobreposta::DA, |d| {
-                            d.child(
-                                crate::pecas::botao_de_icone(
-                                    "por-cima-do-jogo",
-                                    icones::PARA_FORA,
-                                    28.,
-                                    por_cima.0,
-                                )
-                                .when(por_cima.1, |d| d.bg(rgb(tema::REALCE)))
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| {
-                                        this.comum.alternar_sobreposta(cx)
-                                    }),
-                                ),
-                            )
-                        })
-                        .child(
-                            crate::pecas::botao_de_icone(
-                                "voltar-ao-palco",
-                                icones::EXPANDIR,
-                                28.,
-                                "Voltar ao palco",
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.comum.abrir_o_palco(cx);
-                            })),
-                        )
-                        .child(
-                            crate::pecas::botao_de_icone(
-                                "sair-da-flutuante",
-                                icones::FECHAR,
-                                28.,
-                                sair,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| this.assistir(None, cx))),
-                        ),
+                        .id("imagem-da-flutuante")
+                        .h(px(altura_de(caixa.largura) - 46.))
+                        .child(chamada.palco.clone())
+                        .on_click(cx.listener(|this, e: &ClickEvent, window, cx| {
+                            if e.click_count() == 2 {
+                                this.comum.alternar_tela_cheia(Cheia::Live, window, cx);
+                            }
+                        })),
                 )
+                .child(barra)
+                .children(Quina::TODAS.map(|q| self.quina(q, cx)))
                 .into_any_element(),
         )
     }
 
+    fn quina(&self, quina: Quina, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let cursor = if quina.direita() == quina.embaixo() {
+            CursorStyle::ResizeUpLeftDownRight
+        } else {
+            CursorStyle::ResizeUpRightDownLeft
+        };
+        div()
+            .id(("quina-da-flutuante", quina as u64))
+            .absolute()
+            .occlude()
+            .size(px(14.))
+            .map(|d| {
+                if quina.direita() {
+                    d.right_0()
+                } else {
+                    d.left_0()
+                }
+            })
+            .map(|d| {
+                if quina.embaixo() {
+                    d.bottom_0()
+                } else {
+                    d.top_0()
+                }
+            })
+            .cursor(cursor)
+            .on_mouse_down(MouseButton::Left, self.pegar(Some(quina), cx))
+    }
+
+    /// Onde a live flutua agora.
+    fn caixa(&self, cx: &App) -> Caixa {
+        let pouso = self.comum.dados.read(cx).ajustes().pouso_da_live;
+        let mao = self.mao.as_ref().map(|m| m.agora);
+        mao.unwrap_or_else(|| pouso.na_tela(self.area))
+    }
+
+    /// Até que altura ela ocupa o canto de baixo à direita, que é o dos recados.
+    pub fn canto_ocupado(&self, cx: &App) -> Option<Pixels> {
+        let pouso = self.comum.dados.read(cx).ajustes().pouso_da_live;
+        let no_canto = pouso.de_direita && pouso.de_baixo && self.mao.is_none();
+        no_canto.then(|| px(altura_de(self.caixa(cx).largura) + pouso.dy + 12.))
+    }
+
+    fn pegar(
+        &self,
+        quina: Option<Quina>,
+        cx: &Context<Self>,
+    ) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static + use<> {
+        let este = cx.entity();
+        move |e, _, cx| {
+            cx.stop_propagation();
+            este.update(cx, |this, cx| {
+                let inicio = this.caixa(cx);
+                this.mao = Some(Mao {
+                    quina,
+                    inicio,
+                    mouse: e.position,
+                    agora: inicio,
+                });
+                cx.notify();
+            });
+        }
+    }
+
+    fn mexer(&mut self, onde: Point<Pixels>, cx: &mut Context<Self>) {
+        let Some(mao) = &mut self.mao else { return };
+        let andou = onde - mao.mouse;
+        let (dx, dy) = (andou.x.as_f32(), andou.y.as_f32());
+        mao.agora = match mao.quina {
+            Some(quina) => mao.inicio.esticada(quina, (dx, dy), self.area),
+            None => Caixa {
+                x: mao.inicio.x + dx,
+                y: mao.inicio.y + dy,
+                ..mao.inicio
+            }
+            .presa(self.area),
+        };
+        cx.notify();
+    }
+
+    fn soltar(&mut self, cx: &mut Context<Self>) {
+        if let Some(mao) = self.mao.take() {
+            let pouso = mao.agora.pousar(self.area);
+            self.comum.dados.update(cx, |d, cx| {
+                d.ajustar(cx).pouso_da_live = pouso;
+            });
+            cx.notify();
+        }
+    }
+
     /// Quem arrasta é a barra, mas quem sabe onde a live cabe é a área do chat inteira.
     pub fn arrastavel(&self, d: Div, cx: &Context<Self>) -> Div {
-        d.on_drag_move(
-            cx.listener(|this, e: &gpui::DragMoveEvent<Arrasta>, _, cx| {
-                let area = e.bounds;
-                let direita = area.right() - e.event.position.x - px(160.);
-                let baixo = area.bottom() - e.event.position.y - px(22.);
-                let cabe = |v: Pixels, ate: Pixels| v.max(px(8.)).min(ate.max(px(8.)));
-                this.canto = point(
-                    cabe(direita, area.size.width - px(328.)),
-                    cabe(baixo, area.size.height - px(232.)),
-                );
-                cx.notify();
-            }),
+        let (este, mede) = (cx.entity(), cx.entity());
+        d.child(
+            canvas(
+                move |area, window, cx| {
+                    let nova = Area {
+                        largura: area.size.width.as_f32(),
+                        altura: area.size.height.as_f32(),
+                    };
+                    mede.update(cx, |v, cx| {
+                        if v.area != nova {
+                            v.area = nova;
+                            // Durante o desenho, o aviso de que algo mudou se perderia.
+                            cx.on_next_frame(window, |_, _, cx| cx.notify());
+                        }
+                    });
+                },
+                move |_, (), window, cx| {
+                    if este.read(cx).mao.is_none() {
+                        return;
+                    }
+                    let anda = este.clone();
+                    window.on_mouse_event(move |e: &MouseMoveEvent, fase, _, cx| {
+                        if fase.capture() {
+                            anda.update(cx, |v, cx| v.mexer(e.position, cx));
+                        }
+                    });
+                    let solta = este.clone();
+                    window.on_mouse_event(move |_: &MouseUpEvent, fase, _, cx| {
+                        if fase.capture() {
+                            solta.update(cx, Self::soltar);
+                        }
+                    });
+                },
+            )
+            .absolute()
+            .size_full(),
         )
     }
 
@@ -1193,14 +1372,16 @@ impl Render for Voz {
         let pessoas = chamada.estado.pessoas.clone();
         let assistindo = chamada.estado.assistindo.clone();
         let dono = assistindo.and_then(|id| pessoas.iter().find(|p| p.identidade == id).cloned());
-        if chamada.tela_cheia
-            && let Some(dono) = &dono
-        {
-            return div()
-                .flex()
-                .size_full()
-                .bg(rgb(0))
-                .child(self.no_palco(dono, cx));
+        let na_tela_toda = match &chamada.tela_cheia {
+            None => None,
+            Some(Cheia::Live) => dono.as_ref().map(|d| self.no_palco(d, cx)),
+            Some(Cheia::Camera(quem)) => pessoas
+                .iter()
+                .find(|p| p.identidade == *quem)
+                .map(|p| self.quadro_da_camera(p, cx).flex_1().rounded_none()),
+        };
+        if let Some(inteira) = na_tela_toda {
+            return div().flex().size_full().bg(rgb(0)).child(inteira);
         }
         let moldura = div()
             .flex()

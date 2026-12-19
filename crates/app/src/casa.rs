@@ -96,6 +96,15 @@ impl Casa {
                 cx.notify();
             }),
             cx.observe(&comum.chamada, |_, _, cx| cx.notify()),
+            cx.observe_keystrokes(|this, e, window, cx| {
+                let cheia = this.comum.chamada.read(cx).tela_cheia.clone();
+                let Some(oque) = cheia.filter(|_| e.keystroke.key == "escape") else {
+                    return;
+                };
+                if !this.comum.camadas.read(cx).tem_caixa() {
+                    this.comum.alternar_tela_cheia(oque, window, cx);
+                }
+            }),
             cx.observe(&comum.musica, |_, _, cx| cx.notify()),
         ];
         let este = Self {
@@ -295,6 +304,12 @@ impl Casa {
         }
         self.voz.update(cx, |v, cx| v.largar_cameras(window, cx));
         let (faixa, flutuante) = self.voz.update(cx, |v, cx| (v.faixa(cx), v.flutuante(cx)));
+        if flutuante.is_some() {
+            let ocupado = self.voz.read(cx).canto_ocupado(cx);
+            self.comum
+                .camadas
+                .update(cx, |c, _| c.canto_ocupado = ocupado);
+        }
         let corpo = div()
             .relative()
             .flex_1()
@@ -315,8 +330,9 @@ impl Casa {
 
 impl Render for Casa {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.comum.camadas.update(cx, |c, _| c.canto_ocupado = None);
         let chamada = self.comum.chamada.read(cx);
-        if chamada.tela_cheia && chamada.estado.assistindo.is_some() {
+        if chamada.tela_cheia.is_some() {
             return div()
                 .relative()
                 .size_full()
@@ -742,6 +758,7 @@ pub mod de_mentira {
             });
             match qual {
                 "escolher" => comum.escolher_de_mentira(window, cx),
+                "flutuante" => comum.recado(Tipo::Info, "Ana entrou na sala.", cx),
                 "aviso" => comum.recado(
                     Tipo::Aviso,
                     "Você está na call, mas sem microfone: nenhum aparelho encontrado",

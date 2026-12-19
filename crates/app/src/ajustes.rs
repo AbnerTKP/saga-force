@@ -1,6 +1,7 @@
 //! O que a Saga lembra neste computador: até onde se leu, que sala estava aberta, os volumes.
 
 use nucleo::{
+    flutuante::Pouso,
     jogo::{AjustesDoJogo, Visto},
     qualidade::Qualidade,
     salas::Leituras,
@@ -25,6 +26,8 @@ pub struct Ajustes {
     /// O volume de cada um, pela identidade. Quem não está aqui fica em 100%.
     pub volumes: BTreeMap<String, f32>,
     pub volumes_da_live: BTreeMap<String, f32>,
+    /// Onde a live flutua sobre o chat.
+    pub pouso_da_live: Pouso,
     /// A live cobre o quadro inteiro, cortando as bordas.
     pub preencher_a_live: bool,
     /// A última qualidade em que transmiti, e se o som do computador ficou de fora.
@@ -54,6 +57,7 @@ impl Default for Ajustes {
             contas: BTreeMap::new(),
             volumes: BTreeMap::new(),
             volumes_da_live: BTreeMap::new(),
+            pouso_da_live: Pouso::default(),
             preencher_a_live: false,
             qualidade: None,
             live_sem_som: false,
