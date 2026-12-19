@@ -279,7 +279,9 @@ impl Lateral {
             })
             // A sala de notas é da Saga: não sai do lugar.
             .when(gere && !s.das_notas(), |d| {
+                let este = cx.entity();
                 d.on_drag(SalaNaMao(id), move |_, _, _, cx| {
+                    este.update(cx, |l, _| l.alvo = None);
                     cx.new(|_| NaMao(titulo.clone()))
                 })
             })
@@ -409,7 +411,10 @@ impl Lateral {
             .when_some(pode_mover, |d, conta| {
                 let nome = p.nome.clone();
                 let na_mao = PessoaNaMao { conta, nome, sala };
-                d.on_drag(na_mao, |p, _, _, cx| {
+                let este = cx.entity();
+                d.on_drag(na_mao, move |p, _, _, cx| {
+                    // Uma sala largada fora da lista deixa o risco de onde ela ia cair.
+                    este.update(cx, |l, _| l.alvo = None);
                     cx.new(|_| NaMao(p.nome.clone().into()))
                 })
             })
