@@ -55,6 +55,10 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
   no mesmo microfone. O Chromium pede cru, e o cpal não sabe pedir, então quem abre somos nós. O
   registro diz se abriu com ou sem os filtros. Não se diz ao Windows que é uma conversa: pela
   documentação, ele baixaria o volume do jogo.
+- **Escolhido, um microfone ou uma saída de som vale de novo assim que reconecta.** Enquanto está fora, vale
+  o do sistema. No microfone é o Windows que avisa (`aparelhos/windows.rs`); na saída, pergunta-se a cada
+  segundo, e só enquanto se toca na de reserva (`saida.rs`). Sem isso, um fone que piscava deixava a pessoa
+  no microfone do notebook até sair da call. Nunca exercido desligando um aparelho de verdade.
 - **O som que sai é de uma mesa nossa** (`crates/som/src/mesa.rs`), porque o SDK só sabe calar uma faixa:
   sem ela não haveria volume por pessoa.
 - **Quem cai volta sozinho, sem limite de tentativas** (`chamada.rs`): a cada 3 s no começo, a cada 30 s
@@ -101,6 +105,18 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
   `o_certificado_da_producao_e_aceito` cobre as duas sem entrar em nada.
 - **O quadro da live fica fora do fluxo** (`absolute`). Dentro dele, a proporção da imagem empurra a
   coluna e os botões para fora da janela.
+
+## O bot de música
+
+- **O download recusado é refeito na hora, até três vezes, em vez de a música ser pulada** (`insistir`, em
+  `musica/src/lib.rs`). O YouTube acha a música e recusa o arquivo ao acaso (HTTP 403). Medido em
+  19/12/2026, com 80 músicas: 18 recusadas na primeira, 13 delas vieram na segunda e as outras 5 na
+  terceira. Cada tentativa leva uns 4 s.
+- **Não há motor de JavaScript, e a Saga tem um** (o Electron dela). O `yt-dlp` avisa que um dia o YouTube vai
+  exigir. Foi medido embutir um QuickJS no próprio app (`--js-runtimes quickjs:<programa>`, que só é chamado
+  com `--help` e `--script <arquivo>`, e precisa de um `structuredClone`): a resposta é a mesma do Node, mas em
+  30 s contra 4, com um jogo aberto. Nesse dia, é isso ou baixar o Deno como se baixa o `yt-dlp`.
+- **Quando o YouTube mudar**, o teste `o_youtube_de_verdade` diz o que quebrou. Ele não faz som nem abre janela.
 
 ## Como o servidor está montado
 
