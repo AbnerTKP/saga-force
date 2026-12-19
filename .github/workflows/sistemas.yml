@@ -177,6 +177,19 @@ jobs:
             tee -a "$RUNNER_TEMP/registro.txt"
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: "pacote/*/SAGA-FORCE-*.dmg", retention-days: 30 }
+      # Numa versão não: ela sai de um commit que já passou por aqui, e os minutos daqui contam por dez.
+      - name: Testes
+        if: ${{ !cancelled() && github.ref == 'refs/heads/mac' }}
+        timeout-minutes: 30
+        run: |
+          {
+            cargo clippy --locked --workspace --exclude central --all-targets --features saga-force/foto -- -D warnings
+            cargo test --locked --workspace --exclude central --features saga-force/foto
+          } 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
+      - name: Abrir de verdade
+        if: ${{ !cancelled() && github.ref == 'refs/heads/mac' }}
+        timeout-minutes: 10
+        run: ferramentas/provar-no-mac.sh "$RUNNER_TEMP/fotos" 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
       - if: always()
         run: ferramentas/contar.sh mac ${{ job.status }}
       # Mesmo quando falha: o que já compilou não se compila, nem se paga, outra vez.
