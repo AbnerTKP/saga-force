@@ -898,6 +898,7 @@ dependencies = [
  "tokio",
  "ureq",
  "wasapi",
+ "windows 0.62.2",
  "zune-jpeg",
 ]
 

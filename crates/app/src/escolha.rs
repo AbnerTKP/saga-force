@@ -6,7 +6,7 @@ use crate::{
     icones::{self, icone},
     pecas::{FORTE, Tom, botao, caixa, explica, marcar, pe_da_caixa, rotulo},
 };
-use call::{Fonte, TipoDeFonte, fontes, miniatura};
+use call::{Fonte, Fotografo, TipoDeFonte, fontes};
 use gpui::{
     AnyElement, App, Context, Div, ElementId, ObjectFit, RenderImage, Stateful, StyledImage, Task,
     Window, div, img, prelude::*, px, rgb,
@@ -25,10 +25,11 @@ struct Retrato {
 }
 
 impl Retrato {
-    fn de(fonte: &Fonte) -> Self {
+    fn de(fonte: &Fonte, fotografo: &mut Fotografo) -> Self {
         let pronta = |bgra| Arc::new(RenderImage::new(vec![Frame::new(bgra)]));
-        let foto =
-            miniatura(fonte).and_then(|m| RgbaImage::from_raw(m.largura, m.altura, m.pontos));
+        let foto = fotografo
+            .foto(fonte)
+            .and_then(|m| RgbaImage::from_raw(m.largura, m.altura, m.pontos));
         let icone = (fonte.tipo == TipoDeFonte::Janela)
             .then(|| computador::icone_da_janela(fonte.id as isize))
             .flatten()
@@ -80,10 +81,13 @@ impl Comum {
                 if mostra.is_err() {
                     return;
                 }
+                let mut fotografo = Fotografo::default();
                 for (i, fonte) in achadas.into_iter().enumerate() {
-                    let retrato = cx
-                        .background_spawn(async move { Retrato::de(&fonte) })
-                        .await;
+                    let tirar = cx.background_spawn(async move {
+                        (Retrato::de(&fonte, &mut fotografo), fotografo)
+                    });
+                    let retrato;
+                    (retrato, fotografo) = tirar.await;
                     let mostra = this.update(cx, |this, cx| {
                         this.retratos.insert(i, retrato);
                         cx.notify();

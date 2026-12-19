@@ -59,6 +59,15 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
   e quem escolhe a janela é ela.
 - **No Mac a tela é gravada por nós** (`call/src/mac.rs`), e não pelo WebRTC: ele abre o seletor do macOS
   por cima do nosso, e até alguém escolher nele a live fica preta.
+- **No Windows também** (`call/src/tela/windows.rs`). O WebRTC espera a placa de vídeo devolver cada
+  quadro antes de olhar o seguinte: com um jogo aberto são uns 30 ms, e a live pedida a 60 ficava entre
+  34 e 45 quadros. A nossa deixa vários a caminho e entrega todos os que o Windows dá (50 a 57, com o
+  mesmo jogo). Medido em 19/12/2026, alternando as duas. A do WebRTC ficou de reserva, e o diário diz
+  quando ela entra. Três armadilhas, cada uma com o seu teste:
+  - A `GraphicsCapture.dll` sai da memória com uma thread dela ainda rodando quando a janela gravada
+    fecha, e o programa inteiro cai. Por isso ela é carregada de propósito e nunca solta.
+  - A janela que muda de tamanho e fica quieta não manda outro quadro: a captura recomeça.
+  - O aviso de que a janela fechou só chega a thread com fila de mensagens: pergunta-se se ela existe.
 - **Quadro que chega não prova captura.** Enquanto nada é capturado, o LiveKit manda um quadro preto a cada
   100 ms, do tamanho pedido. O teste da tela aceitou isso no Mac: "1080p a 10,0 quadros", sem tela
   nenhuma. Hoje ele pede a espera num tamanho impossível, e ela não se confunde com o que é de verdade.
@@ -137,7 +146,8 @@ de hoje fala com ele sem saber da troca.
 - Tela nova começa pelo desenho, com opções para o dono escolher, antes do código.
 - **Não abrir janela no computador do dono.** A foto escondida (ver o `README.md`) mostra a tela.
 - Teste usa `Aparelhos::DeMentira`: nem microfone nem alto-falante do dono entram em teste. E teste
-  novo não abre porta para a rede, porque o firewall do Windows pergunta na tela.
+  novo não abre porta para a rede, porque o firewall do Windows pergunta na tela. O `call_inteira.rs`
+  abre, e não há como evitar: o WebRTC não usa 127.0.0.1. Só rode com o sim do dono.
 - O que só foi verificado no papel se diz. Som, câmera, Mac e Linux dependem do dono.
 - O código do Zed que fala com o LiveKit é GPL: serve para aprender, não para copiar. O GPUI e o
   SDK do LiveKit são Apache 2.0.

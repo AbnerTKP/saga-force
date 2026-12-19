@@ -1,4 +1,4 @@
-//! O capturador do próprio WebRTC, que serve ao Windows e ao Linux.
+//! O capturador do próprio WebRTC, que serve ao Linux. No Windows, dele vêm a lista e as miniaturas.
 
 use super::{Fonte, Miniatura, TipoDeFonte, converter, encolher, mandar};
 use crate::diario;
@@ -17,6 +17,8 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+
+pub(super) type Preparo = ();
 
 /// No Wayland, nenhum programa vê as telas dos outros: quem pergunta o que mostrar é o sistema, quando
 /// a captura começa.
@@ -71,7 +73,7 @@ pub(super) fn fontes() -> Vec<Fonte> {
 }
 
 /// No Wayland, começar a capturar abre a pergunta do sistema, e por isso lá não há miniatura.
-pub(super) fn miniatura(fonte: &Fonte) -> Option<Miniatura> {
+pub(super) fn miniatura(fonte: &Fonte, (): &mut Preparo) -> Option<Miniatura> {
     if o_sistema_pergunta() {
         return None;
     }
@@ -121,7 +123,7 @@ pub(super) fn rodar(
         Ok(quadro) => {
             let tamanho = (quadro.width(), quadro.height());
             if let Some(imagem) = converter(quadro.data(), quadro.stride(), tamanho, teto) {
-                mandar(&imagem, &destino, comeco);
+                mandar(&imagem, &destino, comeco.elapsed());
             }
         }
         // Um quadro perdido (a tela de bloqueio, a troca de resolução): o próximo vem.

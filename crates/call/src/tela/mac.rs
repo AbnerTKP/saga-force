@@ -33,6 +33,8 @@ use std::{
 /// A tela parada não manda quadro nenhum, e quem acabou de abrir a live precisa de um.
 const PARADA: Duration = Duration::from_millis(200);
 
+pub(super) type Preparo = ();
+
 /// Vazia quando falta a permissão de gravar a tela.
 pub(super) fn fontes() -> Vec<Fonte> {
     let eu = std::process::id() as i32;
@@ -160,7 +162,7 @@ fn olhar(amostra: &CMSampleBuffer, chegou: impl Fn(&[u8], u32, (i32, i32))) {
     unsafe { CVPixelBufferUnlockBaseAddress(&imagem, SO_LER) };
 }
 
-pub(super) fn miniatura(fonte: &Fonte) -> Option<Miniatura> {
+pub(super) fn miniatura(fonte: &Fonte, (): &mut Preparo) -> Option<Miniatura> {
     let (manda, chegou) = sync_channel(1);
     let ouvir = move |dados: &[u8], passo: u32, tamanho: (i32, i32)| {
         if let Some(foto) = encolher(dados, passo as usize, tamanho) {
@@ -201,7 +203,7 @@ pub(super) fn rodar(
             Err(RecvTimeoutError::Disconnected) => return,
         }
         if let Some(imagem) = &ultimo {
-            mandar(imagem, &destino, comeco);
+            mandar(imagem, &destino, comeco.elapsed());
         }
     }
 }

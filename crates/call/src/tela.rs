@@ -1,4 +1,5 @@
-//! A captura da tela, numa thread só dela: pelo capturador do WebRTC ou, no Mac, pelo do sistema.
+//! A captura da tela, numa thread só dela: pelo sistema, no Windows e no Mac, e pelo capturador do
+//! WebRTC no Linux.
 
 #[cfg(target_os = "macos")]
 mod mac;
@@ -6,8 +7,12 @@ mod mac;
 use mac as este;
 #[cfg(not(target_os = "macos"))]
 mod webrtc;
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 use webrtc as este;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as este;
 
 use livekit::webrtc::{native::yuv_helper, prelude::*, video_source::native::NativeVideoSource};
 use nucleo::qualidade::{Qualidade, caber};
@@ -17,7 +22,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::Instant,
+    time::Duration,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,9 +54,16 @@ pub struct Miniatura {
 
 const MINIATURA: (u32, u32) = (320, 180);
 
-/// Uma foto só da fonte. Demora um pouco: chame fora da thread da janela.
-pub fn miniatura(fonte: &Fonte) -> Option<Miniatura> {
-    este::miniatura(fonte)
+/// Tira a foto das fontes, uma por vez. Guarda o que custa a abrir: o mesmo serve para todas, e no fim se
+/// larga.
+#[derive(Default)]
+pub struct Fotografo(este::Preparo);
+
+impl Fotografo {
+    /// Demora um pouco: chame fora da thread da janela.
+    pub fn foto(&mut self, fonte: &Fonte) -> Option<Miniatura> {
+        este::miniatura(fonte, &mut self.0)
+    }
 }
 
 /// Cada ponto da miniatura é a média dos que ele cobre: pulando pontos, o texto viraria poeira.
@@ -124,10 +136,11 @@ fn converter(dados: &[u8], passo: u32, (l, a): (i32, i32), teto: (u32, u32)) -> 
     Some(imagem)
 }
 
-fn mandar(imagem: &I420Buffer, destino: &NativeVideoSource, comeco: Instant) {
+/// `quando` é a hora do quadro, contada desde que a captura começou.
+fn mandar(imagem: &I420Buffer, destino: &NativeVideoSource, quando: Duration) {
     destino.capture_frame(&VideoFrame {
         rotation: VideoRotation::VideoRotation0,
-        timestamp_us: i64::try_from(comeco.elapsed().as_micros()).unwrap_or_default(),
+        timestamp_us: i64::try_from(quando.as_micros()).unwrap_or_default(),
         frame_metadata: None,
         buffer: imagem,
     });
@@ -143,7 +156,7 @@ mod testes {
         prelude::LocalVideoTrack,
         webrtc::{prelude::RtcVideoSource, video_stream::native::NativeVideoStream},
     };
-    use std::time::Duration;
+    use std::time::Instant;
 
     #[test]
     fn a_miniatura_encolhe_pela_media() {
@@ -170,7 +183,9 @@ mod testes {
     fn cada_fonte_tem_miniatura() {
         let todas = fontes();
         let comeco = Instant::now();
-        let quantas = todas.iter().filter(|f| miniatura(f).is_some()).count();
+        let mut fotografo = Fotografo::default();
+        let fotos = todas.iter().filter_map(|f| fotografo.foto(f));
+        let quantas = fotos.count();
         println!("{quantas} de {} em {:?}", todas.len(), comeco.elapsed());
         assert!(quantas > 0);
     }
