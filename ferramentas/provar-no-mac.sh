@@ -42,6 +42,9 @@ testar --lib cada_fonte_tem_miniatura || falhou "a miniatura"
 diz "o som do computador"
 testar --lib o_que_o_force_toca || falhou "o som do computador"
 
+diz "a licença da câmera e do microfone"
+testar --lib o_macos_responde || falhou "a licença"
+
 diz "o copiado e o ícone de um programa"
 testar --bins computador || falhou "o copiado ou o ícone"
 

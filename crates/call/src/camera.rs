@@ -81,6 +81,8 @@ fn melhor(formatos: &[CameraFormat]) -> Option<CameraFormat> {
 }
 
 fn abrir(escolhida: Option<&str>) -> Result<Camera, String> {
+    #[cfg(target_os = "macos")]
+    crate::licenca::pedir(crate::licenca::Aparelho::Camera)?;
     let todas = todas();
     let qual = escolhida
         .and_then(|id| todas.iter().find(|c| id_de(c) == id))

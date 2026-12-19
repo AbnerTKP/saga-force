@@ -205,6 +205,10 @@ impl Voz {
             return;
         }
         self.geracao += 1;
+        #[cfg(target_os = "macos")]
+        if let Err(erro) = crate::licenca::pedir(crate::licenca::Aparelho::Microfone) {
+            return self.falhou(erro);
+        }
         let (geracao, entrega, avisa) = (self.geracao, self.eu.clone(), self.eu.clone());
         let abriu = Captura::abrir(
             self.ajustes.aparelho.as_deref(),
