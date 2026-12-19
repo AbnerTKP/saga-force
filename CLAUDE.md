@@ -68,6 +68,13 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
   960 MB. Por isso o quadro chega do tamanho em que aparece (`Vitrine::cabe_em`): no palco de 792
   pontos, ficou em 252 MB, contra 106 MB com a imagem parada. Medido em 18/12/2026 com a janela
   escondida; em tela cheia volta a ser 1080p.
+- **O GPUI guarda para sempre toda imagem que abre, e um GIF inteiro, com todos os quadros.** Por isso as
+  imagens passam por `imagens.rs`, que solta a que saiu da tela, e os GIFs por `filmes.rs`, que os abre
+  quadro a quadro. O dono viu o FORCE gastar mais memória que a Saga: num passeio por quatro perfis e uma
+  sala de fotos, ia de 59 a 696 MB e não voltava. Hoje para em 99. Imagem nova usa `Pedido::fonte`, e
+  nunca `img(url)` direto.
+- **Medir memória com a janela escondida exige uma `foto` de vez em quando.** O DirectX só devolve a
+  textura solta quando um quadro é apresentado; sem isso a bancada mostra um vazamento que não existe.
 - **O endereço da produção é um IP com certificado próprio, e isso pede duas coisas na call.** As
   autoridades vão dentro do programa (`rustls-tls-webpki-roots`), porque o Windows só baixa uma raiz
   quando precisa dela. E a biblioteca de criptografia é escolhida em `Call::nova`: as dependências
