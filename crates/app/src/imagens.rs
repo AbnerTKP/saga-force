@@ -14,7 +14,10 @@ use std::{
     hash::{Hash, Hasher},
     io::Cursor,
     path::PathBuf,
-    sync::{Arc, OnceLock},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::{Duration, Instant, SystemTime},
 };
 
@@ -52,6 +55,13 @@ impl Acervo {
             cx.background_executor()
                 .spawn(async move { limpar(&pasta) })
                 .detach();
+        }
+        // Quem sai de uma conta e entra em outra não leva as imagens da primeira.
+        if cx.has_global::<Self>() {
+            let velho = cx.remove_global::<Self>().vistas.into_inner();
+            for chave in velho.imagens.into_keys() {
+                cx.remove_asset::<Carregar>(&chave);
+            }
         }
         cx.set_global(Self::novo(servidor, pasta));
     }
@@ -310,6 +320,11 @@ pub fn parada_ou_viva(url: SharedString, como: Como) -> ImageSource {
     })
 }
 
+/// Uma foto de celular, aberta para encolher, passa de cinquenta megas. Numa sala cheia delas, abrem-se
+/// duas por vez, e não todas juntas.
+static FILAS: [Mutex<()>; 2] = [Mutex::new(()), Mutex::new(())];
+static VEZ: AtomicUsize = AtomicUsize::new(0);
+
 pub enum Carregar {}
 
 impl Asset for Carregar {
@@ -322,7 +337,9 @@ impl Asset for Carregar {
             let erro = |texto: String| ImageCacheError::Asset(texto.into());
             let buscar = buscar.ok_or_else(|| erro("sem servidor".into()))?;
             let bytes = buscar().map_err(erro)?;
+            let fila = FILAS[VEZ.fetch_add(1, Ordering::Relaxed) % FILAS.len()].lock();
             let imagem = decodificar(&bytes, chave.como).map_err(|e| erro(e.to_string()))?;
+            drop(fila);
             Ok(Arc::new(RenderImage::new([Frame::new(imagem)])))
         }
     }
@@ -563,6 +580,29 @@ pub(crate) mod testes {
         assert_eq!(fora, ["saiu antes", "pequena e velha"].map(chave));
         assert_eq!(vistas.largar(ha(100), agora), [chave("saiu agora")]);
         assert!(vistas.imagens.contains_key(&chave("na tela")));
+    }
+
+    #[gpui::test]
+    fn trocar_de_conta_solta_as_imagens(cx: &mut TestAppContext) {
+        let chave = Chave {
+            url: "https://a/arquivos/a.png".into(),
+            como: Como::Caber(1, 1),
+        };
+        cx.update(|cx| {
+            Acervo::abrir(servidor::Servidor::novo("https://a"), None, cx);
+            cx.fetch_asset::<Carregar>(&chave);
+            let vista = Vista {
+                quando: Instant::now(),
+                peso: 1,
+            };
+            let acervo = cx.global::<Acervo>();
+            let mut vistas = acervo.vistas.borrow_mut();
+            vistas.imagens.insert(chave.clone(), vista);
+            drop(vistas);
+            assert!(cx.has_asset::<Carregar>(&chave));
+            Acervo::abrir(servidor::Servidor::novo("https://b"), None, cx);
+            assert!(!cx.has_asset::<Carregar>(&chave));
+        });
     }
 
     #[test]
