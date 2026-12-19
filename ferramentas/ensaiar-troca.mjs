@@ -29,6 +29,11 @@ const script = (nome, ...args) =>
   execFileSync('bash', [join(raiz, 'ferramentas', nome), ...args], { cwd: raiz, env: ambiente, stdio: 'inherit' });
 const naSaga = (...args) =>
   execFileSync('docker', ['compose', '-f', join(daSaga, 'docker-compose.ip.yml'), ...args], { stdio: 'inherit' });
+/** 200 é o servidor do FORCE, e 404 o da Saga. A conexão guardada pode ser a do que acabou de sair: tenta de novo. */
+const quemAtende = async () => {
+  const perguntar = async () => (await fetch(`${base}/atualizacao?sistema=windows`)).status;
+  return perguntar().catch(perguntar);
+};
 const tentar = async (f) => { try { return await f(); } catch { return null; } };
 
 async function esperar(diz, f) {
@@ -70,7 +75,7 @@ const naSagaDeHoje = await retrato();
 
 passo('conferir não muda quem atende');
 script('publicar-servidor.sh', '--conferir');
-assert.equal((await fetch(`${base}/atualizacao?sistema=windows`)).status, 404, 'quem atende ainda é a Saga');
+assert.equal(await quemAtende(), 404, 'quem atende ainda é a Saga');
 
 passo('um servidor quebrado não chega a entrar no ar');
 const binario = join(raiz, 'pacote/servidor/saga-central');
@@ -85,7 +90,7 @@ assert.ok((await fetch(`${base}/health`)).ok, 'a Saga continua no ar');
 passo('a troca');
 const fora = await semAtender(() => script('publicar-servidor.sh'));
 console.log(`ninguém foi atendido por ${(fora / 1000).toFixed(1)} s`);
-assert.equal((await fetch(`${base}/atualizacao?sistema=windows`)).status, 200, 'quem atende é o do FORCE');
+assert.equal(await quemAtende(), 200, 'quem atende é o do FORCE');
 assert.deepEqual(await retrato(), naSagaDeHoje, 'cada um vê o mesmo de antes, com a mesma sessão');
 const { senha } = caio;
 await pedir('/entrar', { corpo: { apelido: 'caio', senha } });
@@ -94,7 +99,7 @@ await pedir('/mensagens', { corpo: { sala, texto: 'escrita no servidor novo' }, 
 passo('a volta');
 const depoisDaTroca = await retrato();
 script('publicar-servidor.sh', '--voltar');
-assert.equal((await fetch(`${base}/atualizacao?sistema=windows`)).status, 404, 'quem atende é a Saga');
+assert.equal(await quemAtende(), 404, 'quem atende é a Saga');
 assert.deepEqual(await retrato(), depoisDaTroca, 'o que se escreveu no servidor novo continua lá');
 await pedir('/entrar', { corpo: { apelido: 'caio', senha } });
 

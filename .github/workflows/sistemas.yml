@@ -97,6 +97,22 @@ jobs:
           chmod +x "$RUNNER_TEMP/appimagetool"
           APPIMAGE_EXTRACT_AND_RUN=1 APPIMAGETOOL="$RUNNER_TEMP/appimagetool" ferramentas/empacotar-linux.sh 2>&1 |
             tee -a "$RUNNER_TEMP/registro.txt"
+      - name: O som do computador
+        run: |
+          {
+            sudo apt-get install -yq --no-install-recommends pulseaudio pulseaudio-utils libasound2-plugins | tail -1
+            pulseaudio --start --exit-idle-time=-1
+            pactl load-module module-null-sink sink_name=calado
+            pactl set-default-sink calado
+            printf 'pcm.!default pulse\nctl.!default pulse\n' > ~/.asoundrc
+            cargo test --locked -p call o_que_o_force_toca -- --ignored --nocapture
+          } 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
+      - name: Abrir de verdade
+        run: |
+          {
+            sudo apt-get install -yq --no-install-recommends xvfb xauth imagemagick mesa-vulkan-drivers fuse3 | tail -1
+            ferramentas/provar-no-linux.sh "$RUNNER_TEMP/fotos"
+          } 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: linux
