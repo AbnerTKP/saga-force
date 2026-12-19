@@ -17,6 +17,15 @@ const BINARIO = exigir('SAGA_CENTRAL', 'o caminho do binário saga-central');
 export const iniciar = ({ env, ...opcoes }) =>
   spawn(BINARIO, [], { env: { ...env, ESCUTA: '127.0.0.1' }, windowsHide: true, ...opcoes });
 
+/** O servidor da Saga em Node, para comparar com ele. Ele escuta em todos os endereços; aqui, só neste. */
+export function iniciarSaga(opcoes) {
+  const soAqui = `import net from 'node:net';
+    const escutar = net.Server.prototype.listen;
+    net.Server.prototype.listen = function (porta, pronto) { return escutar.call(this, Number(porta), '127.0.0.1', pronto); };`;
+  const argumentos = ['--no-warnings', '--import', `data:text/javascript,${encodeURIComponent(soAqui)}`, 'index.mjs'];
+  return spawn(process.execPath, argumentos, { cwd: exigir('SAGA_LEGACY', 'a pasta server da Saga'), windowsHide: true, ...opcoes });
+}
+
 /** Encerra e espera: no Windows o banco continua aberto por um instante, e apagar a pasta dava EBUSY. */
 export async function encerrar(processo) {
   if (!processo || processo.exitCode !== null) return;
