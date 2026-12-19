@@ -179,9 +179,12 @@ fn procurar(programas: &Programas, parar: &AtomicBool) {
 
 #[cfg(test)]
 mod testes {
-    use super::{super::altura_do_tom, *};
+    use super::{
+        super::{altura_do_tom, tom},
+        *,
+    };
     use som::{Saida, Som};
-    use std::{f32::consts::TAU, io::Write};
+    use std::io::Write;
 
     #[test]
     fn le_quem_esta_tocando() {
@@ -189,13 +192,6 @@ mod testes {
                      application.process.id = \"4321\"\n\nSink Input #15\n\tDriver: x\n\n";
         assert_eq!(ler(texto), [(12, Some(4321)), (15, None)]);
         assert_eq!(ler(""), []);
-    }
-
-    fn tom(altura: f32) -> Vec<f32> {
-        let passo = altura * TAU / TAXA as f32;
-        (0..TAXA * 6 * CANAIS)
-            .map(|n| ((n / CANAIS) as f32 * passo).sin() * 0.3)
-            .collect()
     }
 
     /// O FORCE toca um tom e outros dois programas tocam outros: só os deles podem aparecer.

@@ -1,11 +1,15 @@
 //! O som do computador para a live, sem o que o próprio FORCE toca. É o que impede quem está na
 //! call de se ouvir de volta: no Windows, a captura por processo deixa de fora a nossa árvore; no Linux,
-//! grava-se cada um dos outros programas. No Mac, por enquanto, a live vai sem som.
+//! grava-se cada um dos outros programas; no Mac, o próprio sistema tira o nosso som.
 
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
 use linux as este;
+#[cfg(target_os = "macos")]
+mod mac;
+#[cfg(target_os = "macos")]
+use mac as este;
 #[cfg(windows)]
 use windows as este;
 
@@ -18,7 +22,6 @@ use std::{
 pub(crate) const TAXA: u32 = 48_000;
 pub(crate) const CANAIS: u32 = 2;
 
-#[cfg(any(windows, target_os = "linux"))]
 pub(crate) fn capturar(
     destino: NativeAudioSource,
     parar: Arc<AtomicBool>,
@@ -51,15 +54,6 @@ pub(crate) fn capturar(
         Ok(Err(erro)) => Err(erro),
         Err(_) => Err("a captura do som acabou antes de começar".into()),
     }
-}
-
-#[cfg(not(any(windows, target_os = "linux")))]
-pub(crate) fn capturar(
-    _destino: NativeAudioSource,
-    _parar: Arc<AtomicBool>,
-    _runtime: tokio::runtime::Handle,
-) -> Result<thread::JoinHandle<()>, String> {
-    Err("no Mac, o som do computador ainda não vai junto".into())
 }
 
 #[cfg(windows)]
@@ -150,7 +144,7 @@ pub(crate) mod windows {
 }
 
 /// A altura de um tom no que foi escutado, pela conta de Goertzel.
-#[cfg(all(test, any(windows, target_os = "linux")))]
+#[cfg(test)]
 fn altura_do_tom(amostras: &[f32], tom: f32) -> f32 {
     let passo = 2. * f64::from(tom / TAXA as f32 * std::f32::consts::TAU).cos();
     let (mut a, mut b) = (0f64, 0f64);
@@ -159,6 +153,15 @@ fn altura_do_tom(amostras: &[f32], tom: f32) -> f32 {
     }
     let potencia = a * a + b * b - passo * a * b;
     (potencia.max(0.).sqrt() * 2. / amostras.len() as f64) as f32
+}
+
+/// Seis segundos de um tom, nos dois canais.
+#[cfg(all(test, not(windows)))]
+fn tom(altura: f32) -> Vec<f32> {
+    let passo = altura * std::f32::consts::TAU / TAXA as f32;
+    (0..TAXA * 6 * CANAIS)
+        .map(|n| ((n / CANAIS) as f32 * passo).sin() * 0.3)
+        .collect()
 }
 
 /// Toca um tom que ninguém ouve (19,5 kHz, a -66 dB do máximo) e confere quem o escuta. Precisa
