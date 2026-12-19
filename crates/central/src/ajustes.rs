@@ -17,6 +17,8 @@ pub struct Ajustes {
     pub dono: String,
     pub banco: String,
     pub arquivos: PathBuf,
+    /// Onde ficam os instaladores que este servidor entrega.
+    pub atualizacoes: PathBuf,
     pub giphy: String,
     pub pix: Pix,
     pub resend: String,
@@ -49,13 +51,15 @@ impl Ajustes {
         }
         let porta = ou("PORT", "3001");
         let banco = ou("BANCO", "./dados/cantinho.db");
-        let arquivos = match var("ARQUIVOS") {
+        let ao_lado_do_banco = |nome: &str, pasta: &str| match var(nome) {
             Some(pasta) => PathBuf::from(pasta),
             None => Path::new(&banco)
                 .parent()
                 .unwrap_or(Path::new(""))
-                .join("arquivos"),
+                .join(pasta),
         };
+        let arquivos = ao_lado_do_banco("ARQUIVOS", "arquivos");
+        let atualizacoes = ao_lado_do_banco("ATUALIZACOES", "atualizacoes");
         Ok(Ajustes {
             porta: js::aparar(&porta)
                 .parse()
@@ -69,6 +73,7 @@ impl Ajustes {
             nome_do_servidor: ou("SERVER_NAME", "Saga"),
             dono: ou_vazio("DONO"),
             arquivos,
+            atualizacoes,
             banco,
             giphy: ou_vazio("GIPHY_KEY"),
             pix: pix::ler(

@@ -19,6 +19,7 @@ use crate::plataforma;
 use crate::presenca::Atividades;
 use crate::registro::{avisar, dizer};
 use crate::relogio::{MINUTO, agora};
+use crate::versoes;
 
 /// Para onde um moderador moveu alguém. O app da pessoa vem buscar e entra sozinho na outra sala.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -113,12 +114,12 @@ impl Central {
             .filter(|m| agora() - m.em <= MINUTO)
     }
 
-    /// Busca os Releases e escreve na sala o que falta. Sem rede, tenta de novo na próxima.
+    /// Escreve na sala das notas as versões que faltam.
     pub async fn cuidar_das_notas(self: &Arc<Self>) {
         let publicou = self
             .a_parte(|c| {
-                let lancamentos = notas::buscar_lancamentos()?;
-                notas::publicar(&c.db(), c.casa, &lancamentos, agora())
+                let todas = versoes::todas(&c.ajustes.atualizacoes)?;
+                notas::publicar(&c.db(), c.casa, &todas)
             })
             .await;
         match publicou {

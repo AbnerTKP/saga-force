@@ -42,6 +42,7 @@ pub async fn chamar(chave: &str, c: &Arc<Central>, p: &mut Pedido) -> Res<Option
         "POST /eu/email/desistir" => conta::desistir_do_email(c, p),
         "POST /relatos" => conta::relatar(c, p).await,
         "GET /pix" => conta::pix(c, p),
+        "GET /atualizacao" => conta::atualizacao(c, p).await,
 
         "GET /servidor" => servidor::ver(c, p),
         "PATCH /servidor" => servidor::renomear(c, p).await,

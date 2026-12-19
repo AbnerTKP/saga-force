@@ -40,3 +40,4 @@ pub mod rotas;
 pub mod salas;
 pub mod servidores;
 pub mod sons;
+pub mod versoes;

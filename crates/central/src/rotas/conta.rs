@@ -22,6 +22,7 @@ use crate::relogio::agora;
 use crate::repositorios::{membros as tabela_de_membros, servidores as tabela_de_servidores};
 use crate::salas;
 use crate::servidores;
+use crate::versoes;
 
 fn estado_do_email(c: &Central, db: &Db, conta: &Conta) -> Res<Value> {
     let ligado = c.correio.ligado();
@@ -305,4 +306,11 @@ pub async fn relatar(c: &Arc<Central>, p: &mut Pedido) -> Res<Value> {
 pub fn pix(c: &Central, p: &Pedido) -> Res<Value> {
     quem::conta(c, p)?;
     Ok(json!({ "codigo": c.ajustes.pix.codigo }))
+}
+
+/// Sem conta, porque o app pergunta antes de entrar.
+pub async fn atualizacao(c: &Arc<Central>, p: &mut Pedido) -> Res<Value> {
+    let sistema = p.consulta("sistema").unwrap_or_default();
+    c.a_parte(move |c| versoes::ver(&c.ajustes.atualizacoes, &sistema))
+        .await
 }

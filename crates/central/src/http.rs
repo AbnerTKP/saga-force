@@ -1,6 +1,7 @@
 //! A porta: ouvir, ler o pedido, responder. O que cada endereço faz está em `rotas`.
 
 use std::net::SocketAddr;
+use std::path::Path;
 use std::pin::{Pin, pin};
 use std::sync::Arc;
 use std::task::{Context, Poll, ready};
@@ -25,6 +26,7 @@ use crate::erro::{Erro, Res, malformado};
 use crate::js;
 use crate::registro::avisar;
 use crate::rotas;
+use crate::versoes;
 
 /// Corpo JSON acima disto não é pedido de ninguém. Conta em unidades UTF-16, como o Node contava.
 const JSON_MAXIMO: usize = 100_000;
@@ -316,7 +318,59 @@ async fn entregar_arquivo(central: &Central, nome: &str) -> Response<Corpo> {
     let Some(tipo) = arquivos::tipo_do_nome(&nome) else {
         return nao_encontrado();
     };
-    let caminho = central.ajustes.arquivos.join(&*nome);
+    // O nome é o hash do conteúdo: o que está neste endereço nunca muda.
+    let guarda = "public, max-age=31536000, immutable";
+    entregar(&central.ajustes.arquivos.join(&*nome), tipo, guarda).await
+}
+
+/// Um instalador da lista de versões.
+async fn entregar_instalador(central: &Arc<Central>, nome: &str) -> Response<Corpo> {
+    let nome = percent_encoding::percent_decode_str(nome)
+        .decode_utf8_lossy()
+        .into_owned();
+    let achado = central
+        .a_parte(move |c| Ok(versoes::instalador(&c.ajustes.atualizacoes, &nome)))
+        .await;
+    match achado {
+        Ok(Some(caminho)) => entregar(&caminho, arquivos::OCTETOS, "no-cache").await,
+        _ => nao_encontrado(),
+    }
+}
+
+/// `/baixar`, para mandar a quem ainda não tem o app: leva ao instalador do sistema da pessoa.
+async fn mandar_baixar(central: &Arc<Central>, cabecalhos: &HeaderMap) -> Response<Corpo> {
+    let navegador = cabecalhos
+        .get("user-agent")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_owned();
+    let nome = central
+        .a_parte(move |c| {
+            Ok(versoes::para_o_navegador(
+                &c.ajustes.atualizacoes,
+                &navegador,
+            ))
+        })
+        .await;
+    let onde = nome.ok().flatten().map(|n| {
+        let n = percent_encoding::utf8_percent_encode(&n, percent_encoding::NON_ALPHANUMERIC);
+        HeaderValue::from_str(&format!("/atualizacao/{n}"))
+    });
+    let Some(Ok(onde)) = onde else {
+        let aviso = "O SAGA FORCE é para computador: abra este endereço num Windows.";
+        let mut resposta = responder(StatusCode::OK, Corpo::Pronto(aviso.into()));
+        resposta.headers_mut().insert(
+            "content-type",
+            HeaderValue::from_static("text/plain; charset=utf-8"),
+        );
+        return resposta;
+    };
+    let mut resposta = responder(StatusCode::FOUND, Corpo::Pronto(Bytes::new()));
+    resposta.headers_mut().insert("location", onde);
+    resposta
+}
+
+async fn entregar(caminho: &Path, tipo: &'static str, guarda: &'static str) -> Response<Corpo> {
     let Ok(arquivo) = tokio::fs::File::open(caminho).await else {
         return nao_encontrado();
     };
@@ -333,11 +387,7 @@ async fn entregar_arquivo(central: &Central, nome: &str) -> Response<Corpo> {
     let cabecalhos = resposta.headers_mut();
     cabecalhos.insert("content-length", HeaderValue::from(tamanho));
     cabecalhos.insert("content-type", HeaderValue::from_static(tipo));
-    // O nome é o hash do conteúdo: o que está neste endereço nunca muda.
-    cabecalhos.insert(
-        "cache-control",
-        HeaderValue::from_static("public, max-age=31536000, immutable"),
-    );
+    cabecalhos.insert("cache-control", HeaderValue::from_static(guarda));
     if tipo == arquivos::OCTETOS {
         cabecalhos.insert(
             "content-disposition",
@@ -370,6 +420,15 @@ async fn atender(
         .filter(|_| partes.method == Method::GET)
     {
         return Ok(entregar_arquivo(&central, nome).await);
+    }
+    if let Some(nome) = caminho
+        .strip_prefix("/atualizacao/")
+        .filter(|_| partes.method == Method::GET)
+    {
+        return Ok(entregar_instalador(&central, nome).await);
+    }
+    if caminho == "/baixar" && partes.method == Method::GET {
+        return Ok(mandar_baixar(&central, &partes.headers).await);
     }
 
     let chave = format!("{} {caminho}", partes.method);
