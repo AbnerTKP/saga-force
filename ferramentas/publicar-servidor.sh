@@ -21,14 +21,9 @@ if [ "$qual" = --voltar ]; then
   echo "=== Voltando para o servidor da Saga ==="
   do_force "stop token"
   da_saga "start token"
-  for _ in $(seq 1 20); do
-    if la "curl -sf -m 5 http://127.0.0.1:3001/health >/dev/null"; then
-      ok "a Saga está atendendo"
-      exit 0
-    fi
-    sleep 1
-  done
-  parar "a Saga não respondeu: veja docker logs server-token-1"
+  a_saga_responde || parar "a Saga não respondeu: veja docker logs server-token-1"
+  ok "a Saga está atendendo"
+  exit 0
 fi
 [ -z "$qual" ] || [ "$qual" = --conferir ] || parar "não sei o que é $qual"
 
@@ -91,10 +86,12 @@ do_force "logs --tail 20 token" >&2 || true
 do_force "stop token" || true
 if [ "$primeira" = 1 ]; then
   da_saga "start token"
+  a_saga_responde || parar "NINGUÉM ESTÁ ATENDENDO: a Saga também não voltou, veja docker logs server-token-1"
   parar "a Saga voltou ao ar, com os mesmos dados"
 elif la "docker image inspect saga-force-token:antes >/dev/null 2>&1"; then
   la "docker tag saga-force-token:antes saga-force-token"
   do_force "up -d token"
+  responde || parar "NINGUÉM ESTÁ ATENDENDO: o de antes também não voltou, veja docker logs saga-force-token-1"
   parar "o servidor de antes voltou ao ar"
 fi
 parar "não há servidor de antes para voltar"

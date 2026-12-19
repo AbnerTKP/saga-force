@@ -43,6 +43,14 @@ tem_folga() {
   [ "${disco:-0}" -ge 1024 ] || erro "menos de 1 GB de disco livre"
 }
 
+a_saga_responde() {
+  for _ in $(seq 1 20); do
+    ! la "curl -sf -m 5 http://127.0.0.1:3001/health >/dev/null" || return 0
+    sleep 1
+  done
+  return 1
+}
+
 # O servidor responde, e é o do FORCE: o da Saga não conhece esta rota.
 responde() {
   local resposta
