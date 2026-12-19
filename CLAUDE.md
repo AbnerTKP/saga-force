@@ -42,17 +42,23 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
   marca sumir para quem está na Saga.
 - **A live dos outros só é pedida ao servidor quando se escolhe assistir**, imagem e som
   (`nucleo/src/audivel.rs`). `auto_subscribe` fica desligado por isso.
-- **O eco da live tem duas defesas diferentes.** No microfone, é o cancelamento do WebRTC, que
-  conhece o que sai no alto-falante porque o `PlatformAudio` cuida dos dois. No som do computador, é a
-  captura por processo do Windows deixando de fora a nossa árvore (`som_do_pc.rs`).
-- **O SDK não tem volume por pessoa.** Dá para calar uma faixa, e só. O volume de cada um, na fase
-  do dia a dia, pede uma mesa de som nossa no lugar da saída do `PlatformAudio`.
+- **O eco da live tem duas defesas diferentes.** No microfone, é o cancelamento do WebRTC, a quem
+  contamos tudo o que sai no alto-falante (`microfone.rs`). No som do computador, é a captura por processo
+  do Windows deixando de fora a nossa árvore (`som_do_pc.rs`).
+- **O som que sai é de uma mesa nossa** (`crates/som/src/mesa.rs`), porque o SDK só sabe calar uma faixa:
+  sem ela não haveria volume por pessoa.
+- **Quem cai volta sozinho, sem limite de tentativas** (`chamada.rs`): a cada 3 s no começo, a cada 30 s
+  depois. Só um "não pode" do servidor, ou a pessoa desligar, encerra.
+- **A live por cima do jogo é só do Windows**, como na Saga. No Mac e no Wayland um app comum não pode
+  ficar sempre na frente e deixar o clique passar.
+- **A miniatura de cada janela também é só do Windows e do X11.** No Mac e no Wayland, começar a capturar
+  abre a pergunta do sistema, e quem escolhe a janela é ela.
 - **No Windows o GPUI não tem superfície de vídeo.** Cada quadro da live vira uma imagem nova, e a
   anterior precisa ser solta com `drop_image`, ou a memória da placa de vídeo cresce sem parar.
   Mesmo solta, a placa demora a devolvê-la: com quadros de 1080p o programa oscilou entre 330 e
   960 MB. Por isso o quadro chega do tamanho em que aparece (`Vitrine::cabe_em`): no palco de 792
   pontos, ficou em 252 MB, contra 106 MB com a imagem parada. Medido em 18/12/2026 com a janela
-  escondida; em tela cheia volta a ser 1080p, e isso se resolve na fase da live inteira.
+  escondida; em tela cheia volta a ser 1080p.
 - **O endereço da produção é um IP com certificado próprio, e isso pede duas coisas na call.** As
   autoridades vão dentro do programa (`rustls-tls-webpki-roots`), porque o Windows só baixa uma raiz
   quando precisa dela. E a biblioteca de criptografia é escolhida em `Call::nova`: as dependências
@@ -88,6 +94,8 @@ de hoje fala com ele sem saber da troca.
 - **O instalador é nosso** (`crates/instalador`), com o app comprimido dentro. Vale para a primeira vez,
   para cada versão e para quem vem da Saga, que o chama como chamava o dela (`/S --force-run --updated`).
   Instala só para a conta de quem usa, e por isso nunca pede senha de administrador.
+- **A telinha de "Atualizando…" é do instalador** (`tela.rs`), porque é ele que está vivo enquanto o app
+  troca. Vindo da Saga ela não aparece: a Saga já mostra a dela, que o instalador fecha no fim.
 - **Um programa aberto não se apaga, mas muda de nome.** É assim que a versão nova entra com o app ainda
   na tela, e o velho sai na próxima.
 - **Quem entrega as versões é o servidor** (`/atualizacao`), porque este repositório é privado. O app

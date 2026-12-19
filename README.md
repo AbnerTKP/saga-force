@@ -27,8 +27,8 @@ Para conferir a tela sem abrir janela nenhuma, o app se desenha escondido e grav
 cargo run --features foto -- --tela call --foto fotos/call.png
 ```
 
-As telas são `entrar`, `entrar-erro`, `abrindo`, `sem-rede`, `casa`, `call`, `live`, `escolher` e
-`aviso`, com gente inventada e sem rede. Com a tela `live`, `--quadros 400` passa uma live de mentira
+As telas (`entrar`, `falta-email`, `casa`, `call`, `live`, `flutuante`, `escolher`, `cfg-cargos` e
+outras, no fim de `janela.rs` e de `casa.rs`) têm gente inventada e não usam a rede. Com a tela `live`, `--quadros 400` passa uma live de mentira
 em 1080p e diz quanto custou desenhar cada quadro; `--largura 792` muda o tamanho dela, e `--parado`
 repete o mesmo quadro, para saber quanto do número é da própria medição.
 
