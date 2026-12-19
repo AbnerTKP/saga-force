@@ -17,8 +17,8 @@ permissions:
 
 concurrency:
   group: sistemas-${{ github.ref }}
-  # Quem já começou termina: senão, dois envios seguidos jogam fora os minutos do primeiro.
-  cancel-in-progress: false
+  # Um envio novo para o anterior, que já deixa guardado o que compilou.
+  cancel-in-progress: true
 
 defaults:
   run:
@@ -107,7 +107,9 @@ jobs:
           chmod +x "$RUNNER_TEMP/appimagetool"
           APPIMAGE_EXTRACT_AND_RUN=1 APPIMAGETOOL="$RUNNER_TEMP/appimagetool" ferramentas/empacotar-linux.sh 2>&1 |
             tee -a "$RUNNER_TEMP/registro.txt"
+      # Daqui em diante cada passo conta o que achou, mesmo que outro tenha falhado.
       - name: O som do computador
+        if: ${{ !cancelled() }}
         run: |
           {
             sudo apt-get install -yq --no-install-recommends pulseaudio pulseaudio-utils libasound2-plugins | tail -1
@@ -118,6 +120,7 @@ jobs:
             cargo test --locked -p call o_que_o_force_toca -- --ignored --nocapture
           } 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
       - name: Abrir de verdade
+        if: ${{ !cancelled() }}
         run: |
           {
             sudo apt-get install -yq --no-install-recommends xvfb xauth imagemagick mesa-vulkan-drivers fuse3 | tail -1

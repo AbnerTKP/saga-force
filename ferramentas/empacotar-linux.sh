@@ -39,6 +39,8 @@ Categories=Network;InstantMessaging;
 StartupWMClass=saga-force
 FIM
 ln -s usr/bin/saga-force "$pasta/AppRun"
+# O `mktemp` fecha a pasta para os outros usuários, e ela vai assim para dentro do arquivo.
+chmod -R a+rX "$pasta"
 
 ARCH=x86_64 "${APPIMAGETOOL:-appimagetool}" --no-appstream "$pasta" "$saida/$nome"
 cd "$saida"
