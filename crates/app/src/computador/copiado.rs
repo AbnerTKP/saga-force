@@ -35,6 +35,6 @@ mod testes {
         let html = html_copiado().expect("o HTML não veio");
         println!("{html}");
         let colada = nucleo::colagem::lista_colada(&html);
-        assert_eq!(colada.as_deref(), Some("- pão\n- café"));
+        assert_eq!(colada.as_deref(), Some("• pão\n• café"));
     }
 }
