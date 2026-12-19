@@ -498,7 +498,7 @@ impl Janela {
 /// Um servidor de teste só se escolhe numa versão de desenvolvimento: na que se instala, uma
 /// variável perdida no computador mandaria a senha de alguém para outro lugar.
 fn endereco() -> String {
-    let outro = if cfg!(debug_assertions) {
+    let outro = if cfg!(any(debug_assertions, feature = "foto")) {
         std::env::var("SAGA_SERVIDOR").ok()
     } else {
         None

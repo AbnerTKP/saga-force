@@ -53,7 +53,7 @@ pub fn abre_com_o_sistema() -> Option<bool> {
     #[cfg(windows)]
     return Some(lugar()?.abre_com_o_sistema());
     #[cfg(not(windows))]
-    None
+    Some(arranque()?.0.exists())
 }
 
 pub fn abrir_com_o_sistema(liga: bool) -> Result<(), String> {
@@ -64,9 +64,64 @@ pub fn abrir_com_o_sistema(liga: bool) -> Result<(), String> {
     }
     #[cfg(not(windows))]
     {
-        let _ = liga;
-        Err("neste sistema ainda não dá".into())
+        use std::{fs, io::ErrorKind};
+        let (arquivo, texto) = arranque().ok_or("só vale no app instalado")?;
+        let pasta = arquivo.parent().ok_or("não achei a pasta")?;
+        let fez = match liga {
+            true => fs::create_dir_all(pasta).and_then(|()| fs::write(&arquivo, texto)),
+            false => fs::remove_file(&arquivo),
+        };
+        match fez {
+            Err(e) if liga || e.kind() != ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
+        }
     }
+}
+
+/// O arquivo que faz o sistema abrir o app ao ligar, e o que vai escrito nele.
+#[cfg(target_os = "macos")]
+fn arranque() -> Option<(PathBuf, String)> {
+    const NOME: &str = "br.com.tkp.sagaforce";
+    let eu = std::env::current_exe().ok().filter(|_| instalado())?;
+    let eu = eu.to_str()?.replace('&', "&amp;").replace('<', "&lt;");
+    let texto = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>{NOME}</string>
+  <key>ProgramArguments</key><array><string>{eu}</string><string>{}</string></array>
+  <key>RunAtLoad</key><true/>
+</dict></plist>
+"#,
+        instalador::ENCOLHIDO
+    );
+    let casa = PathBuf::from(std::env::var_os("HOME")?);
+    let pasta = casa.join("Library/LaunchAgents");
+    Some((pasta.join(format!("{NOME}.plist")), texto))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn arranque() -> Option<(PathBuf, String)> {
+    let eu = std::env::var("APPIMAGE").ok()?;
+    // Dentro das aspas de um `.desktop`, estes têm de vir com uma barra antes, e o `%` dobrado.
+    let mut entre_aspas = String::new();
+    for c in eu.chars() {
+        match c {
+            '"' | '`' | '$' | '\\' => entre_aspas.extend(['\\', c]),
+            '%' => entre_aspas.push_str("%%"),
+            _ => entre_aspas.push(c),
+        }
+    }
+    let texto = format!(
+        "[Desktop Entry]\nType=Application\nName={}\nExec=\"{entre_aspas}\" {}\n",
+        instalador::NOME,
+        instalador::ENCOLHIDO
+    );
+    let pasta = match std::env::var_os("XDG_CONFIG_HOME").filter(|p| !p.is_empty()) {
+        Some(pasta) => PathBuf::from(pasta),
+        None => PathBuf::from(std::env::var_os("HOME")?).join(".config"),
+    };
+    Some((pasta.join("autostart/saga-force.desktop"), texto))
 }
 
 /// O que fazer depois de trocar a versão.

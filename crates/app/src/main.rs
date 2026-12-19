@@ -88,8 +88,9 @@ fn main() {
             match arg.as_str() {
                 instalador::ENCOLHIDO => encolhido = true,
                 instalador::DESINSTALAR => sair_do_computador = true,
-                // Um argumento que não se conhece não pode acabar numa janela à mostra.
-                _ => panic!("não sei o que fazer com {arg:?}"),
+                // Num programa de teste, um argumento que não se conhece não pode acabar numa janela à mostra.
+                _ if cfg!(feature = "foto") => panic!("não sei o que fazer com {arg:?}"),
+                _ => {}
             }
         }
         unico = match uma_so::pegar(&nome_do_unico()) {
