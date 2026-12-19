@@ -3,10 +3,10 @@
 //! É o mesmo arquivo SQLite do servidor em Node, e a lista de migrações é a dele por inteiro: a
 //! posição é a identidade de cada uma.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{OpenFlags, OptionalExtension, params};
 
 use crate::erro::{Erro, Res};
 use crate::migracoes::MIGRACOES;
@@ -64,6 +64,73 @@ fn migrar(db: &Db) -> Res<()> {
         db.execute_batch("COMMIT")?;
     }
     Ok(())
+}
+
+/// Uma cópia inteira de um banco que pode estar em uso. Dele só se lê.
+pub fn copiar(de: &str, para: &str) -> Res<()> {
+    let db = Db::open_with_flags(de, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    db.execute("VACUUM INTO ?", [para])?;
+    Ok(())
+}
+
+/// Quantas linhas há em cada tabela de um arquivo, sem mexer nele.
+pub fn contagens(caminho: &str) -> Res<BTreeMap<String, i64>> {
+    let db = Db::open_with_flags(caminho, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let tabelas: Vec<String> = db
+        .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+        )?
+        .query_map([], |l| l.get(0))?
+        .collect::<Result<_, _>>()?;
+    let contar = |tabela: String| {
+        let sql = format!("SELECT count(*) FROM \"{tabela}\"");
+        let n = db.query_row(&sql, [], |l| l.get(0))?;
+        Ok((tabela, n))
+    };
+    tabelas.into_iter().map(contar).collect()
+}
+
+/// O que há de errado num banco já aberto: arquivo estragado, ligação para o que não existe, ou
+/// migração que este servidor não conhece, porque a Saga andou depois dele.
+pub fn defeitos(db: &Db) -> Res<Vec<String>> {
+    let mut achados: Vec<String> = db
+        .prepare("PRAGMA integrity_check")?
+        .query_map([], |l| l.get(0))?
+        .collect::<Result<_, _>>()?;
+    achados.retain(|a| a != "ok");
+    let soltas: i64 = db.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |l| {
+        l.get(0)
+    })?;
+    if soltas > 0 {
+        achados.push(format!("{soltas} ligações para o que não existe"));
+    }
+    let ultima: i64 = db.query_row("SELECT max(n) + 1 FROM migracoes", [], |l| l.get(0))?;
+    if ultima > MIGRACOES.len() as i64 {
+        let n = MIGRACOES.len();
+        achados.push(format!(
+            "o banco tem {ultima} migrações e este servidor conhece {n}"
+        ));
+    }
+    Ok(achados)
+}
+
+/// Os nomes de todo arquivo que o banco espera achar no disco.
+pub fn arquivos_citados(db: &Db) -> Res<HashSet<String>> {
+    let citados = db
+        .prepare(
+            "SELECT foto FROM usuarios UNION SELECT banner FROM usuarios
+             UNION SELECT foto FROM servidores UNION SELECT banner FROM servidores
+             UNION SELECT arquivo FROM sons
+             UNION SELECT imagem FROM mensagens WHERE apagada_em IS NULL
+             UNION SELECT arquivo FROM mensagens WHERE apagada_em IS NULL",
+        )?
+        .query_map([], |l| l.get::<_, Option<String>>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(citados
+        .into_iter()
+        .flatten()
+        .filter(|nome| !nome.is_empty())
+        .collect())
 }
 
 /// Garante que existe um servidor e devolve o id do primeiro, o "de casa". As salas do ambiente só

@@ -1,4 +1,5 @@
-//! Lê o ambiente, abre o banco e a porta, e atende até mandarem parar.
+//! Lê o ambiente, abre o banco e a porta, e atende até mandarem parar. Traz também os comandos de quem
+//! cuida do servidor.
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -7,12 +8,45 @@ use central::ajustes::Ajustes;
 use central::central::Central;
 use central::erro::{Erro, Res};
 use central::registro::{avisar, dizer};
+use central::relogio::agora;
 use central::repositorios::{salas, servidores};
-use central::{http, servidores as regra_dos_servidores};
+use central::{conferir, http, servidores as regra_dos_servidores, versoes};
 
 const DE_QUANTO_EM_QUANTO: Duration = Duration::from_secs(10 * 60);
 
+/// Sem nada, atende. Os comandos são para quem cuida do servidor.
+const COMO_SE_USA: &str = "\
+saga-central                                   atende
+saga-central conferir-banco                    abre uma cópia do banco e diz se ele serve
+saga-central publicar-versao 1.2.0 \"O que mudou\" [\"Outra coisa\"]";
+
 fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let feito = match args.as_slice() {
+        [] => return atender(),
+        [qual] if qual == "conferir-banco" => ler_ajustes().and_then(|a| conferir::conferir(&a)),
+        [qual, versao, notas @ ..] if qual == "publicar-versao" => ler_ajustes()
+            .and_then(|a| versoes::publicar(&a.atualizacoes, versao, notas, agora()))
+            .map(|saiu| format!("a {versao} saiu para {}\n", saiu.join(", "))),
+        _ => Err(Erro::Interno(COMO_SE_USA.to_owned())),
+    };
+    match feito {
+        Ok(texto) => {
+            print!("{texto}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn ler_ajustes() -> Res<Ajustes> {
+    Ajustes::ler(|nome| std::env::var(nome).ok()).map_err(Erro::Interno)
+}
+
+fn atender() -> ExitCode {
     // Uma linha de execução basta para uma VPS de um núcleo. O que bloqueia (senha, rede, disco) vai
     // para as outras, que nascem quando precisa e somem depois.
     let resultado = tokio::runtime::Builder::new_current_thread()
@@ -31,8 +65,7 @@ fn main() -> ExitCode {
 }
 
 async fn rodar() -> Res<()> {
-    let ajustes = Ajustes::ler(|nome| std::env::var(nome).ok()).map_err(Erro::Interno)?;
-    let central = Central::abrir(ajustes)?;
+    let central = Central::abrir(ler_ajustes()?)?;
     let a = &central.ajustes;
     let (porta, endereco) = http::abrir_porta(&a.escuta, a.porta)
         .await

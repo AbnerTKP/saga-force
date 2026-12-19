@@ -11,6 +11,7 @@ pub mod cargos;
 pub mod categorias;
 pub mod central;
 pub mod codigos;
+pub mod conferir;
 pub mod contas;
 pub mod conversas;
 pub mod digitando;
