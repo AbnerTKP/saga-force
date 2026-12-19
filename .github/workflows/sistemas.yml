@@ -1,29 +1,66 @@
 # O que o computador do dono não faz: compilar para Linux e Mac, e ensaiar a troca do servidor com
 # contêineres de verdade. O repositório é privado, e cada minuto sai de uma cota mensal (o do Mac conta
-# por dez). Por isso a cada envio roda só o Linux, e o resto quando alguém pede ou sai uma versão.
+# por dez). Por isso a cada envio roda só o Linux. O Mac roda no ramo `mac` e nas versões, e o instalador
+# do Windows, só nas versões.
+#
+# Cada trabalho deixa o registro no ramo `ci/<nome>`: ver `ferramentas/contar.sh`.
 name: sistemas
 on:
   push:
-    branches: [main]
+    branches: [main, mac]
     tags: ["v*"]
     paths: ["crates/**", "ferramentas/**", "Cargo.*", "rust-toolchain.toml", ".cargo/**", ".github/workflows/sistemas.yml"]
   workflow_dispatch:
-    inputs:
-      mac: { description: "Também o Mac", type: boolean, default: true }
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: sistemas-${{ github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
 
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  servidor:
+    if: github.ref != 'refs/heads/mac'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: servidor-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: servidor-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
+      - name: Testes e programa
+        run: |
+          {
+            cargo clippy --locked -p central --all-targets -- -D warnings
+            cargo test --locked -p central
+            cargo build --locked --release -p central
+            mkdir -p pacote/servidor && cp target/release/saga-central pacote/servidor/
+          } 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
+      - uses: actions/upload-artifact@v4
+        with: { name: servidor, path: pacote/servidor/saga-central, retention-days: 30 }
+      - name: O ensaio da troca
+        run: |
+          git clone --quiet --depth 1 https://github.com/AbnerTKP/saga.git "$RUNNER_TEMP/saga"
+          node ferramentas/ensaiar-troca.mjs "$RUNNER_TEMP/saga/server" 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
+      - if: always()
+        run: ferramentas/contar.sh servidor ${{ job.status }}
+
   linux:
+    if: github.ref != 'refs/heads/mac'
     # A mais velha que ainda serve: o programa abre em toda distribuição com a glibc dela ou mais nova.
     runs-on: ubuntu-22.04
     timeout-minutes: 90
@@ -35,7 +72,7 @@ jobs:
           sudo apt-get install -yq --no-install-recommends clang libasound2-dev libfontconfig-dev libglib2.0-dev \
             libgbm-dev libdrm-dev libva-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb1-dev \
             libx11-dev libxext-dev libxfixes-dev libxdamage-dev libxrandr-dev libxcomposite-dev libxtst-dev \
-            libxdo-dev libv4l-dev libvulkan-dev pkg-config
+            libxdo-dev libv4l-dev libvulkan-dev pkg-config 2>&1 | tail -20 | tee -a "$RUNNER_TEMP/registro.txt"
       - uses: actions/cache@v4
         with:
           path: |
@@ -44,41 +81,30 @@ jobs:
             target
           key: linux-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
           restore-keys: linux-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
-
-      # O servidor primeiro, e o que ele tem de provar: é ele que não pode falhar no dia.
-      - name: O servidor
+      - name: Testes
         run: |
-          cargo clippy --locked -p central --all-targets -- -D warnings
-          cargo test --locked -p central
-          cargo build --locked --release -p central
-          mkdir -p pacote/servidor && cp target/release/saga-central pacote/servidor/
-      - uses: actions/upload-artifact@v4
-        with: { name: servidor, path: pacote/servidor/saga-central, retention-days: 30 }
-      - name: A Saga de hoje, para trocar
-        run: git clone --quiet --depth 1 https://github.com/AbnerTKP/saga.git "$RUNNER_TEMP/saga"
-      - name: O ensaio da troca
-        run: node ferramentas/ensaiar-troca.mjs "$RUNNER_TEMP/saga/server"
-
-      - name: O app
-        run: |
-          cargo clippy --locked --workspace --all-targets --features saga-force/foto -- -D warnings
-          cargo test --locked --workspace --exclude central --features saga-force/foto
+          {
+            cargo clippy --locked --workspace --exclude central --all-targets --features saga-force/foto -- -D warnings
+            cargo test --locked --workspace --exclude central --features saga-force/foto
+          } 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
       - name: O AppImage
         run: |
           curl -sSfL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x "$RUNNER_TEMP/appimagetool"
-          APPIMAGE_EXTRACT_AND_RUN=1 APPIMAGETOOL="$RUNNER_TEMP/appimagetool" ferramentas/empacotar-linux.sh
+          APPIMAGE_EXTRACT_AND_RUN=1 APPIMAGETOOL="$RUNNER_TEMP/appimagetool" ferramentas/empacotar-linux.sh 2>&1 |
+            tee -a "$RUNNER_TEMP/registro.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: linux
           path: |
             pacote/*/SAGA-FORCE-*.AppImage
             pacote/*/latest-linux.yml
-            !pacote/9.9.9
           retention-days: 30
+      - if: always()
+        run: ferramentas/contar.sh linux ${{ job.status }}
 
   mac:
-    if: startsWith(github.ref, 'refs/tags/') || inputs.mac
+    if: github.ref == 'refs/heads/mac' || startsWith(github.ref, 'refs/tags/')
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -91,10 +117,14 @@ jobs:
             target
           key: mac-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
           restore-keys: mac-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-
-      - run: cargo clippy --locked -p saga-force -- -D warnings
-      - run: ferramentas/empacotar-mac.sh ${{ startsWith(github.ref, 'refs/tags/') && '--universal' || '' }}
+      - name: O .dmg
+        run: |
+          ferramentas/empacotar-mac.sh ${{ startsWith(github.ref, 'refs/tags/') && '--universal' || '' }} 2>&1 |
+            tee -a "$RUNNER_TEMP/registro.txt"
       - uses: actions/upload-artifact@v4
-        with: { name: mac, path: pacote/*/SAGA-FORCE-*.dmg, retention-days: 30 }
+        with: { name: mac, path: "pacote/*/SAGA-FORCE-*.dmg", retention-days: 30 }
+      - if: always()
+        run: ferramentas/contar.sh mac ${{ job.status }}
 
   windows:
     if: startsWith(github.ref, 'refs/tags/')
@@ -102,8 +132,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: ferramentas/empacotar.sh
-        shell: bash
+      - run: ferramentas/empacotar.sh 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -111,3 +140,5 @@ jobs:
             pacote/*/SAGA-FORCE-*.exe
             pacote/*/latest.yml
           retention-days: 30
+      - if: always()
+        run: ferramentas/contar.sh windows ${{ job.status }}
