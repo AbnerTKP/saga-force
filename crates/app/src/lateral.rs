@@ -288,9 +288,10 @@ impl Lateral {
                     s.bg(rgba(TENUE)).border_color(rgb(tema::ACENTO))
                 })
                 .on_drop(cx.listener(move |this, quem: &PessoaNaMao, _, cx| {
-                    let eu = this.comum.dados.read(cx).minha_conta();
                     if quem.sala == id {
-                    } else if quem.conta == eu {
+                        return;
+                    }
+                    if quem.conta == this.comum.dados.read(cx).minha_conta() {
                         this.comum.clicar_na_sala(id, cx);
                     } else {
                         this.comum.mover(quem.conta, quem.nome.clone(), id, cx);
