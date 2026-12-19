@@ -33,6 +33,7 @@ mod musica;
 mod palco;
 mod pecas;
 mod perfil;
+mod pix;
 mod registro;
 mod regua;
 #[cfg(feature = "foto")]

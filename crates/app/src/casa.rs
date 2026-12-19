@@ -122,6 +122,7 @@ impl Casa {
     pub fn ligar(&self, cx: &mut App) {
         self.comum.dados.update(cx, |d, cx| d.ligar(cx));
         self.comum.jogando.update(cx, |j, cx| j.olhar(cx));
+        crate::pix::perguntar(&self.comum, cx);
     }
 
     /// Sai da sala antes de a janela acabar, para ninguém ficar vendo um fantasma na call.
@@ -615,6 +616,12 @@ pub mod de_mentira {
                     comum.ajustar_microfone(gpui::point(px(170.), px(700.)), window, cx);
                 }
                 "relatar" => crate::saga::relatar(&comum, window, cx),
+                "pix" => {
+                    let codigo = "00020126360014br.gov.bcb.pix0114112223330001815204000053039865802BR\
+                                  5910Saga Teste6008Campinas62070503***6304ABCD";
+                    crate::pix::mostrar(&comum, codigo.into(), cx);
+                    comum.recado(Tipo::Sucesso, "Um recado embaixo dele", cx);
+                }
                 "registro" => crate::saga::registro(&comum, window, cx),
                 _ if let Some(pagina) = crate::config::Pagina::da_foto(qual) => {
                     if qual == "cfg-atividade" {
