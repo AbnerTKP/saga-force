@@ -2,6 +2,7 @@
 
 use crate::{Erro, Servidor};
 use nucleo::{
+    musica::{ListaAchada, MusicaAchada},
     protocolo::*,
     salas::{Leituras, Posicao, para_parametro},
 };
@@ -69,32 +70,9 @@ impl Imagem {
 }
 
 /// Uma música como o servidor quer receber.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct MusicaAchada {
-    pub id: String,
-    pub titulo: String,
-    pub autor: String,
-    pub duracao: f64,
-    pub origem: &'static str,
-}
-
-impl MusicaAchada {
-    fn json(&self) -> Value {
-        json!({ "id": self.id, "titulo": self.titulo, "autor": self.autor,
-                "duracao": self.duracao, "origem": self.origem })
-    }
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct ListaAchada {
-    pub nome: String,
-    pub total: i64,
-    /// A playlist tem mais do que coube ler.
-    pub mais_de: bool,
-    pub quantas: i64,
-    pub duracao: f64,
-    pub origem: &'static str,
-    pub musicas: Vec<MusicaAchada>,
+fn json_da_musica(m: &MusicaAchada) -> Value {
+    json!({ "id": m.id, "titulo": m.titulo, "autor": m.autor,
+            "duracao": m.duracao, "origem": m.origem })
 }
 
 fn onde(lugar: Onde) -> Value {
@@ -526,12 +504,12 @@ impl Servidor {
     ) -> Result<RespostaDoComando, Erro> {
         let mut corpo = json!({ "sala": sala, "comando": comando });
         if let Some(m) = musica {
-            corpo["musica"] = m.json();
+            corpo["musica"] = json_da_musica(m);
         }
         if let Some(l) = lista {
             corpo["lista"] = json!({ "nome": l.nome, "total": l.total, "maisDe": l.mais_de,
                 "quantas": l.quantas, "duracao": l.duracao, "origem": l.origem,
-                "musicas": l.musicas.iter().map(MusicaAchada::json).collect::<Vec<_>>() });
+                "musicas": l.musicas.iter().map(json_da_musica).collect::<Vec<_>>() });
         }
         if let Some(uid) = uid {
             corpo["uid"] = uid.into();
@@ -549,7 +527,7 @@ impl Servidor {
         playlist: &str,
         musicas: &[MusicaAchada],
     ) -> Result<bool, Erro> {
-        let musicas: Vec<Value> = musicas.iter().map(MusicaAchada::json).collect();
+        let musicas: Vec<Value> = musicas.iter().map(json_da_musica).collect();
         self.campo(
             "/musica/playlist",
             json!({ "sala": sala, "playlist": playlist, "musicas": musicas }),

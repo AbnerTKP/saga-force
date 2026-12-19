@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-pub use rotas::{Acao, Imagem, ListaAchada, MusicaAchada, Quem};
+pub use rotas::{Acao, Imagem, Quem};
 
 /// O mesmo endereço que a Saga usa.
 pub const PRODUCAO: &str = "https://76.13.225.79";

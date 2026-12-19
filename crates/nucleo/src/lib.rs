@@ -7,6 +7,7 @@ pub mod codigo;
 pub mod conexao;
 pub mod conversa;
 pub mod enquadramento;
+pub mod musica;
 pub mod permissoes;
 pub mod pessoas;
 pub mod protocolo;
