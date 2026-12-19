@@ -6,9 +6,9 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::Win32::{
     Foundation::{HWND, POINT},
     UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetCursorPos, GetWindowLongPtrW, HWND_TOPMOST, LWA_ALPHA, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOSIZE, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
-        WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT,
+        GWL_EXSTYLE, GetCursorPos, GetWindowLongPtrW, HWND_NOTOPMOST, HWND_TOPMOST, LWA_ALPHA,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetLayeredWindowAttributes, SetWindowLongPtrW,
+        SetWindowPos, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
     },
 };
 
@@ -38,9 +38,21 @@ impl Nativa {
                 // Sem dizer que ela é opaca, o Windows não a desenha.
                 SetLayeredWindowAttributes(self.0, 0, 255, LWA_ALPHA);
             }
-            // Há jogo que se põe na frente de tudo ao abrir.
-            let quieta = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+        }
+        self.por_cima();
+    }
+
+    /// Há jogo que se põe na frente de tudo ao abrir. E de vez em quando o Windows diz que atendeu o pedido
+    /// e não atende: insistir não adianta, mas tirar do alto e pôr de novo, sim.
+    fn por_cima(self) {
+        let quieta = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+        // SAFETY: só muda a ordem de uma janela deste processo, e lê o estilo dela.
+        unsafe {
             SetWindowPos(self.0, HWND_TOPMOST, 0, 0, 0, 0, quieta);
+            if GetWindowLongPtrW(self.0, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST == 0 {
+                SetWindowPos(self.0, HWND_NOTOPMOST, 0, 0, 0, 0, quieta);
+                SetWindowPos(self.0, HWND_TOPMOST, 0, 0, 0, 0, quieta);
+            }
         }
     }
 
@@ -70,9 +82,7 @@ mod testes {
     use windows_sys::{
         Win32::{
             Foundation::RECT,
-            UI::WindowsAndMessaging::{
-                CreateWindowExW, DestroyWindow, GetWindowRect, WS_EX_TOPMOST, WS_POPUP,
-            },
+            UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, GetWindowRect, WS_POPUP},
         },
         w,
     };
