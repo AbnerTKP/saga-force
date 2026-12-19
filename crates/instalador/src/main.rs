@@ -1,6 +1,6 @@
 //! O instalador: o programa vai comprimido dentro dele. Dois cliques instalam e abrem, sem pergunta
 //! nenhuma. A Saga antiga e o próprio SAGA FORCE o chamam calado, com as opções que a Saga já usava:
-//! `/S` não mostra nada, `--force-run` abre no fim e `--updated` diz que é uma atualização.
+//! `/S` não pergunta nem avisa nada, `--force-run` abre no fim e `--updated` diz que é uma atualização.
 //!
 //! `--encolhido` abre sem vir à frente. `--ensaio <pasta>` faz tudo dentro de uma pasta, e só abre se vier
 //! `--force-run`.
@@ -20,7 +20,7 @@ fn main() {
 #[cfg(windows)]
 mod janelas {
     use instalador::{
-        ENCOLHIDO, ESPERA, Lugar, dizer, esperar_fechar, fechar_a_tela_dela, tem_janela,
+        ENCOLHIDO, ESPERA, Lugar, Tela, dizer, esperar_fechar, fechar_a_tela_dela, tem_janela,
     };
     use std::{
         env,
@@ -60,7 +60,21 @@ mod janelas {
         ExitCode::FAILURE
     }
 
+    /// O que dizer a quem olha. A Saga mostra a telinha dela, e quem abre encolhido não pediu janela.
+    fn o_que_dizer(calado: bool) -> Option<String> {
+        let versao = env!("CARGO_PKG_VERSION");
+        if !calado {
+            return Some("Instalando, e já abre…".into());
+        }
+        let do_app = depois_de(ESPERA).is_some() && tem("--force-run") && !tem(ENCOLHIDO);
+        do_app.then(|| format!("Atualizando para a versão {versao}…"))
+    }
+
     fn tentar(ensaio: Option<&Path>) -> Result<(), Box<dyn Error>> {
+        // Um ensaio só abre quando lhe pedem.
+        let calado = tem("/S") || ensaio.is_some();
+        // Some sozinha no fim, dando certo ou não.
+        let _tela = o_que_dizer(calado).and_then(|texto| Tela::abrir(&texto));
         let programa = zstd::stream::decode_all(PROGRAMA)?;
         if programa.is_empty() {
             return Err("este instalador foi feito sem o programa dentro".into());
@@ -73,8 +87,6 @@ mod janelas {
             esperar_fechar(processo, Duration::from_secs(20));
         }
         let instalado = lugar.instalar(&programa, env!("CARGO_PKG_VERSION"));
-        // Um ensaio só abre quando lhe pedem.
-        let calado = tem("/S") || ensaio.is_some();
         let abre = !calado || tem("--force-run");
         // Sem conseguir trocar, o velho volta a abrir: pior que desatualizado é ficar sem.
         if abre && lugar.programa().exists() {
@@ -88,14 +100,12 @@ mod janelas {
         let mut aberto = Command::new(lugar.programa())
             .args(tem(ENCOLHIDO).then_some(ENCOLHIDO))
             .spawn()?;
+        // Encolhido, ele pode não ter janela à vista, e a telinha da Saga não espera por isso.
+        let limite = Instant::now() + Duration::from_secs(30);
+        while Instant::now() < limite && !tem_janela(aberto.id()) && aberto.try_wait()?.is_none() {
+            sleep(Duration::from_millis(50));
+        }
         if tem("--updated") {
-            let limite = Instant::now() + Duration::from_secs(30);
-            while Instant::now() < limite
-                && !tem_janela(aberto.id())
-                && aberto.try_wait()?.is_none()
-            {
-                sleep(Duration::from_millis(50));
-            }
             fechar_a_tela_dela();
         }
         Ok(())

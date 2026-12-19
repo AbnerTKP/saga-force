@@ -7,11 +7,15 @@
 mod janelas;
 #[cfg(windows)]
 mod saga;
+#[cfg(windows)]
+mod tela;
 
 #[cfg(windows)]
 pub use janelas::{Erro, Lugar, dizer, esperar_fechar, perguntar};
 #[cfg(windows)]
 pub use saga::{Antiga, fechar_a_tela_dela, tem_janela};
+#[cfg(windows)]
+pub use tela::Tela;
 
 pub const NOME: &str = "SAGA FORCE";
 /// O que o atalho do arranque passa: ninguém clicou, então a janela vem encolhida.

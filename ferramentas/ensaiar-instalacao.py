@@ -69,6 +69,7 @@ def janelas():
         return True
     u.EnumDesktopWindows(W.HANDLE(mesa), cada, 0)
     return achadas
+def telinha(): return [h for h, t, _ in janelas() if t == 'Instalando o SAGA FORCE']
 def do_app(): return [(h, p) for h, t, p in janelas() if t == NOME]
 def caminho(pid):
     h = k.OpenProcess(0x1000, False, pid)
@@ -159,7 +160,7 @@ try:
 
     print('1. a Saga baixou a "atualização" e chama o instalador')
     t0 = time.time(); _, h = abrir(pacote('1.0.0'), '--updated', '/S', '--force-run', '--ensaio', E)
-    achou = esperar('o app abrir', do_app, 40); ok(achou, f'o SAGA FORCE abriu {time.time() - t0:.1f} s depois')
+    vistas = []; achou = esperar('o app abrir', lambda: vistas.extend(telinha()) or do_app(), 40); ok(not vistas, 'sem telinha nossa: a da Saga já está lá'); ok(achou, f'o SAGA FORCE abriu {time.time() - t0:.1f} s depois')
     janela, pid = achou[0]; abertos.add(pid)
     ok(caminho(pid).endswith(r'programas\SAGA FORCE\SAGA FORCE.exe'), 'quem abriu foi o instalado')
     ok(terminou(h, 35) == 0, 'o instalador terminou bem')
@@ -186,8 +187,10 @@ try:
     t0 = time.time(); _, _ = abrir(prog)
     h1 = esperar('a tela de baixar', do_app, 15)
     if h1: time.sleep(.6); foto(h1[0][0], 'ens-2')
+    tel = esperar('a telinha', telinha, 60); time.sleep(.3); ok(tel and (foto(tel[0], 'ens-telinha') or 0) > 5, 'a telinha diz que está atualizando')
     ok(esperar('trocar', lambda: reg(rf'Uninstall\{NOME}', 'DisplayVersion') == '1.0.1', 60), f'trocou sozinho para a 1.0.1 em {time.time() - t0:.1f} s')
     novo = esperar('voltar', lambda: [x for x in do_app() if not h1 or x[1] != h1[0][1]], 40); ok(novo, f'voltou aberto {time.time() - t0:.1f} s depois do clique')
+    ok(esperar('a telinha sumir', lambda: not telinha(), 5), 'e a telinha sumiu')
     agora = int(time.time() * 1000) - 3000
     ok(esperar('logar', lambda: logado(agora - 60_000) and not (E / 'nada').exists(), 10), 'a conta falou com o servidor')
     time.sleep(3); foto(novo[0][0], 'ens-3'); pid = novo[0][1]
@@ -241,4 +244,4 @@ finally:
         try: f.unlink()
         except OSError: pass
     erros = [d for c, d in feito if not c]; print(f'{len(feito) - len(erros)} de {len(feito)} certos', *('ERRO: ' + e for e in erros), sep='\n')
-    if erros or len(feito) < 33: sys.exit(1)
+    if erros or len(feito) < 36: sys.exit(1)
