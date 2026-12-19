@@ -34,7 +34,10 @@ fn entra_ve_as_salas_e_recebe_o_cracha() {
     assert_eq!(sessao.impedimento, None);
     assert_eq!(cliente.eu().unwrap().eu.id, sessao.eu.id);
 
-    let salas = cliente.salas().unwrap().rooms;
+    let salas = cliente
+        .salas(&Default::default(), &Default::default())
+        .unwrap()
+        .rooms;
     let voz = salas
         .iter()
         .find(|s| s.de_voz())

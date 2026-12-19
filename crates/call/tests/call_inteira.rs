@@ -57,7 +57,7 @@ async fn duas_pessoas_se_ouvem_e_uma_assiste_a_outra() {
         json!({ "codigo": codigo }),
     );
     let sala = ana
-        .salas()
+        .salas(&Default::default(), &Default::default())
         .unwrap()
         .rooms
         .into_iter()

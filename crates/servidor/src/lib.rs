@@ -1,10 +1,17 @@
 //! A conversa com o servidor da Saga, que é o Node de hoje. Tudo aqui espera a resposta: chame de
 //! uma thread de fundo, nunca da janela.
 
-use nucleo::protocolo::{Cracha, Salas, Sessao};
+mod rotas;
+
 use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
-use std::{fmt, time::Duration};
+use serde_json::Value;
+use std::{
+    fmt,
+    io::{self, Read},
+    time::Duration,
+};
+
+pub use rotas::{Acao, Imagem, ListaAchada, MusicaAchada, Quem};
 
 /// O mesmo endereço que a Saga usa.
 pub const PRODUCAO: &str = "https://76.13.225.79";
@@ -21,6 +28,20 @@ impl Erro {
     pub fn sessao_caiu(&self) -> bool {
         self.codigo == Some(401)
     }
+
+    fn pela_metade() -> Self {
+        Self {
+            codigo: None,
+            texto: "O servidor respondeu algo que não entendi. Tente de novo.".into(),
+        }
+    }
+
+    fn sem_rede() -> Self {
+        Self {
+            codigo: None,
+            texto: "Não consegui falar com o servidor. Confira sua internet.".into(),
+        }
+    }
 }
 
 impl fmt::Display for Erro {
@@ -35,13 +56,19 @@ impl std::error::Error for Erro {}
 pub struct Servidor {
     base: String,
     sessao: Option<String>,
+    /// O servidor da Saga em que se está, que vai em todo pedido.
+    grupo: Option<i64>,
     agente: ureq::Agent,
 }
+
+/// O maior corpo que se aceita de volta: é o teto do servidor para um arquivo, com folga.
+const MAIOR_RESPOSTA: u64 = 128 * 1024 * 1024;
 
 impl Servidor {
     pub fn novo(base: &str) -> Self {
         let agente = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(15)))
+            .timeout_connect(Some(Duration::from_secs(10)))
+            .timeout_recv_response(Some(Duration::from_secs(20)))
             // O servidor explica o erro no corpo, então o corpo interessa também no 4xx.
             .http_status_as_error(false)
             .build()
@@ -49,6 +76,7 @@ impl Servidor {
         Self {
             base: base.trim_end_matches('/').to_owned(),
             sessao: None,
+            grupo: None,
             agente,
         }
     }
@@ -62,60 +90,129 @@ impl Servidor {
         self.sessao.as_deref()
     }
 
-    /// Entra na conta e já guarda a sessão para os próximos pedidos.
-    pub fn entrar(&mut self, apelido: &str, senha: &str) -> Result<Sessao, Erro> {
-        let sessao: Sessao = self.pedir(
-            "/entrar",
-            Some(json!({ "apelido": apelido, "senha": senha })),
-        )?;
-        self.sessao.clone_from(&sessao.token);
-        Ok(sessao)
+    pub fn base(&self) -> &str {
+        &self.base
     }
 
-    pub fn eu(&self) -> Result<Sessao, Erro> {
-        self.pedir("/eu", None)
+    pub fn grupo(&self) -> Option<i64> {
+        self.grupo
     }
 
-    pub fn salas(&self) -> Result<Salas, Erro> {
-        self.pedir("/rooms", None)
+    /// Os próximos pedidos são sobre este servidor da Saga.
+    pub fn no_servidor(&mut self, grupo: Option<i64>) {
+        self.grupo = grupo;
     }
 
-    pub fn cracha(&self, sala: i64) -> Result<Cracha, Erro> {
-        self.pedir("/token", Some(json!({ "sala": sala })))
+    /// O endereço de uma foto, de um som ou de um anexo, pelo nome que o servidor deu.
+    pub fn url_do_arquivo(&self, nome: &str) -> String {
+        format!("{}/arquivos/{nome}", self.base)
     }
 
-    pub fn sair(&self) -> Result<(), Erro> {
-        self.pedir::<Value>("/sair", Some(json!({}))).map(drop)
-    }
-
-    /// Com corpo é POST; sem corpo, GET.
-    fn pedir<T: DeserializeOwned>(&self, rota: &str, corpo: Option<Value>) -> Result<T, Erro> {
-        let url = format!("{}{rota}", self.base);
-        let sessao = self.sessao.as_deref();
-        let resposta = match corpo {
-            Some(corpo) => {
-                let mut p = self.agente.post(url);
-                if let Some(s) = sessao {
-                    p = p.header("x-sessao", s);
-                }
-                p.send_json(corpo)
-            }
-            None => {
-                let mut p = self.agente.get(url);
-                if let Some(s) = sessao {
-                    p = p.header("x-sessao", s);
-                }
-                p.call()
-            }
-        };
-        let mut resposta = resposta.map_err(|_| Erro {
-            codigo: None,
-            texto: "Não consegui falar com o servidor. Confira sua internet.".into(),
-        })?;
+    /// Baixa de qualquer lugar. A sessão nunca vai junto: o endereço pode ser de fora.
+    pub fn baixar(&self, url: &str) -> Result<Vec<u8>, Erro> {
+        let mut resposta = self.agente.get(url).call().map_err(|_| Erro::sem_rede())?;
         let codigo = resposta.status().as_u16();
-        let texto = resposta.body_mut().read_to_string().unwrap_or_default();
-        ler(codigo, &texto)
+        if !(200..300).contains(&codigo) {
+            return Err(Erro {
+                codigo: Some(codigo),
+                texto: format!("Não consegui baixar ({codigo})."),
+            });
+        }
+        resposta
+            .body_mut()
+            .with_config()
+            .limit(MAIOR_RESPOSTA)
+            .read_to_vec()
+            .map_err(|_| Erro::sem_rede())
     }
+
+    fn pedir<T: DeserializeOwned>(
+        &self,
+        metodo: &str,
+        rota: &str,
+        corpo: Option<Value>,
+    ) -> Result<T, Erro> {
+        let pedido = self.pedido(metodo, rota);
+        let resposta = match corpo {
+            Some(corpo) => self.agente.run(
+                pedido
+                    .header("content-type", "application/json")
+                    .body(corpo.to_string())
+                    .map_err(|_| Erro::pela_metade())?,
+            ),
+            None => self
+                .agente
+                .run(pedido.body(()).map_err(|_| Erro::pela_metade())?),
+        };
+        responder(resposta.map_err(|_| Erro::sem_rede())?)
+    }
+
+    /// Manda um arquivo inteiro no corpo, contando quanto já foi (de 0 a 1).
+    fn subir(
+        &self,
+        rota: &str,
+        tipo: &str,
+        bytes: Vec<u8>,
+        progresso: impl Fn(f32) + Send + Sync + 'static,
+    ) -> Result<Value, Erro> {
+        let total = bytes.len();
+        let corpo = Contado {
+            resto: io::Cursor::new(bytes),
+            total: total.max(1) as f32,
+            progresso: Box::new(progresso),
+        };
+        let pedido = self
+            .pedido("POST", rota)
+            .header("content-type", tipo)
+            .header("content-length", total.to_string())
+            .body(ureq::SendBody::from_owned_reader(corpo))
+            .map_err(|_| Erro::pela_metade())?;
+        let resposta = self.agente.run(pedido).map_err(|_| Erro {
+            codigo: None,
+            texto: "A conexão caiu no meio do envio.".into(),
+        })?;
+        responder(resposta)
+    }
+
+    fn pedido(&self, metodo: &str, rota: &str) -> ureq::http::request::Builder {
+        let mut pedido = ureq::http::Request::builder()
+            .method(metodo)
+            .uri(format!("{}{rota}", self.base));
+        if let Some(sessao) = &self.sessao {
+            pedido = pedido.header("x-sessao", sessao);
+        }
+        if let Some(grupo) = self.grupo {
+            pedido = pedido.header("x-servidor", grupo.to_string());
+        }
+        pedido
+    }
+}
+
+struct Contado {
+    resto: io::Cursor<Vec<u8>>,
+    total: f32,
+    progresso: Box<dyn Fn(f32) + Send + Sync>,
+}
+
+impl Read for Contado {
+    fn read(&mut self, destino: &mut [u8]) -> io::Result<usize> {
+        let lidos = self.resto.read(destino)?;
+        (self.progresso)(self.resto.position() as f32 / self.total);
+        Ok(lidos)
+    }
+}
+
+fn responder<T: DeserializeOwned>(
+    mut resposta: ureq::http::Response<ureq::Body>,
+) -> Result<T, Erro> {
+    let codigo = resposta.status().as_u16();
+    let texto = resposta
+        .body_mut()
+        .with_config()
+        .limit(MAIOR_RESPOSTA)
+        .read_to_string()
+        .unwrap_or_default();
+    ler(codigo, &texto)
 }
 
 fn ler<T: DeserializeOwned>(codigo: u16, texto: &str) -> Result<T, Erro> {
@@ -131,13 +228,13 @@ fn ler<T: DeserializeOwned>(codigo: u16, texto: &str) -> Result<T, Erro> {
             dito.unwrap_or_else(|| format!("O servidor respondeu {codigo}.")),
         ));
     }
-    serde_json::from_str(texto)
-        .map_err(|_| erro("O servidor respondeu algo que não entendi.".into()))
+    serde_json::from_str(texto).map_err(|_| Erro::pela_metade())
 }
 
 #[cfg(test)]
 mod testes {
     use super::*;
+    use nucleo::protocolo::Salas;
 
     #[test]
     fn o_erro_do_servidor_chega_com_as_palavras_dele() {

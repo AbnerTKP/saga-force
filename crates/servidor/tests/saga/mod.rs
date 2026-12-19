@@ -63,7 +63,7 @@ impl Saga {
         };
         let limite = Instant::now() + Duration::from_secs(20);
         while Servidor::novo(&saga.base)
-            .salas()
+            .salas(&Default::default(), &Default::default())
             .is_err_and(|e| e.codigo.is_none())
         {
             assert!(Instant::now() < limite, "o servidor da Saga não respondeu");
@@ -72,6 +72,8 @@ impl Saga {
         saga
     }
 
+    /// O que o cliente ainda não faz, um teste pode pedir direto.
+    #[allow(dead_code)]
     pub fn postar(&self, rota: &str, sessao: &str, corpo: Value) -> Value {
         ureq::post(format!("{}{rota}", self.base))
             .header("x-sessao", sessao)
