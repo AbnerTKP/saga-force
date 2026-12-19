@@ -8,9 +8,12 @@ const FOTO = Buffer.from(
   'base64',
 );
 
+/** A conexão que o Node guarda pode ser a do servidor que acabou de sair: aí pede-se outra vez. */
+export const buscar = (...pedido) => fetch(...pedido).catch(() => fetch(...pedido));
+
 export async function inventar(base) {
   async function pedir(rota, { corpo, sessao, servidor, cru, tipo } = {}) {
-    const r = await fetch(base + rota, {
+    const r = await buscar(base + rota, {
       method: corpo || cru ? 'POST' : 'GET',
       headers: {
         'content-type': tipo ?? 'application/json',
@@ -58,7 +61,7 @@ export async function inventar(base) {
     }
     visto.conversa = await pedir(`/mensagens?conversa=${conversa}&depois=0`, { sessao: ana.token });
     const { foto } = (await pedir('/eu', { sessao: beto.token, servidor: casa })).eu;
-    const bytes = Buffer.from(await (await fetch(`${base}/arquivos/${foto}`)).arrayBuffer());
+    const bytes = Buffer.from(await (await buscar(`${base}/arquivos/${foto}`)).arrayBuffer());
     assert.deepEqual(bytes, FOTO, 'a foto é a mesma');
     const semTempo = (chave, valor) => (/vist[oa]|online|atividade|agora/i.test(chave) ? undefined : valor);
     return JSON.parse(JSON.stringify(visto, semTempo));

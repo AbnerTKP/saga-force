@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { inventar } from './inventar.mjs';
+import { buscar, inventar } from './inventar.mjs';
 
 const raiz = resolve(import.meta.dirname, '..');
 const base = 'http://127.0.0.1:3001';
@@ -29,11 +29,8 @@ const script = (nome, ...args) =>
   execFileSync('bash', [join(raiz, 'ferramentas', nome), ...args], { cwd: raiz, env: ambiente, stdio: 'inherit' });
 const naSaga = (...args) =>
   execFileSync('docker', ['compose', '-f', join(daSaga, 'docker-compose.ip.yml'), ...args], { stdio: 'inherit' });
-/** 200 é o servidor do FORCE, e 404 o da Saga. A conexão guardada pode ser a do que acabou de sair: tenta de novo. */
-const quemAtende = async () => {
-  const perguntar = async () => (await fetch(`${base}/atualizacao?sistema=windows`)).status;
-  return perguntar().catch(perguntar);
-};
+/** 200 é o servidor do FORCE, e 404 o da Saga. */
+const quemAtende = async () => (await buscar(`${base}/atualizacao?sistema=windows`)).status;
 const tentar = async (f) => { try { return await f(); } catch { return null; } };
 
 async function esperar(diz, f) {
