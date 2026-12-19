@@ -326,6 +326,7 @@ impl Chamada {
         let antes = std::mem::replace(&mut self.estado, novo);
         let agora = &self.estado;
         self.sons.na_call(&antes, agora);
+        let tentou = agora.tentativas != antes.tentativas;
         // Acabou sozinho, não deu para tocar, ou a call acabou antes dele.
         let parou = antes.som_tocando && !agora.som_tocando;
         let nao_deu = agora.aviso.is_some() && !agora.som_tocando;
@@ -354,7 +355,7 @@ impl Chamada {
         if agora.assistindo != antes.assistindo {
             self.palco.update(cx, |p, cx| p.esvaziar(window, cx));
         }
-        if agora.situacao == Situacao::Dentro && antes.situacao == Situacao::Entrando {
+        if agora.situacao == Situacao::Dentro && tentou {
             self.soltos = 0;
             cx.emit(NaCall::Entrei);
             let sala = self.sala.as_ref().filter(|_| self.voltando.is_some());
@@ -379,7 +380,7 @@ impl Chamada {
         if let Some(quem) = self.assistir.take_if(no_ar) {
             self.call.assistir(Some(quem));
         }
-        if agora.situacao == Situacao::Fora && antes.situacao != Situacao::Fora {
+        if agora.situacao == Situacao::Fora && (tentou || antes.situacao != Situacao::Fora) {
             if self.sala.is_some() && (agora.caiu || self.voltando.is_some()) {
                 if antes.assistindo.is_some() {
                     self.assistir = antes.assistindo;

@@ -135,6 +135,7 @@ pub(crate) struct Ator {
     surdo: bool,
     aviso: Option<String>,
     caiu: bool,
+    tentativas: u32,
 }
 
 impl Ator {
@@ -169,6 +170,7 @@ impl Ator {
             surdo: false,
             aviso: None,
             caiu: false,
+            tentativas: 0,
         }
     }
 
@@ -203,6 +205,7 @@ impl Ator {
                 },
                 entrou = async { entrando.as_mut().expect("só com alguém entrando").await }, if entrando.is_some() => {
                     entrando = None;
+                    ator.tentativas += 1;
                     match entrou.unwrap_or_else(|_| Err("erro interno".into())) {
                         Ok((room, recebidos)) => {
                             eventos = Some(recebidos);
@@ -735,6 +738,7 @@ impl Ator {
             assistindo: self.sala.as_ref().and_then(|s| s.assistindo.clone()),
             aviso: self.aviso.clone(),
             caiu: self.caiu,
+            tentativas: self.tentativas,
         };
         self.avisa.send_if_modified(|antes| {
             let mudou = *antes != estado;

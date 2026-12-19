@@ -12,14 +12,15 @@ async fn servidor_que_nao_responde_vira_aviso_e_nao_trava() {
         Duration::from_secs(30),
         estado.wait_for(|e| e.situacao == Situacao::Fora && e.aviso.is_some()),
     );
-    let aviso = chegou
-        .await
-        .expect("desistiu a tempo")
-        .unwrap()
-        .aviso
-        .clone()
-        .unwrap();
+    let e = chegou.await.expect("desistiu a tempo").unwrap().clone();
+    let aviso = e.aviso.unwrap();
     assert!(aviso.starts_with("Não consegui entrar na call"), "{aviso}");
+    // É por aqui que a janela sabe que é hora de tentar de novo.
+    assert_eq!(e.tentativas, 1);
+    call.entrar("ws://127.0.0.1:9", "um token qualquer");
+    let de_novo = estado.wait_for(|e| e.tentativas == 2 && e.situacao == Situacao::Fora);
+    let de_novo = tokio::time::timeout(Duration::from_secs(30), de_novo).await;
+    de_novo.expect("desistiu a tempo").unwrap();
 }
 
 #[tokio::test]

@@ -76,6 +76,9 @@ pub struct Estado {
     pub aviso: Option<String>,
     /// A call acabou sem ninguém pedir: vale tentar voltar.
     pub caiu: bool,
+    /// Quantas vezes se tentou entrar, dando certo ou não. Uma recusa rápida passa por `Entrando` sem que
+    /// quem olha de vez em quando perceba.
+    pub tentativas: u32,
 }
 
 /// De onde vem e para onde vai o som da call.
