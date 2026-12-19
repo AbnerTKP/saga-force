@@ -267,6 +267,8 @@ async fn conectar(url: String, token: String) -> Entrada {
     // Cada faixa é pedida à mão: a live dos outros só vem para quem escolhe assistir.
     opcoes.auto_subscribe = false;
     opcoes.dynacast = true;
+    // Cada vez espera até 15 segundos pela rede: com as três de sempre, seria um minuto em "entrando".
+    opcoes.join_retries = 1;
     Room::connect(&url, &token, opcoes)
         .await
         .map_err(|e| e.to_string())
