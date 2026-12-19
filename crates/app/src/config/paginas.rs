@@ -18,6 +18,7 @@ pub enum Pagina {
     Perfil,
     Conta,
     Voz,
+    Atividade,
     Inicializacao,
     /// Daqui para baixo não são páginas: cada uma faz uma coisa.
     Relatar,
@@ -101,6 +102,12 @@ impl Pagina {
                     "soundboard",
                 ],
             ),
+            Self::Atividade => (
+                "Atividade",
+                icones::CONTROLE,
+                COMPUTADOR,
+                &["jogo", "o que estou jogando", "steam", "esconder jogo"],
+            ),
             Self::Inicializacao => (
                 "Inicialização",
                 icones::ATUALIZAR,
@@ -148,6 +155,7 @@ impl Pagina {
             "cfg-perfil" => Self::Perfil,
             "cfg-conta" => Self::Conta,
             "cfg-voz" => Self::Voz,
+            "cfg-atividade" => Self::Atividade,
             "cfg-inicio" => Self::Inicializacao,
             _ => return None,
         })
@@ -193,7 +201,15 @@ pub fn paginas_do_servidor(cargo: Option<&Cargo>) -> Vec<Pagina> {
 
 pub fn da_conta(dono_da_saga: bool) -> Vec<Pagina> {
     use Pagina::*;
-    let mut paginas = vec![Perfil, Conta, Voz, Inicializacao, Relatar, Registro];
+    let mut paginas = vec![
+        Perfil,
+        Conta,
+        Voz,
+        Atividade,
+        Inicializacao,
+        Relatar,
+        Registro,
+    ];
     if dono_da_saga {
         paginas.push(Administracao);
     }

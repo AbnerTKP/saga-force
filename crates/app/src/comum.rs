@@ -4,6 +4,7 @@ use crate::{
     camadas::Camadas,
     chamada::{Chamada, SONS_POR_ENTRADA, SalaDaVoz},
     dados::{Aberto, Dados, Tipo},
+    jogando::Jogando,
     menu::Menu,
     musica::Musica,
 };
@@ -21,6 +22,7 @@ pub struct Comum {
     pub chamada: Entity<Chamada>,
     pub camadas: Entity<Camadas>,
     pub musica: Entity<Musica>,
+    pub jogando: Entity<Jogando>,
 }
 
 impl Comum {

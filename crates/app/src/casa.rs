@@ -9,6 +9,7 @@ use crate::{
     dados::{Aberto, Aconteceu, Dados, Tipo},
     icones::{self, icone},
     inicio::Inicio,
+    jogando::Jogando,
     lateral::Lateral,
     membros::Membros,
     musica::Musica,
@@ -75,6 +76,7 @@ impl Casa {
             cx.new(|cx| Musica::nova(dados, chamada, pasta.as_deref(), cx))
         };
         let comum = Comum {
+            jogando: cx.new(|_| Jogando::novo(dados.clone())),
             dados,
             chamada,
             camadas: cx.new(|_| Camadas::default()),
@@ -117,6 +119,7 @@ impl Casa {
 
     pub fn ligar(&self, cx: &mut App) {
         self.comum.dados.update(cx, |d, cx| d.ligar(cx));
+        self.comum.jogando.update(cx, |j, cx| j.olhar(cx));
     }
 
     /// Sai da sala antes de a janela acabar, para ninguém ficar vendo um fantasma na call.
@@ -611,6 +614,9 @@ pub mod de_mentira {
                 "relatar" => crate::saga::relatar(&comum, window, cx),
                 "registro" => crate::saga::registro(&comum, window, cx),
                 _ if let Some(pagina) = crate::config::Pagina::da_foto(qual) => {
+                    if qual == "cfg-atividade" {
+                        comum.jogando.update(cx, |j, cx| j.de_mentira(cx));
+                    }
                     comum.abrir_config(pagina, window, cx);
                 }
                 "menu-servidor" => {

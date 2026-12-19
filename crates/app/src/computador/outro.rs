@@ -1,0 +1,30 @@
+//! No Linux ainda não se pergunta nada: ninguém aparece jogando nem fica ausente sozinho.
+
+use nucleo::jogo::{AppDoSteam, Janela};
+use std::{collections::BTreeSet, path::PathBuf, time::Duration};
+
+pub const STEAM: &str = "steam";
+
+pub fn programas() -> BTreeSet<String> {
+    BTreeSet::new()
+}
+
+pub fn janelas() -> Vec<Janela> {
+    Vec::new()
+}
+
+pub fn apps_do_steam() -> Vec<AppDoSteam> {
+    Vec::new()
+}
+
+pub fn pasta_do_steam() -> Option<PathBuf> {
+    None
+}
+
+pub fn parado_ha() -> Option<Duration> {
+    None
+}
+
+pub fn icone(_: &str) -> Option<image::RgbaImage> {
+    None
+}

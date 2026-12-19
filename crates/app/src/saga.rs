@@ -342,18 +342,7 @@ fn plural(n: i64, um: &str, varios: &str) -> String {
 }
 
 fn ha_quanto(quando: Option<i64>) -> String {
-    let Some(quando) = quando else {
-        return "nunca".into();
-    };
-    let agora = tempo::agora();
-    let minutos = (agora - quando) / 60_000;
-    let rotulo = tempo::rotulo_do_dia(tempo::dia(quando), tempo::dia(agora));
-    match minutos {
-        ..1 => "agora há pouco".into(),
-        1..60 => format!("há {minutos} min"),
-        _ if rotulo == "Hoje" => format!("há {} h", minutos / 60),
-        _ => rotulo.to_lowercase(),
-    }
+    quando.map_or("nunca".into(), |q| tempo::faz_quanto(q, tempo::agora()))
 }
 
 impl Administracao {

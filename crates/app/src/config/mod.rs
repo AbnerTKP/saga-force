@@ -2,6 +2,7 @@
 
 mod cargos;
 mod da_conta;
+mod do_jogo;
 mod do_servidor;
 pub mod folha;
 mod paginas;
@@ -154,6 +155,7 @@ impl Config {
             P::Perfil => por(cx.new(|cx| da_conta::Perfil::novo(c, window, cx)), cx),
             P::Conta => por(cx.new(|cx| da_conta::Conta::nova(c, window, cx)), cx),
             P::Voz => por(cx.new(|cx| voz::Voz::nova(c, window, cx)), cx),
+            P::Atividade => por(cx.new(|cx| do_jogo::Atividade::nova(c, window, cx)), cx),
             P::Inicializacao => por(cx.new(|cx| da_conta::Inicializacao::nova(c, cx)), cx),
             P::Relatar | P::Registro | P::Administracao | P::Sair => return,
         });

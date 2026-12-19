@@ -1,6 +1,7 @@
 //! O que a Saga lembra neste computador: até onde se leu, que sala estava aberta, os volumes.
 
 use nucleo::{
+    jogo::{AjustesDoJogo, Visto},
     qualidade::Qualidade,
     salas::Leituras,
     som::{AjustesDoMicrofone, Volumes},
@@ -31,6 +32,10 @@ pub struct Ajustes {
     /// Vazias seguem o sistema.
     pub saida: Option<String>,
     pub camera: Option<String>,
+    pub jogo: AjustesDoJogo,
+    pub jogos_vistos: Vec<Visto>,
+    /// O ícone que já subiu de cada jogo fora do Steam: o nome do arquivo no servidor.
+    pub icones_de_jogos: BTreeMap<String, String>,
 }
 
 impl Default for Ajustes {
@@ -47,6 +52,9 @@ impl Default for Ajustes {
             microfone: AjustesDoMicrofone::default(),
             saida: None,
             camera: None,
+            jogo: AjustesDoJogo::default(),
+            jogos_vistos: Vec::new(),
+            icones_de_jogos: BTreeMap::new(),
         }
     }
 }

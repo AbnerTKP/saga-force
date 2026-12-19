@@ -74,6 +74,21 @@ pub fn ha_quanto_tempo(desde: i64, agora: i64) -> String {
     }
 }
 
+/// "há 5 min", "ontem": quando foi uma coisa que já passou.
+pub fn faz_quanto(quando: i64, agora: i64) -> String {
+    let passou = agora - quando;
+    let rotulo = rotulo_do_dia(dia(quando), dia(agora));
+    if passou < MINUTO {
+        "agora há pouco".into()
+    } else if passou < HORA {
+        format!("há {} min", passou / MINUTO)
+    } else if rotulo == "Hoje" {
+        format!("há {} h", passou / HORA)
+    } else {
+        rotulo.to_lowercase()
+    }
+}
+
 /// `3:07` ou `1:02:03`.
 pub fn duracao(segundos: f64) -> String {
     let s = segundos.max(0.) as u64;

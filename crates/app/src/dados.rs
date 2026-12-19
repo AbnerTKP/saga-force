@@ -645,6 +645,13 @@ impl Dados {
         }
     }
 
+    /// O jogo aberto mudou: os outros ficam sabendo já.
+    pub fn mudar_atividade(&mut self, atividade: Option<Atividade>, cx: &mut Context<Self>) {
+        if trocar(&mut self.atividade, atividade) {
+            self.avisar_presenca(cx);
+        }
+    }
+
     /// A janela está na frente? Só então uma conversa aberta conta como lida.
     pub fn olhar(&mut self, olhando: bool, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.olhando, olhando) != olhando {
