@@ -1,0 +1,15 @@
+[package]
+name = "som"
+description = "O som do SAGA FORCE: decodificar, misturar e os aparelhos do computador"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+cpal = "0.18"
+nnnoiseless = { version = "0.5", default-features = false }
+symphonia = { version = "0.6", default-features = false, features = ["aac", "flac", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav"] }
+unsafe-libopus = "0.2"
+
+[lints]
+workspace = true

@@ -3,8 +3,8 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Som {
     Microfone,
-    /// O soundboard e o bot de música: quem está na call ouve sempre.
-    Avulso,
+    Soundboard,
+    Musica,
     Tela,
 }
 
@@ -12,7 +12,8 @@ pub enum Som {
 /// pessoas transmitindo, ouvir as duas juntas é uma sopa em que não se entende nenhuma.
 pub fn recebe_som(som: Som, dono: &str, assistindo: Option<&str>) -> bool {
     match som {
-        Som::Microfone | Som::Avulso => true,
+        // O soundboard e o bot de música são de todos na call.
+        Som::Microfone | Som::Soundboard | Som::Musica => true,
         Som::Tela => recebe_tela(dono, assistindo),
     }
 }
@@ -28,7 +29,7 @@ mod testes {
 
     #[test]
     fn voz_e_som_avulso_chegam_sempre() {
-        for som in [Som::Microfone, Som::Avulso] {
+        for som in [Som::Microfone, Som::Soundboard, Som::Musica] {
             assert!(recebe_som(som, "u1", None));
             assert!(recebe_som(som, "u1", Some("u2")));
         }

@@ -4,6 +4,7 @@
 pub mod audivel;
 pub mod busca;
 pub mod codigo;
+pub mod conexao;
 pub mod conversa;
 pub mod enquadramento;
 pub mod permissoes;
@@ -11,5 +12,6 @@ pub mod pessoas;
 pub mod protocolo;
 pub mod qualidade;
 pub mod salas;
+pub mod som;
 pub mod tema;
 pub mod tempo;
