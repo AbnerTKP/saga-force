@@ -11,7 +11,7 @@ use crate::{
 };
 use call::{Aparelhos, Call};
 use gpui::{
-    AnyView, Context, Entity, FontWeight, Image, ImageFormat, IntoElement, KeyBinding, Render,
+    AnyView, App, Context, Entity, FontWeight, Image, ImageFormat, IntoElement, KeyBinding, Render,
     Subscription, Task, Window, WindowControlArea, actions, div, img, prelude::*, px, rgb,
 };
 use nucleo::{protocolo::Sessao, tema};
@@ -108,16 +108,22 @@ impl Janela {
                 }
             });
         }));
-        // A despedida da call não cabe no prazo que o GPUI dá para encerrar: acontece aqui.
+        // Fechar a janela a desfaz antes de o app acabar; mandar o app acabar não desfaz a janela.
+        cx.on_release(Self::despedir).detach();
         cx.on_app_quit(|this, cx| {
-            if let Tela::Casa(casa) = &this.tela {
-                casa.update(cx, |casa, cx| casa.encerrar(cx));
-            }
-            this.atualiza.update(cx, |a, _| a.ao_fechar());
+            this.despedir(cx);
             async {}
         })
         .detach();
         janela
+    }
+
+    /// A despedida da call não cabe no prazo que o GPUI dá para encerrar: acontece aqui, com ele à espera.
+    fn despedir(&mut self, cx: &mut App) {
+        if let Tela::Casa(casa) = &self.tela {
+            casa.update(cx, |casa, cx| casa.encerrar(cx));
+        }
+        self.atualiza.update(cx, |a, _| a.ao_fechar());
     }
 
     /// Achou versão nova logo ao abrir: entra-se já nela.

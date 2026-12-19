@@ -94,12 +94,16 @@ impl Atualiza {
             return Task::ready(());
         }
         let primeira = self.perguntar(cx);
+        let (olhada, intervalo) = match sistema::ensaio() {
+            Some(_) => (OLHADA / 60, DE_QUANTO_EM_QUANTO / 180),
+            None => (OLHADA, DE_QUANTO_EM_QUANTO),
+        };
         self._ronda = Some(cx.spawn(async move |this, cx| {
             let mut ultima = nucleo::tempo::agora();
             loop {
-                cx.background_executor().timer(OLHADA).await;
+                cx.background_executor().timer(olhada).await;
                 let agora = nucleo::tempo::agora();
-                if agora - ultima < DE_QUANTO_EM_QUANTO.as_millis() as i64 {
+                if agora - ultima < intervalo.as_millis() as i64 {
                     continue;
                 }
                 ultima = agora;
