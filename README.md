@@ -3,7 +3,8 @@
 O app novo da Saga, em Rust, sem navegador dentro. Ele vai substituir a Saga (Legacy) num dia só,
 com as contas e as mensagens levadas junto. Até lá, a Saga continua como está, no repositório dela.
 
-Hoje isto é um esqueleto: a janela abre, e ainda não há call. O plano está no `CLAUDE.md`.
+Hoje ele entra com a conta da Saga, mostra as salas de voz e faz a call com quem está na Saga: voz,
+assistir à live e transmitir a tela com o som do computador. O plano está no `CLAUDE.md`.
 
 ## Rodar
 
@@ -22,15 +23,37 @@ cargo test
 Para conferir a tela sem abrir janela nenhuma, o app se desenha escondido e grava um PNG:
 
 ```powershell
-cargo run --features foto -- --foto fotos/janela.png
+cargo run --features foto -- --tela call --foto fotos/call.png
 ```
 
-A primeira compilação passa por quase 300 pacotes no Windows. Num computador com pouca memória livre,
+As telas são `entrar`, `entrar-erro`, `abrindo`, `sem-rede`, `casa`, `call`, `live`, `escolher` e
+`aviso`, com gente inventada e sem rede.
+
+Alguns testes só rodam quando se pede, porque precisam de algo do computador:
+
+```powershell
+cargo test --release -p call -- --ignored --nocapture
+```
+
+Esse mede a captura da tela (sem guardar imagem) e confere que o som do próprio FORCE não volta na
+live, com um tom que ninguém ouve. O próximo sobe o servidor da Saga num banco vazio, numa pasta
+temporária:
+
+```powershell
+$env:SAGA_LEGACY = "../app-comunicacao/server"; cargo test -p servidor -- --ignored
+```
+
+Numa versão de desenvolvimento, `SAGA_SERVIDOR` troca o servidor da Saga por outro. Na que se
+instala, não.
+
+A primeira compilação passa por centenas de pacotes e baixa o WebRTC pronto. Num computador com pouca memória livre,
 `cargo run -j 1` compila um por vez.
 
 ## Pastas
 
 ```
-crates/nucleo/  o que não precisa de tela, som nem rede: regra e tema, com os testes
-crates/app/     a janela (GPUI)
+crates/nucleo/    o que não precisa de tela, som nem rede: regra, protocolo e tema
+crates/servidor/  a conversa com o servidor da Saga
+crates/call/      a call: LiveKit, microfone, captura da tela e som do computador
+crates/app/       a janela (GPUI)
 ```
