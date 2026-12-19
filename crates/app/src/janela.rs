@@ -61,7 +61,7 @@ impl Janela {
         // A despedida da call não cabe no prazo que o GPUI dá para encerrar: acontece aqui.
         cx.on_app_quit(|this, cx| {
             if let Tela::Casa(casa) = &this.tela {
-                casa.update(cx, |casa, _| casa.encerrar());
+                casa.update(cx, |casa, cx| casa.encerrar(cx));
             }
             async {}
         })
@@ -146,7 +146,9 @@ impl Janela {
             }
         };
         let despedida = servidor.clone();
-        let casa = cx.new(|cx| Casa::nova(servidor, sessao, call, window, cx));
+        let (logo, pasta) = (self.logo.clone(), crate::ajustes::pasta());
+        let casa = cx.new(|cx| Casa::nova(servidor, sessao, call, logo, pasta, window, cx));
+        casa.update(cx, |casa, cx| casa.ligar(cx));
         self._ouve = Some(
             cx.subscribe_in(&casa, window, move |this, _, saiu, window, cx| {
                 this.esquecer(cx);
@@ -288,7 +290,9 @@ impl Render for Janela {
             .text_color(rgb(tema::TEXTO))
             .on_action(|_: &Adiante, window, cx| window.focus_next(cx))
             .on_action(|_: &Atras, window, cx| window.focus_prev(cx))
-            .when(cfg!(windows), |d| d.child(self.faixa(window)))
+            .when(cfg!(windows) && !window.is_fullscreen(), |d| {
+                d.child(self.faixa(window))
+            })
             .map(|d| {
                 let tela: AnyView = match &self.tela {
                     Tela::Abrindo { erro } => return d.child(self.abrindo(erro.as_ref(), cx)),
@@ -320,7 +324,8 @@ impl Janela {
                 }
             }
             outra => {
-                let casa = cx.new(|cx| Casa::de_mentira(outra, window, cx));
+                let logo = janela.logo.clone();
+                let casa = cx.new(|cx| Casa::de_mentira(outra, logo, window, cx));
                 janela.tela = Tela::Casa(casa);
             }
         }

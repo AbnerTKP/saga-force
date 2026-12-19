@@ -5775,6 +5775,8 @@ dependencies = [
  "gpui_platform",
  "image",
  "nucleo",
+ "serde",
+ "serde_json",
  "servidor",
  "unicode-segmentation",
 ]

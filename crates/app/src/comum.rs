@@ -1,0 +1,260 @@
+//! O que toda tela tem à mão: os dados, a call e o que abre por cima.
+
+use crate::{
+    camadas::Camadas,
+    chamada::{Chamada, SalaDaVoz},
+    dados::{Aberto, Dados, Tipo},
+    menu::Menu,
+};
+use gpui::{AnyView, App, AppContext, Context, Entity, Pixels, Point, SharedString, Window};
+use nucleo::{
+    pessoas::{Amizade, Pessoa},
+    protocolo::identidade,
+    salas::ao_clicar,
+};
+use servidor::{Acao, Erro, Quem, Servidor};
+
+#[derive(Clone)]
+pub struct Comum {
+    pub dados: Entity<Dados>,
+    pub chamada: Entity<Chamada>,
+    pub camadas: Entity<Camadas>,
+}
+
+impl Comum {
+    pub fn recado(&self, tipo: Tipo, texto: impl Into<SharedString>, cx: &mut App) {
+        self.camadas.update(cx, |c, cx| c.recado(tipo, texto, cx));
+    }
+
+    pub fn abrir_caixa(&self, vista: impl Into<AnyView>, window: &mut Window, cx: &mut App) {
+        self.camadas
+            .update(cx, |c, cx| c.abrir_caixa(vista, window, cx));
+    }
+
+    /// Fecha o que estiver mais em cima.
+    pub fn fechar(&self, window: &mut Window, cx: &mut App) {
+        self.camadas.update(cx, |c, cx| {
+            c.fechar(window, cx);
+        });
+    }
+
+    pub fn abrir_menu(&self, onde: Point<Pixels>, menu: Menu, window: &mut Window, cx: &mut App) {
+        self.camadas
+            .update(cx, |c, cx| c.abrir_menu(onde, menu, window, cx));
+    }
+
+    /// Pede ao servidor; o erro vira recado no canto.
+    pub fn pedir<T: Send + 'static>(
+        &self,
+        pedido: impl FnOnce(Servidor) -> Result<T, Erro> + Send + 'static,
+        depois: impl FnOnce(&Self, T, &mut App) + 'static,
+        cx: &mut App,
+    ) {
+        let comum = self.clone();
+        let servidor = self.dados.read(cx).servidor.clone();
+        cx.spawn(async move |cx| {
+            let resposta = cx.background_spawn(async move { pedido(servidor) }).await;
+            cx.update(|cx| match resposta {
+                Ok(certo) => depois(&comum, certo, cx),
+                Err(erro) => comum.dados.update(cx, |d, cx| d.deu_errado(erro, cx)),
+            });
+        })
+        .detach();
+    }
+
+    /// Pede ao servidor de dentro de uma vista, que decide o que fazer com a resposta.
+    pub fn perguntar<V: 'static, T: Send + 'static>(
+        &self,
+        pedido: impl FnOnce(Servidor) -> Result<T, Erro> + Send + 'static,
+        depois: impl FnOnce(&mut V, Result<T, Erro>, &mut Window, &mut Context<V>) + 'static,
+        window: &Window,
+        cx: &mut Context<V>,
+    ) {
+        let dados = self.dados.clone();
+        let servidor = dados.read(cx).servidor.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let resposta = cx.background_spawn(async move { pedido(servidor) }).await;
+            let _ = this.update_in(cx, |this, window, cx| match resposta {
+                Err(erro) if erro.sessao_caiu() => {
+                    dados.update(cx, |d, cx| d.deu_errado(erro, cx));
+                }
+                resposta => depois(this, resposta, window, cx),
+            });
+        })
+        .detach();
+    }
+
+    /// Muda uma coisa no servidor e mostra o resultado já, sem esperar a próxima pergunta.
+    pub fn mudar<T: Send + 'static>(
+        &self,
+        pedido: impl FnOnce(Servidor) -> Result<T, Erro> + Send + 'static,
+        cx: &mut App,
+    ) {
+        self.pedir(pedido, |comum, _, cx| comum.atualizar(cx), cx);
+    }
+
+    pub fn atualizar(&self, cx: &mut App) {
+        self.dados.update(cx, |d, cx| {
+            d.atualizar_salas(cx);
+            d.atualizar_grupo(cx);
+        });
+    }
+
+    pub fn clicar_na_sala(&self, id: i64, cx: &mut App) {
+        let dados = self.dados.read(cx);
+        let Some(sala) = dados.sala(id) else { return };
+        let na_voz = self.chamada.read(cx).sala.as_ref().map(|s| s.id);
+        let clique = ao_clicar(sala, dados.sala_aberta(), na_voz);
+        if clique.entrar {
+            self.entrar_na_voz(id, None, cx);
+        }
+        if clique.abrir {
+            self.dados.update(cx, |d, cx| d.abrir(Aberto::Sala(id), cx));
+        }
+    }
+
+    pub fn entrar_na_voz(&self, id: i64, assistir: Option<String>, cx: &mut App) {
+        let dados = self.dados.read(cx);
+        if let Some(motivo) = dados.sessao.impedimento.clone() {
+            return self.recado(Tipo::Erro, motivo, cx);
+        }
+        let (Some(sala), Some(grupo)) = (dados.sala(id), dados.atual()) else {
+            return;
+        };
+        let sala = SalaDaVoz {
+            id,
+            nome: sala.name.clone(),
+            servidor: grupo.id,
+            nome_do_servidor: grupo.nome.clone(),
+        };
+        let servidor = dados.servidor.clone();
+        self.chamada
+            .update(cx, |c, cx| c.entrar(sala, servidor, assistir, cx));
+    }
+
+    /// Volta à sala da voz, no servidor em que ela estiver.
+    pub fn abrir_o_palco(&self, cx: &mut App) {
+        let Some(sala) = self.chamada.read(cx).sala.clone() else {
+            return;
+        };
+        self.dados.update(cx, |d, cx| {
+            if d.servidor.grupo() != Some(sala.servidor) {
+                d.trocar_servidor(sala.servidor, cx);
+            }
+            d.abrir(Aberto::Sala(sala.id), cx);
+        });
+    }
+
+    pub fn alternar_microfone(&self, cx: &App) {
+        let c = self.chamada.read(cx);
+        c.call.microfone(!c.estado.microfone);
+    }
+
+    pub fn alternar_fone(&self, cx: &App) {
+        let c = self.chamada.read(cx);
+        c.call.surdo(!c.estado.surdo);
+    }
+
+    pub fn alternar_camera(&self, _: &mut App) {}
+
+    pub fn abrir_soundboard(&self, _: &mut Window, _: &mut App) {}
+
+    pub fn alternar_overlay(&self, _: &mut Window, _: &mut App) {}
+
+    pub fn ajustar_microfone(&self, _: Point<Pixels>, _: &mut Window, _: &mut App) {}
+
+    pub fn alternar_tela_cheia(&self, window: &mut Window, cx: &mut App) {
+        self.chamada.update(cx, |c, cx| {
+            c.tela_cheia = !c.tela_cheia;
+            cx.notify();
+        });
+        window.toggle_fullscreen();
+    }
+
+    /// A live cobrindo o quadro, com as bordas cortadas, ou inteira com faixas pretas.
+    pub fn alternar_preencher(&self, cx: &mut App) {
+        let preencher = self.dados.update(cx, |d, cx| {
+            let ajustes = d.ajustar(cx);
+            ajustes.preencher_a_live = !ajustes.preencher_a_live;
+            cx.notify();
+            d.ajustes().preencher_a_live
+        });
+        let palco = self.chamada.read(cx).palco.clone();
+        palco.update(cx, |p, cx| p.preencher(preencher, cx));
+    }
+
+    pub fn mudar_volume(&self, identidade: &str, volume: f32, cx: &mut App) {
+        self.dados.update(cx, |d, cx| {
+            let volumes = &mut d.ajustar(cx).volumes;
+            if volume >= 1. {
+                volumes.remove(identidade);
+            } else {
+                volumes.insert(identidade.into(), volume);
+            }
+            cx.notify();
+        });
+    }
+
+    pub fn mudar_volume_da_live(&self, identidade: &str, volume: f32, cx: &mut App) {
+        self.dados.update(cx, |d, cx| {
+            let volumes = &mut d.ajustar(cx).volumes_da_live;
+            volumes.insert(identidade.into(), volume);
+            cx.notify();
+        });
+    }
+
+    /// Clicar no nome de alguém que às vezes só se conhece pela conta.
+    pub fn pessoa_da_conta(&self, conta: i64, nome: &str, cx: &App) -> Pessoa {
+        let identidade = identidade(conta);
+        let achada = self.dados.read(cx).pessoa(&identidade);
+        achada.unwrap_or_else(|| Pessoa {
+            identidade,
+            conta: Some(conta),
+            nome: nome.into(),
+            ..Default::default()
+        })
+    }
+
+    pub fn mover(&self, conta: i64, nome: String, sala: i64, cx: &mut App) {
+        let destino = self.dados.read(cx).sala(sala).map(|s| s.name.clone());
+        self.pedir(
+            move |s| s.moderar(conta, &Acao::Mover { sala }),
+            move |comum, (), cx| {
+                let destino = destino.unwrap_or_default();
+                comum.recado(Tipo::Sucesso, format!("{nome} foi para {destino}."), cx);
+                comum.dados.update(cx, |d, cx| d.atualizar_salas(cx));
+            },
+            cx,
+        );
+    }
+
+    /// O botão de amizade do menu, do perfil e da lista.
+    pub fn agir_na_amizade(&self, amizade: Amizade, quem: &Pessoa, cx: &mut App) {
+        let Some(conta) = quem.conta else { return };
+        match amizade {
+            Amizade::Conversar => self
+                .dados
+                .update(cx, |d, cx| d.abrir_conversa_com(conta, cx)),
+            Amizade::Responder => self.dados.update(cx, |d, cx| d.abrir(Aberto::Amigos, cx)),
+            Amizade::Adicionar => self.pedir_amizade(Quem::Conta(conta), cx),
+            Amizade::EuMesmo | Amizade::Esperando => {}
+        }
+    }
+
+    pub fn pedir_amizade(&self, quem: Quem, cx: &mut App) {
+        self.pedir(
+            move |s| s.pedir_amizade(&quem),
+            |comum, (amigo, ja_e), cx| {
+                let nome = amigo.nome;
+                let texto = if ja_e {
+                    format!("{nome} já tinha te chamado: vocês agora são amigos.")
+                } else {
+                    format!("Pedido enviado para {nome}.")
+                };
+                comum.recado(Tipo::Sucesso, texto, cx);
+                comum.dados.update(cx, |d, cx| d.atualizar_amizades(cx));
+            },
+            cx,
+        );
+    }
+}

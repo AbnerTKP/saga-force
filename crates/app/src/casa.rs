@@ -1,45 +1,50 @@
-//! Depois de entrar: as salas de voz, a call e os controles dela.
+//! A Saga aberta: as colunas, o que está no meio e o que abre por cima.
 
 use crate::{
-    escolha::Escolha,
+    amigos::TelaDeAmigos,
+    camadas::{Acao, Camadas},
+    chamada::{Chamada, NaCall},
+    chat::Chat,
+    comum::Comum,
+    dados::{Aberto, Aconteceu, Dados, Tipo},
     icones::{self, icone},
-    palco::Palco,
-    pecas::{Tom, botao, inicial, recado, rotulo},
+    inicio::Inicio,
+    lateral::Lateral,
+    membros::Membros,
+    pecas::{avatar, botao_de_icone, cabecalho, com_presenca, explica},
+    trilha::Trilha,
+    voz::Voz,
 };
-use call::{Call, Estado, Pessoa, Situacao, fontes};
+use call::Call;
 use gpui::{
-    AnyElement, Context, Div, Entity, EventEmitter, FontWeight, SharedString, Stateful, Task,
-    Window, deferred, div, prelude::*, px, rgb, rgba,
+    AnyElement, App, Context, Entity, EventEmitter, Image, Subscription, Window, div, prelude::*,
+    px, rgb,
 };
 use nucleo::{
-    protocolo::{Sala, Sessao},
+    protocolo::{Movimento, Sessao},
     tema,
 };
 use servidor::Servidor;
-use std::time::Duration;
+use std::{path::PathBuf, rc::Rc, sync::Arc};
 
-/// O mesmo passo da Saga.
-const DE_QUANTO_EM_QUANTO: Duration = Duration::from_secs(4);
-
-/// Por que se volta à tela de entrar.
+/// Por que se voltou à tela de entrar.
 pub enum Saiu {
     PorVontade,
     SessaoCaiu(String),
 }
 
 pub struct Casa {
-    servidor: Servidor,
-    sessao: Sessao,
-    salas: Vec<Sala>,
-    /// A sala em que estou ou estou entrando.
-    sala: Option<i64>,
-    pub(crate) call: Call,
-    estado: Estado,
-    palco: Entity<Palco>,
-    pub(crate) escolha: Option<Escolha>,
-    erro: Option<String>,
-    entrando: Option<Task<()>>,
-    _tarefas: Vec<Task<()>>,
+    comum: Comum,
+    trilha: Entity<Trilha>,
+    lateral: Entity<Lateral>,
+    membros: Entity<Membros>,
+    voz: Entity<Voz>,
+    chat: Entity<Chat>,
+    inicio: Entity<Inicio>,
+    /// Existe só enquanto está na tela: ela pergunta ao servidor sozinha.
+    amigos: Option<Entity<TelaDeAmigos>>,
+    gente_a_vista: bool,
+    _ouve: Vec<Subscription>,
 }
 
 impl EventEmitter<Saiu> for Casa {}
@@ -49,742 +54,585 @@ impl Casa {
         servidor: Servidor,
         sessao: Sessao,
         call: Call,
+        logo: Arc<Image>,
+        pasta: Option<PathBuf>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let mut casa = Self::parada(servidor, sessao, call, window, cx);
-        casa._tarefas = vec![
-            Self::acompanhar_a_call(&casa.call, window, cx),
-            Self::acompanhar_as_salas(cx),
+        crate::imagens::Acervo::abrir(
+            servidor.clone(),
+            pasta.as_ref().map(|p| p.join("imagens")),
+            cx,
+        );
+        let caminho = pasta.map(|p| p.join("ajustes.json"));
+        let comum = Comum {
+            dados: cx.new(|_| Dados::novo(servidor, sessao, caminho)),
+            chamada: cx.new(|cx| Chamada::nova(call, window, cx)),
+            camadas: cx.new(|_| Camadas::default()),
+        };
+        let ouve = vec![
+            cx.subscribe_in(&comum.dados, window, Self::aconteceu),
+            cx.subscribe_in(&comum.chamada, window, Self::na_call),
+            cx.observe_window_activation(window, |this, window, cx| {
+                let olhando = window.is_window_active();
+                this.comum.dados.update(cx, |d, cx| d.olhar(olhando, cx));
+            }),
+            cx.observe(&comum.dados, |_, _, cx| cx.notify()),
+            cx.observe(&comum.chamada, |_, _, cx| cx.notify()),
         ];
-        casa
-    }
-
-    /// Sem rede e sem ouvir a call: é o que a foto usa.
-    fn parada(
-        servidor: Servidor,
-        sessao: Sessao,
-        call: Call,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let palco = cx.new(|cx| Palco::novo(call.vitrine(), window, cx));
-        let estado = call.estado().borrow().clone();
         Self {
-            servidor,
-            sessao,
-            salas: Vec::new(),
-            sala: None,
-            call,
-            estado,
-            palco,
-            escolha: None,
-            erro: None,
-            entrando: None,
-            _tarefas: Vec::new(),
+            trilha: cx.new(|cx| Trilha::nova(comum.clone(), cx)),
+            lateral: cx.new(|cx| Lateral::nova(comum.clone(), cx)),
+            membros: cx.new(|cx| Membros::novo(comum.clone(), cx)),
+            voz: cx.new(|cx| Voz::nova(comum.clone(), cx)),
+            chat: cx.new(|cx| Chat::novo(comum.clone(), window, cx)),
+            inicio: cx.new(|cx| Inicio::novo(comum.clone(), logo, cx)),
+            amigos: None,
+            gente_a_vista: true,
+            comum,
+            _ouve: ouve,
         }
     }
 
-    pub fn berserk(&self) -> bool {
-        self.sessao.eu.turbo
+    pub fn ligar(&self, cx: &mut App) {
+        self.comum.dados.update(cx, |d, cx| d.ligar(cx));
     }
 
     /// Sai da sala antes de a janela acabar, para ninguém ficar vendo um fantasma na call.
-    pub fn encerrar(&mut self) {
-        self.call.encerrar();
+    pub fn encerrar(&mut self, cx: &mut App) {
+        self.comum.dados.update(cx, |d, _| d.gravar_ja());
+        self.comum.chamada.update(cx, |c, _| c.encerrar());
     }
 
-    fn acompanhar_a_call(call: &Call, window: &Window, cx: &Context<Self>) -> Task<()> {
-        let mut estado = call.estado();
-        cx.spawn_in(window, async move |this, cx| {
-            while estado.changed().await.is_ok() {
-                let novo = estado.borrow_and_update().clone();
-                let seguiu = this.update_in(cx, |this, window, cx| {
-                    if novo.situacao == Situacao::Fora && this.estado.situacao != Situacao::Fora {
-                        this.sala = None;
-                        this.escolha = None;
-                    }
-                    if novo.assistindo != this.estado.assistindo {
-                        this.palco.update(cx, |p, cx| p.esvaziar(window, cx));
-                    }
-                    this.estado = novo;
-                    cx.notify();
+    fn aconteceu(
+        &mut self,
+        _: &Entity<Dados>,
+        oque: &Aconteceu,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match oque {
+            Aconteceu::SessaoCaiu(erro) => cx.emit(Saiu::SessaoCaiu(erro.clone())),
+            Aconteceu::QueroSair => cx.emit(Saiu::PorVontade),
+            Aconteceu::Recado(tipo, texto) => self.comum.recado(*tipo, texto.clone(), cx),
+            Aconteceu::Movido(m) => self.fui_movido(m, cx),
+            Aconteceu::Chamaram(conversa) => {
+                let id = conversa.id;
+                let comum = self.comum.clone();
+                let texto = format!("{} te mandou uma mensagem.", conversa.com.nome);
+                let abre: Acao = Rc::new(move |_, cx| {
+                    comum
+                        .dados
+                        .update(cx, |d, cx| d.abrir(Aberto::Conversa(id), cx));
                 });
-                if seguiu.is_err() {
-                    break;
+                self.comum.camadas.update(cx, |c, cx| {
+                    c.recado_com(Tipo::Info, texto, Some(("Abrir".into(), abre)), cx);
+                });
+                if !window.is_window_active() {
+                    window.request_attention();
                 }
             }
-        })
-    }
-
-    fn acompanhar_as_salas(cx: &Context<Self>) -> Task<()> {
-        cx.spawn(async move |this, cx| {
-            let mut falhas = 0;
-            loop {
-                let Ok(servidor) = this.read_with(cx, |this, _| this.servidor.clone()) else {
-                    break;
-                };
-                let resposta = cx.background_spawn(async move { servidor.salas() }).await;
-                let seguiu = this.update(cx, |this, cx| {
-                    match resposta {
-                        Ok(salas) => {
-                            if falhas > 1 {
-                                this.erro = None;
-                            }
-                            falhas = 0;
-                            this.salas = salas.rooms.into_iter().filter(Sala::de_voz).collect();
-                        }
-                        Err(erro) if erro.sessao_caiu() => cx.emit(Saiu::SessaoCaiu(erro.texto)),
-                        // Uma falha solta é a rede piscando; a lista que já está na tela serve.
-                        Err(erro) => {
-                            falhas += 1;
-                            if falhas > 1 {
-                                this.erro = Some(erro.texto);
-                            }
-                        }
-                    }
-                    cx.notify();
-                });
-                if seguiu.is_err() {
-                    break;
+            Aconteceu::Abriu => {
+                let em_amigos = self.comum.dados.read(cx).aberto == Aberto::Amigos;
+                if !em_amigos {
+                    self.amigos = None;
+                } else if self.amigos.is_none() {
+                    let comum = self.comum.clone();
+                    self.amigos = Some(cx.new(|cx| TelaDeAmigos::nova(comum, window, cx)));
                 }
-                cx.background_executor().timer(DE_QUANTO_EM_QUANTO).await;
+                cx.notify();
             }
-        })
-    }
-
-    fn entrar_na_sala(&mut self, sala: i64, cx: &mut Context<Self>) {
-        if self.sala == Some(sala) {
-            return;
         }
-        if let Some(motivo) = &self.sessao.impedimento {
-            self.erro = Some(motivo.clone());
-            cx.notify();
-            return;
+    }
+
+    /// Um moderador me levou para outra sala, que pode ser de outro servidor.
+    fn fui_movido(&self, m: &Movimento, cx: &mut Context<Self>) {
+        self.comum.recado(
+            Tipo::Aviso,
+            format!("{} moveu você para {}.", m.por, m.sala_nome),
+            cx,
+        );
+        let dados = self.comum.dados.read(cx);
+        let grupo = dados
+            .sessao
+            .servidores
+            .iter()
+            .find(|s| s.id == m.servidor_id);
+        let sala = crate::chamada::SalaDaVoz {
+            id: m.sala,
+            nome: m.sala_nome.clone(),
+            servidor: m.servidor_id,
+            nome_do_servidor: grupo.map(|s| s.nome.clone()).unwrap_or_default(),
+        };
+        let servidor = dados.servidor.clone();
+        self.comum
+            .chamada
+            .update(cx, |c, cx| c.entrar(sala, servidor, None, cx));
+    }
+
+    fn na_call(
+        &mut self,
+        _: &Entity<Chamada>,
+        oque: &NaCall,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match oque {
+            NaCall::Recado(texto) => self.comum.recado(Tipo::Aviso, texto.clone(), cx),
+            NaCall::Erro(erro) => {
+                let erro = erro.clone();
+                self.comum.dados.update(cx, |d, cx| d.deu_errado(erro, cx));
+            }
+            // Quem entrou ou saiu aparece já na lista, sem esperar a próxima pergunta.
+            NaCall::Entrei | NaCall::Sai => {
+                self.comum.dados.update(cx, |d, cx| d.atualizar_salas(cx));
+            }
         }
-        let antes = self.sala.replace(sala);
-        self.erro = None;
-        self.escolha = None;
-        let servidor = self.servidor.clone();
-        let pedido = cx.background_spawn(async move { servidor.cracha(sala) });
-        self.entrando = Some(cx.spawn(async move |this, cx| {
-            let resposta = pedido.await;
-            let _ = this.update(cx, |this, cx| {
-                match resposta {
-                    Ok(cracha) => this.call.entrar(&cracha.url, &cracha.token),
-                    Err(erro) if erro.sessao_caiu() => cx.emit(Saiu::SessaoCaiu(erro.texto)),
-                    Err(erro) => {
-                        // Recusado numa sala, continuo na outra em que já estava.
-                        this.sala = antes.filter(|_| this.estado.situacao != Situacao::Fora);
-                        this.erro = Some(erro.texto);
-                    }
-                }
-                cx.notify();
-            });
-        }));
-        cx.notify();
     }
 
-    fn sair_da_call(&mut self, cx: &mut Context<Self>) {
-        self.entrando = None;
-        self.sala = None;
-        self.escolha = None;
-        self.call.sair();
-        cx.notify();
-    }
-
-    fn escolher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let foco = cx.focus_handle();
-        foco.focus(window, cx);
-        let achadas = cx.background_spawn(async { fontes() });
-        let procura = cx.spawn(async move |this, cx| {
-            let achadas = achadas.await;
-            let _ = this.update(cx, |this, cx| {
-                if let Some(escolha) = &mut this.escolha {
-                    escolha.fontes = Some(achadas);
-                }
-                cx.notify();
-            });
-        });
-        self.escolha = Some(Escolha::nova(self.berserk(), foco, Some(procura)));
-        cx.notify();
-    }
-
-    fn lateral(&self, cx: &Context<Self>) -> impl IntoElement {
-        let servidor = self.sessao.servidor.as_ref().map(|s| s.nome.clone());
-        div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            .w(px(240.))
-            .h_full()
-            .bg(rgb(tema::LATERAL))
-            .child(
-                div()
-                    .flex_none()
-                    .px(px(20.))
-                    .pt(px(18.))
-                    .pb(px(14.))
-                    .text_size(px(16.))
-                    .font_weight(FontWeight::EXTRA_BOLD)
-                    .text_color(rgb(tema::TEXTO_FORTE))
-                    .truncate()
-                    .child(servidor.unwrap_or_else(|| "Nenhum servidor".into())),
-            )
-            .child(
-                div()
-                    .id("salas")
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h_0()
-                    .px(px(12.))
-                    .gap(px(2.))
-                    .overflow_y_scroll()
-                    .child(rotulo("SALAS DE VOZ").px(px(8.)).pb(px(6.)))
-                    .children(self.salas.iter().map(|sala| self.sala(sala, cx))),
-            )
-            .child(self.rodape(cx))
-    }
-
-    fn sala(&self, sala: &Sala, cx: &Context<Self>) -> impl IntoElement {
-        let id = sala.id;
-        let aqui = self.sala == Some(id);
-        // Na minha sala, quem sabe primeiro é a própria call; nas outras, a lista do servidor.
-        let pessoas: Vec<Pessoa> = if aqui && !self.estado.pessoas.is_empty() {
-            self.estado.pessoas.clone()
-        } else {
-            sala.participants
-                .iter()
-                .map(|p| Pessoa {
-                    identidade: p.identity.clone(),
-                    nome: p.name.clone(),
-                    mudo: p.muted,
-                    surdo: p.surdo,
-                    transmitindo: p.screen,
-                    ..Default::default()
-                })
-                .collect()
+    /// O alto do meio da tela.
+    fn cabeca(&self, cx: &Context<Self>) -> AnyElement {
+        let dados = self.comum.dados.read(cx);
+        if let Some(conversa) = &dados.conversa {
+            let com = &conversa.com;
+            return cabecalho()
+                .child(com_presenca(
+                    avatar(com, 26., cx),
+                    com.status.as_deref(),
+                    tema::FUNDO,
+                ))
+                .child(div().min_w_0().truncate().child(com.nome.clone()))
+                .child(explica("só vocês dois"))
+                .into_any_element();
+        }
+        let sala = dados.sala_aberta();
+        let desenho = match sala {
+            Some(s) if s.das_notas() => icones::BERSERK,
+            Some(s) if s.de_voz() => icones::ALTO_FALANTE,
+            _ => icones::TEXTO,
         };
-        let cor = if aqui {
-            tema::TEXTO_FORTE
-        } else {
-            tema::TEXTO_APAGADO
-        };
-        let cor_do_icone = if aqui {
-            tema::ACENTO_TEXTO
-        } else {
-            tema::TEXTO_APAGADO
-        };
-        div()
-            .flex_none()
+        let nome = sala.map_or("Escolha uma sala", |s| &s.name);
+        let a_vista = self.gente_a_vista;
+        cabecalho()
+            .child(icone(desenho, 20.).text_color(rgb(tema::TEXTO_APAGADO)))
+            .child(div().flex_1().min_w_0().truncate().child(nome.to_owned()))
             .child(
-                div()
-                    .id(("sala", id as usize))
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .h(px(38.))
-                    .px(px(8.))
-                    .rounded(px(8.))
-                    .border_2()
-                    .border_color(rgba(0x00000000))
-                    .cursor_pointer()
-                    .tab_index(0)
-                    .text_size(px(14.))
-                    .font_weight(if aqui {
-                        FontWeight::BOLD
+                botao_de_icone(
+                    "mostrar-gente",
+                    icones::PESSOAS,
+                    32.,
+                    if a_vista {
+                        "Esconder as pessoas"
                     } else {
-                        FontWeight::SEMIBOLD
-                    })
-                    .text_color(rgb(cor))
-                    .when(aqui, |d| d.bg(rgb(tema::REALCE)))
-                    .hover(|s| s.bg(rgb(tema::REALCE)).text_color(rgb(tema::TEXTO_FORTE)))
-                    .focus_visible(|s| s.border_color(rgb(tema::FOCO)))
-                    .on_click(cx.listener(move |this, _, _, cx| this.entrar_na_sala(id, cx)))
-                    .child(icone(icones::ALTO_FALANTE, 16.).text_color(rgb(cor_do_icone)))
-                    .child(div().flex_1().truncate().child(sala.name.clone())),
-            )
-            .children(pessoas.iter().map(|p| {
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .h(px(30.))
-                    .pl(px(26.))
-                    .pr(px(8.))
-                    .text_size(px(13.))
-                    .text_color(rgb(if p.falando {
-                        tema::TEXTO_FORTE
-                    } else {
-                        tema::TEXTO
-                    }))
-                    .child(
-                        inicial(&p.nome, 20., cor_do_circulo(p))
-                            .when(p.falando, |d| d.border_2().border_color(rgb(tema::ACENTO))),
-                    )
-                    .child(div().flex_1().truncate().child(p.nome.clone()))
-                    .children(marcas(p))
-            }))
-    }
-
-    fn rodape(&self, cx: &Context<Self>) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(10.))
-            .h(px(56.))
-            .px(px(14.))
-            .border_t_1()
-            .border_color(rgb(tema::REALCE))
-            .child(inicial(&self.sessao.eu.nome, 30., tema::BOTAO))
-            .child(
-                div()
-                    .flex_1()
-                    .truncate()
-                    .text_size(px(14.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(tema::TEXTO_FORTE))
-                    .child(self.sessao.eu.nome.clone()),
-            )
-            .child(
-                div()
-                    .id("trocar-conta")
-                    .flex_none()
-                    .px(px(8.))
-                    .py(px(4.))
-                    .rounded(px(6.))
-                    .border_2()
-                    .border_color(rgba(0x00000000))
-                    .cursor_pointer()
-                    .tab_index(0)
-                    .text_size(px(13.))
-                    .text_color(rgb(tema::TEXTO_APAGADO))
-                    .hover(|s| s.bg(rgb(tema::REALCE)).text_color(rgb(tema::TEXTO_FORTE)))
-                    .focus_visible(|s| s.border_color(rgb(tema::FOCO)))
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(Saiu::PorVontade)))
-                    .child("Trocar conta"),
-            )
-    }
-
-    fn cartao(&self, pessoa: &Pessoa, pequeno: bool, cx: &Context<Self>) -> Stateful<Div> {
-        let quem = pessoa.identidade.clone();
-        div()
-            .id(SharedString::from(quem.clone()))
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(if pequeno { 6. } else { 10. }))
-            .overflow_hidden()
-            .rounded(px(12.))
-            .bg(rgb(tema::CAIXA))
-            .border_2()
-            .border_color(rgb(if pessoa.falando {
-                tema::ACENTO
-            } else {
-                tema::REALCE
-            }))
-            .child(inicial(
-                &pessoa.nome,
-                if pequeno { 36. } else { 84. },
-                cor_do_circulo(pessoa),
-            ))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(6.))
-                    .max_w_full()
-                    .px(px(10.))
-                    .text_size(px(if pequeno { 13. } else { 16. }))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(tema::TEXTO_FORTE))
-                    .child(div().min_w_0().truncate().child(pessoa.nome.clone()))
-                    .children(marcas(pessoa)),
-            )
-            .when(pessoa.transmitindo && !pessoa.eu && !pequeno, |d| {
-                d.child(
-                    botao(
-                        SharedString::from(format!("assistir-{quem}")),
-                        Tom::Principal,
-                        Some(icones::OLHO),
-                        "Assistir",
-                    )
-                    .h(px(38.))
-                    .on_click(
-                        cx.listener(move |this, _, _, _| this.call.assistir(Some(quem.clone()))),
-                    ),
+                        "Mostrar as pessoas"
+                    },
                 )
-            })
-            .when(pessoa.transmitindo && pessoa.eu && !pequeno, |d| {
-                d.child(
-                    div()
-                        .text_size(px(13.))
-                        .text_color(rgb(tema::ACENTO_TEXTO))
-                        .child("transmitindo a tela"),
-                )
-            })
-    }
-
-    fn meio(&self, cx: &Context<Self>) -> AnyElement {
-        if self.sala.is_none() {
-            let explica = if self.salas.is_empty() {
-                "As salas de voz aparecem ao lado."
-            } else {
-                "Escolha uma sala de voz ao lado para entrar."
-            };
-            return vazio("Você não está em nenhuma call", explica).into_any_element();
-        }
-        if self.estado.pessoas.is_empty() {
-            return vazio("Entrando na call…", "").into_any_element();
-        }
-        let pessoas = &self.estado.pessoas;
-        if let Some(quem) = &self.estado.assistindo {
-            let dono = pessoas.iter().find(|p| p.identidade == *quem);
-            return self.live(dono, cx).into_any_element();
-        }
-        // Até quatro, duas colunas; daí em diante três, que é o grupo inteiro sem rolar.
-        let colunas = match pessoas.len() {
-            0 | 1 => 1,
-            2..=4 => 2,
-            _ => 3,
-        };
-        div()
-            .grid()
-            .grid_cols(colunas)
-            .grid_rows((pessoas.len() as u16).div_ceil(colunas))
-            .flex_1()
-            .min_h_0()
-            .gap(px(16.))
-            .children(pessoas.iter().map(|p| self.cartao(p, false, cx)))
+                .when(a_vista, |d| d.text_color(rgb(tema::TEXTO_FORTE)))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.gente_a_vista = !this.gente_a_vista;
+                    cx.notify();
+                })),
+            )
             .into_any_element()
     }
 
-    fn live(&self, dono: Option<&Pessoa>, cx: &Context<Self>) -> impl IntoElement {
-        let dono = dono.map(|p| p.nome.as_str()).unwrap_or_default();
+    fn meio(&self, cx: &mut Context<Self>) -> AnyElement {
+        let dados = self.comum.dados.read(cx);
+        if let (Aberto::Amigos, Some(amigos)) = (dados.aberto, &self.amigos) {
+            return amigos.clone().into_any_element();
+        }
+        let de_voz = dados.sala_aberta().is_some_and(|s| s.de_voz());
+        if de_voz {
+            let voz = self.voz.clone();
+            return div()
+                .flex()
+                .flex_col()
+                .size_full()
+                .child(self.cabeca(cx))
+                .child(div().flex_1().min_h_0().child(voz))
+                .into_any_element();
+        }
+        let (faixa, flutuante) = self.voz.update(cx, |v, cx| (v.faixa(cx), v.flutuante(cx)));
+        let corpo = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(self.chat.clone())
+            .children(flutuante);
+        let corpo = self.voz.update(cx, |v, cx| v.arrastavel(corpo, cx));
         div()
             .flex()
             .flex_col()
-            .flex_1()
-            .min_h_0()
-            .gap(px(14.))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(self.palco.clone())
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(12.))
-                            .left(px(12.))
-                            .px(px(10.))
-                            .py(px(5.))
-                            .rounded(px(8.))
-                            .bg(rgba(0x110d0dd9))
-                            .text_size(px(13.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(tema::TEXTO_FORTE))
-                            .child(format!("Tela de {dono}")),
-                    )
-                    .child(
-                        div().absolute().top(px(12.)).right(px(12.)).child(
-                            botao(
-                                "parar-de-assistir",
-                                Tom::Comum,
-                                Some(icones::FECHAR),
-                                "Parar de assistir",
-                            )
-                            .h(px(36.))
-                            .px(px(12.))
-                            .on_click(cx.listener(|this, _, _, _| this.call.assistir(None))),
-                        ),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .justify_center()
-                    .gap(px(10.))
-                    .children(
-                        self.estado
-                            .pessoas
-                            .iter()
-                            .map(|p| self.cartao(p, true, cx).w(px(150.)).h(px(84.))),
-                    ),
-            )
-    }
-
-    fn controles(&self, cx: &Context<Self>) -> impl IntoElement {
-        let e = &self.estado;
-        let fala = e.microfone && !e.surdo;
-        let surdo = e.surdo;
-        let dentro = e.situacao == Situacao::Dentro;
-        let microfone = if fala {
-            botao(
-                "microfone",
-                Tom::Comum,
-                Some(icones::MICROFONE),
-                "Microfone",
-            )
-        } else {
-            botao(
-                "microfone",
-                Tom::Desligado,
-                Some(icones::MICROFONE_MUDO),
-                "Mudo",
-            )
-        };
-        let fone = if surdo {
-            botao(
-                "fone",
-                Tom::Desligado,
-                Some(icones::FONE_DESLIGADO),
-                "Sem som",
-            )
-        } else {
-            botao("fone", Tom::Comum, Some(icones::FONE), "Fone")
-        };
-        let tela = if e.transmitindo {
-            botao(
-                "tela",
-                Tom::Desligado,
-                Some(icones::TELA),
-                "Parar de transmitir",
-            )
-            .on_click(cx.listener(|this, _, _, _| this.call.parar_de_transmitir()))
-        } else {
-            botao("tela", Tom::Comum, Some(icones::TELA), "Transmitir tela")
-                .on_click(cx.listener(|this, _, window, cx| this.escolher(window, cx)))
-        };
-        div()
-            .flex()
-            .flex_none()
-            .justify_center()
-            .gap(px(10.))
-            .child(microfone.on_click(cx.listener(move |this, _, _, _| this.call.microfone(!fala))))
-            .child(fone.on_click(cx.listener(move |this, _, _, _| this.call.surdo(!surdo))))
-            .when(dentro, |d| d.child(tela))
-            .child(
-                botao(
-                    "sair-da-call",
-                    Tom::Principal,
-                    Some(icones::DESLIGAR),
-                    "Sair da call",
-                )
-                .on_click(cx.listener(|this, _, _, cx| this.sair_da_call(cx))),
-            )
+            .size_full()
+            .child(self.cabeca(cx))
+            .children(faixa)
+            .child(corpo)
+            .into_any_element()
     }
 }
 
 impl Render for Casa {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let aviso = match self.estado.situacao {
-            Situacao::Voltando => Some("A conexão caiu. Voltando para a call…".to_owned()),
-            _ => self.erro.clone().or_else(|| self.estado.aviso.clone()),
-        };
+        let chamada = self.comum.chamada.read(cx);
+        if chamada.tela_cheia && chamada.estado.assistindo.is_some() {
+            return div()
+                .relative()
+                .size_full()
+                .child(self.voz.clone())
+                .child(self.comum.camadas.clone());
+        }
+        let dados = self.comum.dados.read(cx);
+        let sem_servidor = dados.sessao.servidores.is_empty() && !dados.em_conversas();
+        let com_gente = self.gente_a_vista && !dados.em_conversas();
         div()
             .relative()
             .flex()
-            .flex_1()
-            .min_h_0()
-            .child(self.lateral(cx))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .p(px(24.))
-                    .gap(px(18.))
-                    .child(self.meio(cx))
-                    .children(aviso.map(|a| recado(a).flex_none()))
-                    .when(self.sala.is_some(), |d| d.child(self.controles(cx))),
-            )
-            .children(
-                self.escolha
-                    .as_ref()
-                    .map(|e| deferred(e.desenhar(self.berserk(), cx))),
-            )
+            .size_full()
+            .child(self.trilha.clone())
+            .map(|d| {
+                if sem_servidor {
+                    return d.child(div().flex_1().min_w_0().child(self.inicio.clone()));
+                }
+                d.child(self.lateral.clone())
+                    .child(div().flex_1().min_w_0().h_full().child(self.meio(cx)))
+                    .when(com_gente, |d| d.child(self.membros.clone()))
+            })
+            .child(self.comum.camadas.clone())
     }
 }
 
-fn cor_do_circulo(p: &Pessoa) -> tema::Cor {
-    if p.eu { tema::BOTAO } else { tema::BORDA }
-}
-
-/// O microfone e o fone desligados, e a tela no ar.
-fn marcas(p: &Pessoa) -> Vec<AnyElement> {
-    let marca = |nome, cor| icone(nome, 14.).text_color(rgb(cor)).into_any_element();
-    let mut marcas = Vec::new();
-    if p.transmitindo {
-        marcas.push(marca(icones::TELA, tema::ACENTO_TEXTO));
-    }
-    if p.mudo {
-        marcas.push(marca(icones::MICROFONE_MUDO, tema::TEXTO_APAGADO));
-    }
-    if p.surdo {
-        marcas.push(marca(icones::FONE_DESLIGADO, tema::TEXTO_APAGADO));
-    }
-    marcas
-}
-
-fn vazio(titulo: &'static str, explica: &'static str) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .items_center()
-        .justify_center()
-        .gap(px(6.))
-        .child(
-            div()
-                .text_size(px(20.))
-                .font_weight(FontWeight::EXTRA_BOLD)
-                .text_color(rgb(tema::TEXTO_FORTE))
-                .child(titulo),
-        )
-        .child(
-            div()
-                .text_size(px(15.))
-                .text_color(rgb(tema::TEXTO_APAGADO))
-                .child(explica),
-        )
-}
-
-/// Gente e telas inventadas, para ver a tela sem entrar em call nenhuma.
+/// Gente, salas e mensagens inventadas, para ver cada tela sem servidor nenhum.
 #[cfg(feature = "foto")]
-impl Casa {
-    pub fn de_mentira(qual: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        use nucleo::protocolo::{Membro, NaSala, Servidor as Grupo};
+pub mod de_mentira {
+    use super::*;
+    use call::{Estado, Pessoa, Situacao};
+    use nucleo::protocolo::{
+        Amizades, Cargo, Categoria, Conta, Conversa, ConversaAberta, DadosDoServidor, Membro,
+        NaSala, Sala, Servidor as Grupo,
+    };
 
-        let call = Call::nova(call::Aparelhos::DeMentira).expect("a thread da call abre");
-        let sessao = Sessao {
-            eu: Membro {
-                id: 1,
-                nome: "Você".into(),
-                turbo: true,
-            },
-            servidor: Some(Grupo {
-                id: 1,
-                nome: "Servidor de teste".into(),
-            }),
-            ..Default::default()
-        };
-        let mut casa = Self::parada(
-            Servidor::novo("http://127.0.0.1:9"),
-            sessao,
-            call,
-            window,
-            cx,
-        );
-        let sala = |id, nome: &str, participants| Sala {
+    fn grupo(id: i64, nome: &str) -> Grupo {
+        Grupo {
             id,
-            name: nome.into(),
-            tipo: "voz".into(),
-            participants,
-        };
-        let beto = NaSala {
-            identity: "u9".into(),
-            name: "Beto".into(),
-            muted: true,
-            ..Default::default()
-        };
-        casa.salas = vec![
-            sala(1, "Geral", vec![]),
-            sala(2, "Jogando", vec![beto]),
-            sala(3, "Só música", vec![]),
-        ];
-        if qual == "casa" {
-            return casa;
-        }
-        let pessoa = |id: &str, nome: &str| Pessoa {
-            identidade: id.into(),
             nome: nome.into(),
             ..Default::default()
+        }
+    }
+
+    fn cargos() -> Vec<Cargo> {
+        let cargo = |id, nome: &str, cor: &str, nivel, dono, permissoes: &[&str]| {
+            let json = serde_json::json!({
+                "id": id, "nome": nome, "cor": cor, "nivel": nivel, "dono": dono,
+                "permissoes": permissoes,
+            });
+            serde_json::from_value(json).expect("o cargo de mentira está certo")
         };
-        casa.sala = Some(1);
-        casa.estado = Estado {
-            situacao: Situacao::Dentro,
-            microfone: true,
-            pessoas: vec![
-                Pessoa {
-                    eu: true,
-                    falando: true,
-                    ..pessoa("u1", "Você")
-                },
-                Pessoa {
-                    transmitindo: true,
-                    ..pessoa("u2", "Ana")
-                },
-                Pessoa {
-                    mudo: true,
-                    ..pessoa("u3", "Caio")
-                },
-                Pessoa {
-                    mudo: true,
-                    surdo: true,
-                    ..pessoa("u4", "Duda com um nome bem comprido mesmo")
-                },
+        vec![
+            cargo(1, "Dono", "#e0a233", 100, true, &[]),
+            cargo(
+                2,
+                "Moderação",
+                "#4a8fe7",
+                50,
+                false,
+                &["mutar", "desconectar"],
+            ),
+            cargo(3, "Membro", "#99a1b0", 1, false, &[]),
+        ]
+    }
+
+    fn membro(id: i64, nome: &str, cargo: usize, status: &str) -> Membro {
+        Membro {
+            id,
+            nome: nome.into(),
+            apelido: nome.to_lowercase(),
+            cargo: cargos().get(cargo).cloned(),
+            status: Some(status.into()),
+            entrou_em: Some(1_788_000_000_000),
+            ..Default::default()
+        }
+    }
+
+    fn sala(id: i64, nome: &str, tipo: &str, categoria: Option<i64>) -> Sala {
+        Sala {
+            id,
+            name: nome.into(),
+            tipo: tipo.into(),
+            categoria_id: categoria,
+            ..Default::default()
+        }
+    }
+
+    fn na_sala(id: i64, nome: &str) -> NaSala {
+        NaSala {
+            identity: format!("u{id}"),
+            name: nome.into(),
+            ..Default::default()
+        }
+    }
+
+    fn conta(id: i64, nome: &str, status: &str) -> Conta {
+        Conta {
+            id,
+            nome: nome.into(),
+            status: Some(status.into()),
+            ..Default::default()
+        }
+    }
+
+    fn na_call(id: i64, nome: &str) -> Pessoa {
+        Pessoa {
+            identidade: format!("u{id}"),
+            nome: nome.into(),
+            eu: id == 1,
+            ..Default::default()
+        }
+    }
+
+    fn encher(d: &mut Dados) {
+        let eu = Membro {
+            turbo: true,
+            id_exibido: Some("TESTE".into()),
+            ..membro(1, "Você", 0, "online")
+        };
+        let mut bia = membro(2, "Ana", 1, "online");
+        bia.atividade = Some(
+            serde_json::from_value(serde_json::json!({
+                "nome": "Um jogo qualquer", "desde": nucleo::tempo::agora() - 4_000_000,
+            }))
+            .expect("a atividade de mentira está certa"),
+        );
+        d.sessao.eu = eu.clone();
+        d.sessao.servidores = vec![grupo(1, "Servidor de teste"), grupo(2, "Outro lugar")];
+        d.grupo = DadosDoServidor {
+            servidor: grupo(1, "Servidor de teste"),
+            cargos: cargos(),
+            membros: vec![
+                eu,
+                bia,
+                membro(3, "Caio", 2, "ocupado"),
+                membro(4, "Duda com um nome bem comprido mesmo", 2, "ausente"),
+                membro(5, "Beto", 2, "online"),
+                membro(6, "Edu", 2, "offline"),
+                membro(7, "Fabi", 2, "offline"),
             ],
             ..Default::default()
         };
-        match qual {
-            "live" => {
-                casa.estado.assistindo = Some("u2".into());
-                casa.palco
-                    .update(cx, |p, cx| p.trocar(quadro_de_cores(), window, cx));
-            }
-            "escolher" => casa.escolha = Some(Escolha::de_mentira(cx)),
-            "aviso" => {
-                casa.estado.aviso =
-                    Some("Você está na call, mas sem microfone: nenhum aparelho encontrado".into());
-            }
-            _ => {}
-        }
-        casa
+        d.servidor.no_servidor(Some(1));
+        d.categorias = vec![
+            Categoria {
+                id: 1,
+                nome: "Conversa".into(),
+                ..Default::default()
+            },
+            Categoria {
+                id: 2,
+                nome: "Voz".into(),
+                ..Default::default()
+            },
+        ];
+        d.salas = vec![
+            sala(10, "geral", "texto", Some(1)),
+            Sala {
+                nao_lidas: 3,
+                ..sala(11, "fotos", "texto", Some(1))
+            },
+            Sala {
+                privada: true,
+                ..sala(12, "moderação", "texto", Some(1))
+            },
+            sala(1, "Geral", "voz", Some(2)),
+            Sala {
+                participants: vec![
+                    NaSala {
+                        screen: true,
+                        ..na_sala(5, "Beto")
+                    },
+                    NaSala {
+                        muted: true,
+                        camera: true,
+                        ..na_sala(3, "Caio")
+                    },
+                ],
+                ..sala(2, "Jogando", "voz", Some(2))
+            },
+            sala(3, "Só música", "voz", Some(2)),
+        ];
+        d.amizades = Amizades {
+            amigos: vec![conta(2, "Ana", "online"), conta(6, "Edu", "offline")],
+            recebidos: vec![conta(20, "Gil", "online")],
+            enviados: vec![conta(21, "Helô", "offline")],
+        };
+        d.conversas = vec![
+            Conversa {
+                id: 1,
+                com: conta(2, "Ana", "online"),
+                previa: Some("vamos jogar hoje?".into()),
+                nao_lidas: 2,
+                ..Default::default()
+            },
+            Conversa {
+                id: 2,
+                com: conta(6, "Edu", "offline"),
+                previa: Some("Você: até amanhã".into()),
+                ..Default::default()
+            },
+        ];
+        d.resumo.pedidos = 1;
+        d.carregou = true;
     }
-}
 
-#[cfg(feature = "foto")]
-impl Casa {
-    pub fn trocar_quadro(
-        &mut self,
-        i: u32,
-        largura: u32,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let altura = largura * 9 / 16;
-        let quadro = call::Quadro {
+    impl Casa {
+        pub fn de_mentira(
+            qual: &str,
+            logo: Arc<Image>,
+            window: &mut Window,
+            cx: &mut Context<Self>,
+        ) -> Self {
+            let call = Call::nova(call::Aparelhos::DeMentira).expect("a thread da call abre");
+            let sessao = Sessao::default();
+            let servidor = Servidor::novo("http://127.0.0.1:9");
+            let mut casa = Self::nova(servidor, sessao, call, logo, None, window, cx);
+            let comum = casa.comum.clone();
+            comum.dados.update(cx, |d, _| {
+                encher(d);
+                d.aberto = match qual {
+                    "amigos" => Aberto::Amigos,
+                    "conversa" => Aberto::Conversa(1),
+                    "casa" | "salas" | "flutuante" => Aberto::Sala(10),
+                    _ => Aberto::Sala(1),
+                };
+                match qual {
+                    "conversa" => {
+                        d.conversa = Some(ConversaAberta {
+                            id: 1,
+                            com: conta(2, "Ana", "online"),
+                            pode_escrever: true,
+                        });
+                    }
+                    "inicio" => {
+                        d.sessao.servidores.clear();
+                        d.aberto = Aberto::Nada;
+                    }
+                    _ => {}
+                }
+            });
+            match qual {
+                "amigos" => {
+                    let comum = comum.clone();
+                    casa.amigos = Some(cx.new(|cx| TelaDeAmigos::nova(comum, window, cx)));
+                }
+                "perfil" | "perfil-meu" => {
+                    let id = if qual == "perfil" { "u2" } else { "u1" };
+                    let quem = comum.dados.read(cx).pessoa(id);
+                    comum.ver_perfil(quem.expect("ela está na lista"), window, cx);
+                }
+                "convidar" => crate::dialogos::convidar_de_mentira(&comum, window, cx),
+                "novo-servidor" => {
+                    crate::dialogos::novo_servidor(&comum, true, window, cx);
+                }
+                "menu" => {
+                    let quem = comum.dados.read(cx).pessoa("u3");
+                    let onde = gpui::point(px(700.), px(150.));
+                    comum.menu_da_pessoa(quem.expect("ele está na lista"), onde, window, cx);
+                }
+                "menu-servidor" => {
+                    comum.menu_do_servidor(gpui::point(px(90.), px(60.)), window, cx);
+                }
+                _ => {}
+            }
+            let live = matches!(qual, "live" | "flutuante");
+            if live || matches!(qual, "call" | "escolher" | "aviso" | "escolher-live") {
+                Self::por_na_call(&comum, qual, window, cx);
+            }
+            casa.chat.update(cx, |c, cx| c.de_mentira(cx));
+            casa
+        }
+
+        fn por_na_call(comum: &Comum, qual: &str, window: &mut Window, cx: &mut Context<Self>) {
+            comum.chamada.update(cx, |c, cx| {
+                c.sala = Some(crate::chamada::SalaDaVoz {
+                    id: 1,
+                    nome: "Geral".into(),
+                    servidor: 1,
+                    nome_do_servidor: "Servidor de teste".into(),
+                });
+                c.estado = Estado {
+                    situacao: Situacao::Dentro,
+                    microfone: true,
+                    pessoas: vec![
+                        Pessoa {
+                            falando: true,
+                            assistindo: (qual != "escolher-live").then(|| "u2".into()),
+                            ..na_call(1, "Você")
+                        },
+                        Pessoa {
+                            transmitindo: qual != "call",
+                            ..na_call(2, "Ana")
+                        },
+                        Pessoa {
+                            mudo: true,
+                            assistindo: Some("u2".into()),
+                            ..na_call(3, "Caio")
+                        },
+                        Pessoa {
+                            mudo: true,
+                            surdo: true,
+                            ..na_call(4, "Duda com um nome bem comprido mesmo")
+                        },
+                    ],
+                    ..Default::default()
+                };
+                if matches!(qual, "live" | "flutuante") {
+                    c.estado.assistindo = Some("u2".into());
+                    c.palco
+                        .update(cx, |p, cx| p.trocar(quadro_de_cores(), window, cx));
+                }
+                cx.notify();
+            });
+            match qual {
+                "escolher" => comum.escolher_de_mentira(window, cx),
+                "aviso" => comum.recado(
+                    Tipo::Aviso,
+                    "Você está na call, mas sem microfone: nenhum aparelho encontrado",
+                    cx,
+                ),
+                _ => {}
+            }
+        }
+
+        pub fn trocar_quadro(
+            &mut self,
+            i: u32,
+            largura: u32,
+            window: &mut Window,
+            cx: &mut Context<Self>,
+        ) {
+            let altura = largura * 9 / 16;
+            let quadro = call::Quadro {
+                largura,
+                altura,
+                bgra: vec![(i % 251) as u8; (largura * altura * 4) as usize],
+            };
+            let palco = self.comum.chamada.read(cx).palco.clone();
+            palco.update(cx, |p, cx| p.trocar(quadro, window, cx));
+        }
+    }
+
+    /// Azul à esquerda, vermelho à direita, verde embaixo: cor trocada ou imagem virada se vê.
+    fn quadro_de_cores() -> call::Quadro {
+        let (largura, altura) = (1280u32, 720u32);
+        let mut bgra = Vec::with_capacity((largura * altura * 4) as usize);
+        for y in 0..altura {
+            for x in 0..largura {
+                let vermelho = (x * 255 / largura) as u8;
+                bgra.extend([255 - vermelho, (y * 255 / altura) as u8, vermelho, 255]);
+            }
+        }
+        call::Quadro {
             largura,
             altura,
-            bgra: vec![(i % 251) as u8; (largura * altura * 4) as usize],
-        };
-        self.palco.update(cx, |p, cx| p.trocar(quadro, window, cx));
-    }
-}
-
-/// Azul à esquerda, vermelho à direita, verde embaixo: cor trocada ou imagem virada se vê.
-#[cfg(feature = "foto")]
-fn quadro_de_cores() -> call::Quadro {
-    let (largura, altura) = (1280u32, 720u32);
-    let mut bgra = Vec::with_capacity((largura * altura * 4) as usize);
-    for y in 0..altura {
-        for x in 0..largura {
-            let vermelho = (x * 255 / largura) as u8;
-            bgra.extend([255 - vermelho, (y * 255 / altura) as u8, vermelho, 255]);
+            bgra,
         }
-    }
-    call::Quadro {
-        largura,
-        altura,
-        bgra,
     }
 }

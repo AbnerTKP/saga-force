@@ -1,17 +1,39 @@
 // Sem isto, o .exe de quem instala abre uma janela preta de console atrás do app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ajustes;
+mod amigos;
+mod atividade;
+mod camadas;
 mod campo;
 mod casa;
+mod chamada;
+mod chat;
+mod comum;
+mod config;
+mod dados;
+mod dialogos;
 mod entrar;
 mod escolha;
+mod gifs;
 mod icones;
+mod imagens;
+mod inicio;
 mod janela;
+mod lateral;
+mod membros;
+mod menu;
+mod menus;
 mod palco;
 mod pecas;
+mod perfil;
+mod regua;
+mod trilha;
+mod voz;
 
 use gpui::{
-    App, Bounds, Pixels, Size, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
+    App, Bounds, KeyBinding, Pixels, Size, TitlebarOptions, WindowBounds, WindowOptions,
+    prelude::*, px, size,
 };
 use std::borrow::Cow;
 
@@ -40,6 +62,7 @@ fn main() {
             .expect("as fontes vêm dentro do programa");
         cx.bind_keys(campo::teclas());
         cx.bind_keys(janela::teclas());
+        cx.bind_keys([KeyBinding::new("escape", camadas::Fechar, Some("Caixa"))]);
 
         let limites = Bounds::centered(None, TAMANHO, cx);
         let abrindo = cx.open_window(

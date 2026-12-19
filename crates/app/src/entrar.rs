@@ -1,7 +1,7 @@
 //! A tela de entrar: a mesma conta da Saga.
 
 use crate::{
-    campo::{Campo, Confirmou},
+    campo::{Campo, Evento},
     pecas::{Tom, botao, recado},
 };
 use gpui::{
@@ -37,14 +37,18 @@ impl TelaDeEntrar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let apelido = cx.new(|cx| Campo::novo("seu apelido", false, cx));
-        let senha = cx.new(|cx| Campo::novo("sua senha", true, cx));
+        let apelido = cx.new(|cx| Campo::novo("seu apelido", cx));
+        let senha = cx.new(|cx| Campo::novo("sua senha", cx).senha());
         let ouve = [
-            cx.subscribe_in(&apelido, window, |this, _, _: &Confirmou, window, cx| {
-                this.senha.focus_handle(cx).focus(window, cx);
+            cx.subscribe_in(&apelido, window, |this, _, e, window, cx| {
+                if matches!(e, Evento::Confirmou) {
+                    this.senha.focus_handle(cx).focus(window, cx);
+                }
             }),
-            cx.subscribe_in(&senha, window, |this, _, _: &Confirmou, _, cx| {
-                this.entrar(cx)
+            cx.subscribe_in(&senha, window, |this, _, e, _, cx| {
+                if matches!(e, Evento::Confirmou) {
+                    this.entrar(cx);
+                }
             }),
         ];
         apelido.focus_handle(cx).focus(window, cx);

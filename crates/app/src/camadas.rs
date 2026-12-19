@@ -1,0 +1,275 @@
+//! O que abre por cima da tela: um menu, as caixas com o véu atrás e os recados do canto.
+
+use crate::{
+    dados::Tipo,
+    icones::{self, icone},
+    menu::Menu,
+    pecas::{botao_de_icone, elo},
+};
+use gpui::{
+    AnyView, App, ClickEvent, Context, DismissEvent, Entity, FocusHandle, MouseButton, Pixels,
+    Point, SharedString, Subscription, Window, actions, anchored, deferred, div, prelude::*, px,
+    rgb, rgba,
+};
+use nucleo::tema;
+use std::{rc::Rc, time::Duration};
+
+actions!(camadas, [Fechar]);
+
+pub type Acao = Rc<dyn Fn(&mut Window, &mut App)>;
+
+struct Recado {
+    id: usize,
+    tipo: Tipo,
+    texto: SharedString,
+    /// Um botão dentro do recado: o que ele diz e o que ele faz.
+    acao: Option<(SharedString, Acao)>,
+}
+
+struct Aberto {
+    onde: Point<Pixels>,
+    menu: Entity<Menu>,
+    foco: FocusHandle,
+    _fecha: Subscription,
+}
+
+struct Caixa {
+    vista: AnyView,
+    foco: FocusHandle,
+    /// Quem estava com o teclado antes de ela abrir.
+    antes: Option<FocusHandle>,
+}
+
+#[derive(Default)]
+pub struct Camadas {
+    menu: Option<Aberto>,
+    caixas: Vec<Caixa>,
+    recados: Vec<Recado>,
+    proximo: usize,
+}
+
+impl Camadas {
+    pub fn abrir_menu(
+        &mut self,
+        onde: Point<Pixels>,
+        menu: Menu,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let menu = cx.new(|_| menu.sem_sobra());
+        let foco = cx.focus_handle();
+        foco.focus(window, cx);
+        let fecha = cx.subscribe(&menu, |this, _, _: &DismissEvent, cx| {
+            this.menu = None;
+            cx.notify();
+        });
+        self.menu = Some(Aberto {
+            onde,
+            menu,
+            foco,
+            _fecha: fecha,
+        });
+        cx.notify();
+    }
+
+    pub fn abrir_caixa(
+        &mut self,
+        vista: impl Into<AnyView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = None;
+        let antes = window.focused(cx);
+        let foco = cx.focus_handle();
+        foco.focus(window, cx);
+        self.caixas.push(Caixa {
+            vista: vista.into(),
+            foco,
+            antes,
+        });
+        cx.notify();
+    }
+
+    /// Fecha o que estiver mais em cima. Devolve se havia o que fechar.
+    pub fn fechar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.menu.take().is_none() {
+            let Some(caixa) = self.caixas.pop() else {
+                return false;
+            };
+            if let Some(antes) = caixa.antes {
+                antes.focus(window, cx);
+            }
+        }
+        cx.notify();
+        true
+    }
+
+    pub fn tem_menu(&self) -> bool {
+        self.menu.is_some()
+    }
+
+    pub fn tem_caixa(&self) -> bool {
+        !self.caixas.is_empty()
+    }
+
+    pub fn recado(&mut self, tipo: Tipo, texto: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.recado_com(tipo, texto, None, cx);
+    }
+
+    pub fn recado_com(
+        &mut self,
+        tipo: Tipo,
+        texto: impl Into<SharedString>,
+        acao: Option<(SharedString, Acao)>,
+        cx: &mut Context<Self>,
+    ) {
+        let texto = texto.into();
+        // O mesmo recado duas vezes seguidas é um só, que recomeça a contar.
+        self.recados.retain(|r| r.texto != texto);
+        let id = self.proximo;
+        self.proximo += 1;
+        let demora = if tipo == Tipo::Erro || acao.is_some() {
+            9
+        } else {
+            5
+        };
+        self.recados.push(Recado {
+            id,
+            tipo,
+            texto,
+            acao,
+        });
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_secs(demora))
+                .await;
+            let _ = this.update(cx, |this, cx| this.dispensar(id, cx));
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn dispensar(&mut self, id: usize, cx: &mut Context<Self>) {
+        self.recados.retain(|r| r.id != id);
+        cx.notify();
+    }
+
+    fn desenhar_recado(&self, r: &Recado, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (cor, desenho) = match r.tipo {
+            Tipo::Erro => (tema::ACENTO_TEXTO, icones::INFO),
+            Tipo::Aviso => (tema::AMBAR, icones::INFO),
+            Tipo::Sucesso => (tema::VERDE_TEXTO, icones::CERTO),
+            Tipo::Berserk => (tema::ROXO, icones::BERSERK),
+            Tipo::Info => (tema::TEXTO, icones::INFO),
+        };
+        let id = r.id;
+        div()
+            .flex()
+            .items_start()
+            .gap(px(10.))
+            .w_full()
+            .px(px(12.))
+            .py(px(10.))
+            .rounded(px(8.))
+            .bg(rgb(tema::CAIXA))
+            .border_1()
+            .border_color(rgb(tema::BORDA))
+            .shadow_lg()
+            .text_size(px(13.))
+            .line_height(px(19.))
+            .child(icone(desenho, 16.).mt(px(2.)).text_color(rgb(cor)))
+            .child(div().flex_1().min_w_0().child(r.texto.clone()))
+            .children(r.acao.clone().map(|(diz, faz)| {
+                elo(("fazer", id), diz).on_click(cx.listener(
+                    move |this, _: &ClickEvent, window, cx| {
+                        this.dispensar(id, cx);
+                        // Fora daqui: o que ele faz costuma abrir outra camada.
+                        let faz = faz.clone();
+                        window.defer(cx, move |window, cx| faz(window, cx));
+                    },
+                ))
+            }))
+            .child(
+                botao_de_icone(("dispensar", id), icones::FECHAR, 22., "Fechar")
+                    .on_click(cx.listener(move |this, _, _, cx| this.dispensar(id, cx))),
+            )
+    }
+}
+
+impl Render for Camadas {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let caixas = self.caixas.iter().map(|c| {
+            div()
+                .absolute()
+                .inset_0()
+                .occlude()
+                .flex()
+                .items_center()
+                .justify_center()
+                .p(px(20.))
+                .bg(rgba(0x000000a6))
+                .track_focus(&c.foco)
+                .key_context("Caixa")
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| {
+                        this.fechar(window, cx);
+                    }),
+                )
+                .child(c.vista.clone())
+        });
+        let caixas: Vec<_> = caixas.collect();
+        let menu = self.menu.as_ref().map(|m| {
+            deferred(
+                anchored()
+                    .position(m.onde)
+                    .snap_to_window_with_margin(px(8.))
+                    .child(
+                        div()
+                            .occlude()
+                            .track_focus(&m.foco)
+                            .key_context("Caixa")
+                            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                                this.menu = None;
+                                cx.notify();
+                            }))
+                            .child(m.menu.clone()),
+                    ),
+            )
+            .with_priority(3)
+        });
+        let recados: Vec<_> = self
+            .recados
+            .iter()
+            .map(|r| self.desenhar_recado(r, cx))
+            .collect();
+        div()
+            .absolute()
+            .inset_0()
+            .on_action(cx.listener(|this, _: &Fechar, window, cx| {
+                if !this.fechar(window, cx) {
+                    cx.propagate();
+                }
+            }))
+            .when(!caixas.is_empty(), |d| {
+                d.child(deferred(div().absolute().inset_0().children(caixas)).with_priority(1))
+            })
+            .children(menu)
+            .when(!recados.is_empty(), |d| {
+                d.child(
+                    deferred(
+                        div()
+                            .absolute()
+                            .right(px(16.))
+                            .bottom(px(80.))
+                            .w(px(380.))
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.))
+                            .children(recados),
+                    )
+                    .with_priority(2),
+                )
+            })
+    }
+}

@@ -3,7 +3,7 @@
 
 use call::{Quadro, Vitrine};
 use gpui::{
-    Context, ObjectFit, Pixels, RenderImage, Task, Window, canvas, div, img, prelude::*, px, rgb,
+    Context, ObjectFit, Pixels, RenderImage, Task, Window, canvas, div, img, prelude::*, rgb,
 };
 use nucleo::tema;
 use std::sync::Arc;
@@ -11,6 +11,7 @@ use std::sync::Arc;
 pub struct Palco {
     vitrine: Arc<Vitrine>,
     quadro: Option<Arc<RenderImage>>,
+    preencher: bool,
     _chegada: Task<()>,
 }
 
@@ -29,8 +30,14 @@ impl Palco {
         Self {
             vitrine,
             quadro: None,
+            preencher: false,
             _chegada: chegada,
         }
+    }
+
+    pub fn preencher(&mut self, preencher: bool, cx: &mut Context<Self>) {
+        self.preencher = preencher;
+        cx.notify();
     }
 
     pub fn trocar(&mut self, quadro: Quadro, window: &mut Window, cx: &mut Context<Self>) {
@@ -63,7 +70,7 @@ impl Render for Palco {
             .size_full()
             .items_center()
             .justify_center()
-            .rounded(px(12.))
+            .overflow_hidden()
             .bg(rgb(0x000000))
             .text_color(rgb(tema::TEXTO_APAGADO))
             .child(
@@ -84,7 +91,11 @@ impl Render for Palco {
                         .absolute()
                         .inset_0()
                         .size_full()
-                        .object_fit(ObjectFit::Contain),
+                        .object_fit(if self.preencher {
+                            ObjectFit::Cover
+                        } else {
+                            ObjectFit::Contain
+                        }),
                 ),
                 None => d.child("Carregando a transmissão…"),
             })
