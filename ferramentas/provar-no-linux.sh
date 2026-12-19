@@ -1,6 +1,10 @@
 #!/bin/bash
-# O app de verdade num Linux sem monitor: fotografa telas, troca de versão sozinho e abre o AppImage aqui e
-# num Fedora, que é a base do Bazzite. Roda no GitHub; nada daqui fala com a produção.
+# O app de verdade num Linux sem monitor: fotografa telas, troca de versão sozinho e abre o AppImage aqui,
+# num Ubuntu mais novo e num Fedora, que é a base do Bazzite. Roda no GitHub; nada daqui fala com a
+# produção.
+#
+# As fotos saem dos outros dois: no Ubuntu 22.04 do GitHub, o Vulkan sem placa de vídeo não desenha nem o
+# `vkcube`.
 #
 #   ferramentas/provar-no-linux.sh <pasta das fotos>
 set -euo pipefail
@@ -21,8 +25,21 @@ na_tela() { xvfb-run -a -s "-screen 0 1280x800x24" "$@"; }
 diz "as telas"
 cargo build --locked -p saga-force --features foto
 app=$PWD/target/debug/saga-force
+docker build -q -t ubuntu-de-mesa - <<'FIM'
+FROM ubuntu:24.04
+RUN apt-get update -q && apt-get install -yq --no-install-recommends xvfb xauth x11-utils imagemagick mesa-vulkan-drivers \
+  libasound2t64 libfontconfig1 libglib2.0-0t64 libgbm1 libdrm2 libva2 libva-drm2 libwayland-client0 libx11-xcb1 \
+  libxkbcommon-x11-0 libx11-6 libxext6 libxfixes3 libxdamage1 libxrandr2 libxcomposite1 libxtst6 libxdo3 libv4l-0t64 \
+  libvulkan1 fonts-dejavu-core
+FIM
+no_ubuntu_novo() {
+  docker run --rm --network none -e ZED_ALLOW_EMULATED_GPU -e APPIMAGE_EXTRACT_AND_RUN=1 -v "$app:/app:ro" \
+    -v "$PWD/pacote:/pacote:ro" -v "$fotos:/fotos" -v "$t:/t:ro" ubuntu-de-mesa \
+    xvfb-run -a -s "-screen 0 1280x800x24" "$@"
+}
 for tela in entrar casa conversa live; do
-  na_tela timeout 90 "$app" --tela $tela --foto "$fotos/$tela.png" || falhou "a foto de $tela"
+  no_ubuntu_novo timeout 90 /app --tela $tela --foto /fotos/$tela.png || falhou "a foto de $tela"
+  [ "$(identify -format %k "$fotos/$tela.png")" -gt 50 ] || falhou "a foto de $tela saiu vazia"
 done
 
 diz "a troca de versão"
@@ -64,19 +81,23 @@ diz "o AppImage neste Ubuntu"
 appimage=$(ls pacote/*/SAGA-FORCE-*.AppImage)
 cat > "$t/abrir.sh" <<'FIM'
 #!/bin/bash
-# $1: o AppImage; $2: a foto. Abre, espera desenhar, tenta abrir outro e fecha.
+# $1: o AppImage; $2: a foto, ou nada onde ela sairia preta, e aí basta a janela. Abre, tenta abrir outro
+# e fecha.
 export HOME=$(mktemp -d) XDG_CONFIG_HOME= XDG_DATA_HOME=
 "$1" & pid=$!
 contar() { find "$HOME" -name registro.txt -exec cat {} +; }
 for _ in $(seq 60); do
   sleep 0.5
   kill -0 $pid 2>/dev/null || { wait $pid; echo "fechou sozinho, com $?"; contar; exit 1; }
-  import -silent -window root "$2" && [ "$(identify -format %k "$2")" -gt 50 ] && break
+  if [ -z "$2" ]; then
+    xwininfo -name "SAGA FORCE" 2>/dev/null | grep "IsViewable" && abriu=1 && break
+  elif import -silent -window root "$2" && [ "$(identify -format %k "$2")" -gt 50 ]; then
+    identify -format 'desenhou %k cores\n' "$2"
+    abriu=1 && break
+  fi
 done
-cores=$(identify -format %k "$2")
-echo "desenhou $cores cores"
 contar
-[ "$cores" -gt 50 ] || { xwininfo -root -tree; kill $pid; exit 1; }
+[ -n "$abriu" ] || { echo "não abriu em 30 segundos"; kill $pid; exit 1; }
 timeout 10 "$1" || { echo "um segundo não saiu sozinho"; kill $pid; exit 1; }
 kill $pid
 FIM
@@ -84,8 +105,11 @@ chmod +x "$t/abrir.sh"
 # Sem rede nenhuma: ele tem de abrir assim, e não pode bater na produção. É o root quem a tira, e a conta
 # volta a ser a de sempre, porque o AppImage só se monta com ela.
 sudo -E unshare -n setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
-  xvfb-run -a -s "-screen 0 1280x800x24" "$t/abrir.sh" "$PWD/$appimage" "$fotos/ubuntu.png" ||
+  xvfb-run -a -s "-screen 0 1280x800x24" "$t/abrir.sh" "$PWD/$appimage" "" ||
   falhou "o AppImage não abriu no Ubuntu"
+
+diz "o AppImage num Ubuntu novo"
+no_ubuntu_novo /t/abrir.sh "/$appimage" /fotos/ubuntu.png || falhou "o AppImage não abriu no Ubuntu novo"
 
 diz "a captura da tela, no X11"
 na_tela timeout 120 cargo test --locked -p call --lib a_tela_chega -- --ignored --nocapture || falhou "a captura no X11"
@@ -95,7 +119,7 @@ docker build -q -t fedora-de-mesa - <<'FIM'
 FROM fedora:latest
 RUN dnf install -qy xorg-x11-server-Xvfb xorg-x11-xauth ImageMagick mesa-vulkan-drivers mesa-libgbm libdrm libva \
   alsa-lib fontconfig libX11 libXext libXfixes libXdamage libXrandr libXcomposite libXtst libX11-xcb libxcb \
-  libwayland-client glib2 libv4l google-noto-sans-vf-fonts procps-ng util-linux \
+  libwayland-client glib2 libv4l google-noto-sans-vf-fonts procps-ng util-linux findutils \
   sway grim dbus-daemon pipewire wireplumber xdg-desktop-portal xdg-desktop-portal-wlr libcap && dnf clean all -q
 # Ele pede prioridade ao sistema, e num contêiner isso basta para não abrir.
 RUN setcap -r "$(command -v sway)"

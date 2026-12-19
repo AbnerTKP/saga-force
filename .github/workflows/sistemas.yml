@@ -111,6 +111,16 @@ jobs:
           chmod +x "$RUNNER_TEMP/appimagetool"
           APPIMAGE_EXTRACT_AND_RUN=1 APPIMAGETOOL="$RUNNER_TEMP/appimagetool" ferramentas/empacotar-linux.sh 2>&1 |
             tee -a "$RUNNER_TEMP/registro.txt"
+      # Mesmo quando falha: o que já compilou não se compila, nem se paga, outra vez. E antes
+      # das imagens de contêiner, que disputam o disco com ele.
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: linux-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
       # Daqui em diante cada passo conta o que achou, mesmo que outro tenha falhado.
       - name: O som do computador
         if: ${{ !cancelled() }}
@@ -131,6 +141,7 @@ jobs:
             ferramentas/provar-no-linux.sh "$RUNNER_TEMP/fotos"
           } 2>&1 | tee -a "$RUNNER_TEMP/registro.txt"
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: linux
           path: |
@@ -139,15 +150,6 @@ jobs:
           retention-days: 30
       - if: always()
         run: ferramentas/contar.sh linux ${{ job.status }}
-      # Mesmo quando falha: o que já compilou não se compila, nem se paga, outra vez.
-      - if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: linux-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   mac:
     if: github.ref == 'refs/heads/mac' || startsWith(github.ref, 'refs/tags/')
