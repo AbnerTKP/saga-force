@@ -16,24 +16,48 @@ use call::AparelhoDeCamera;
 use gpui::{AnyElement, Context, Entity, Subscription, Task, Window, div, prelude::*, px, rgb};
 use nucleo::{qualidade::Qualidade, tema};
 use som::Aparelho;
+use std::time::Duration;
+
+/// De quanto em quanto se olha de novo: o fone que a pessoa acabou de ligar aparece sozinho na lista.
+const DE_NOVO: Duration = Duration::from_secs(3);
+
+/// Os aparelhos de um tipo: o id e o nome de cada um.
+#[derive(Clone, Default, PartialEq)]
+struct Lista {
+    todos: Vec<(String, String)>,
+    /// O nome do que o sistema usa quando ninguém escolhe.
+    do_sistema: Option<String>,
+}
+
+impl From<Vec<Aparelho>> for Lista {
+    fn from(todos: Vec<Aparelho>) -> Self {
+        let padrao = todos.iter().find(|a| a.padrao);
+        Self {
+            do_sistema: padrao.map(|a| a.nome.clone()),
+            todos: todos.into_iter().map(|a| (a.id, a.nome)).collect(),
+        }
+    }
+}
 
 /// O que está ligado neste computador agora.
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 struct Ligados {
-    microfones: Vec<(String, String)>,
-    saidas: Vec<(String, String)>,
-    cameras: Vec<(String, String)>,
+    microfones: Lista,
+    saidas: Lista,
+    cameras: Lista,
 }
 
 impl Ligados {
     /// Pergunta ao sistema, o que demora: nunca na janela.
     fn procurar() -> Self {
-        let de_som = |a: Aparelho| (a.id, a.nome);
         let de_video = |a: AparelhoDeCamera| (a.id, a.nome);
         Self {
-            microfones: som::entradas().into_iter().map(de_som).collect(),
-            saidas: som::saidas().into_iter().map(de_som).collect(),
-            cameras: call::cameras().into_iter().map(de_video).collect(),
+            microfones: som::entradas().into(),
+            saidas: som::saidas().into(),
+            cameras: Lista {
+                todos: call::cameras().into_iter().map(de_video).collect(),
+                do_sistema: None,
+            },
         }
     }
 }
@@ -70,11 +94,19 @@ impl Voz {
         let (dos_sons, um) = volume(&comum, |a| &mut a.volume_dos_sons, cx);
         let (da_musica, outro) = volume(&comum, |a| &mut a.volume_da_musica, cx);
         let procura = cx.spawn(async move |this, cx| {
-            let achados = cx.background_spawn(async { Ligados::procurar() }).await;
-            let _ = this.update(cx, |this, cx| {
-                this.ligados = Some(achados);
-                cx.notify();
-            });
+            loop {
+                let achados = cx.background_spawn(async { Ligados::procurar() }).await;
+                let seguiu = this.update(cx, |this, cx| {
+                    if this.ligados.as_ref() != Some(&achados) {
+                        this.ligados = Some(achados);
+                        cx.notify();
+                    }
+                });
+                if seguiu.is_err() {
+                    break;
+                }
+                cx.background_executor().timer(DE_NOVO).await;
+            }
         });
         Self {
             medidor: cx.new(|cx| Medidor::novo(&comum, false, cx)),
@@ -98,16 +130,21 @@ impl Voz {
         id: &'static str,
         nome: &'static str,
         texto: &'static str,
-        lista: fn(&Ligados) -> &Vec<(String, String)>,
+        lista: fn(&Ligados) -> &Lista,
         qual: fn(&mut Ajustes) -> &mut Option<String>,
         cx: &Context<Self>,
     ) -> AnyElement {
         let escolhido = qual(&mut self.comum.dados.read(cx).ajustes().clone()).clone();
-        let todos = self.ligados.as_ref().map(lista).cloned();
-        let (todos, procurando) = (todos.clone().unwrap_or_default(), todos.is_none());
+        let procurando = self.ligados.is_none();
+        let achados = self.ligados.as_ref().map(lista).cloned();
+        let Lista { todos, do_sistema } = achados.unwrap_or_default();
+        let do_sistema = match do_sistema {
+            Some(nome) => format!("O do sistema: {nome}"),
+            None => "O do sistema".into(),
+        };
         let diz = match &escolhido {
             _ if procurando => "Procurando…".to_owned(),
-            None => "O do sistema".into(),
+            None => do_sistema.clone(),
             Some(id) => todos
                 .iter()
                 .find(|(este, _)| este == id)
@@ -115,7 +152,7 @@ impl Voz {
         };
         let comum = self.comum.clone();
         let seletor = Seletor::novo(id, &self.comum, diz, move |_| {
-            let do_sistema = (None, "O do sistema".to_owned());
+            let do_sistema = (None, do_sistema.clone());
             let achados = todos.iter().cloned().map(|(id, nome)| (Some(id), nome));
             std::iter::once(do_sistema)
                 .chain(achados)
