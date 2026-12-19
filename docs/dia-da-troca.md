@@ -35,8 +35,11 @@ Tudo abaixo mexe na produção ou chega aos amigos, então só se faz com o sim 
    (`https://76.13.225.79/baixar` dá o instalador do sistema de quem abre):
 
    ```bash
-   ferramentas/publicar-app.sh 1.0.0 "A Saga agora é o SAGA FORCE: abre mais rápido e pesa menos"
+   ferramentas/publicar-app.sh 1.0.0 "A Saga agora é o SAGA FORCE: cara nova, e a mesma conta de sempre"
    ```
+
+   Não prometa que ele pesa menos antes de medir os dois no computador do dono, com o mesmo uso. Em
+   19/12/2026 pesava mais, por causa das imagens; isso foi corrigido, e a medida de verdade ainda falta.
 3. **O app de quem já usa.** No repositório da Saga, crie o Release `v1.0.0` como o mais recente, com o
    `.exe`, o `.AppImage`, o `.dmg`, o `latest.yml` e o `latest-linux.yml`. É isto que chega a todos, e é
    o passo que não tem volta. Em até quinze minutos cada Saga aberta baixa e oferece reiniciar.

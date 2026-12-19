@@ -32,8 +32,8 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
 - **O Mac com alguém na frente.** No GitHub, o `.dmg` abre, desenha, a janela anda pela faixa, e a live leva
   a tela a 57 quadros e o som sem o nosso. Lá não há câmera, e nenhuma pessoa o abriu ainda.
 - **O Linux está parado a pedido do dono** (19/12/2026). O AppImage abre e desenha num Fedora, no X11 e no
-  Wayland, e captura a 1080p com 60 quadros. Colar lista e ficar ausente sozinho foram escritos e nunca
-  rodaram.
+  Wayland, e captura a 1080p com 60 quadros. Ficar ausente sozinho foi escrito, e o teste dele
+  falha no GitHub, no X11: é por onde recomeçar.
 - **O dia da troca**, que tem roteiro em `docs/dia-da-troca.md` e só começa com o sim do dono.
 
 ## Como a call está montada
