@@ -63,6 +63,26 @@ ajustes `cantinho.*` que a Saga guardou naquele computador.
 - **O quadro da live fica fora do fluxo** (`absolute`). Dentro dele, a proporção da imagem empurra a
   coluna e os botões para fora da janela.
 
+## Como o servidor está montado
+
+`crates/central` é o porte do servidor Node da Saga, sem os jogos: o mesmo banco e a mesma API. O app
+de hoje fala com ele sem saber da troca.
+
+- **Três camadas, conferidas por `tests/arquitetura.rs`:** `rotas/` sabe HTTP e não sabe SQL; a regra
+  (os módulos da raiz) não sabe de nenhum dos dois; o SQL mora em `repositorios/`, um arquivo por
+  tabela, e no `banco.rs`.
+- **Uma linha de execução e uma conexão com o banco**, porque a VPS tem um núcleo e o SQLite responde
+  em microssegundos. O que bloqueia (senha, disco, rede) vai para fora, e a senha vai uma de cada vez:
+  em paralelo, dezenas de palpites de um código seriam conferidos antes de o primeiro erro contar.
+- **A migração é reconhecida pela posição em `migracoes.rs`.** A lista é a da Saga inteira, com as dos
+  jogos. Migração nova só no fim, e enquanto a Saga existir ela nasce lá primeiro.
+- **As rotas dos jogos não existem (404), mas os campos deles no `/rooms` continuam, vazios:** o app
+  de hoje quebraria sem eles.
+- **Onde o Node respondia 500 por tropeçar no tipo de um campo, aqui é 400 com motivo.** Fora isso,
+  diferença entre os dois é defeito daqui. Quem acha é `compat/`: os testes HTTP da Saga contra este
+  binário, e o `lado-a-lado.test.mjs`, que passa o mesmo roteiro nos dois e compara cada resposta.
+- **Nunca se compila na VPS.** O `Dockerfile` só embala um binário de Linux já pronto.
+
 ## Como trabalhamos
 
 - Commits em Conventional Commits, em pt-BR, pequenos. Sem rodapé de atribuição.

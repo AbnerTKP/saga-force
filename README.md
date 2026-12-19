@@ -45,6 +45,26 @@ temporária:
 $env:SAGA_LEGACY = "../app-comunicacao/server"; cargo test -p servidor -- --ignored
 ```
 
+### O servidor
+
+`cargo run -p central` sobe o servidor do FORCE em `./dados`; `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET`
+são obrigatórias, e `ESCUTA=127.0.0.1` evita a pergunta do firewall do Windows. Os testes dele:
+
+```powershell
+cargo test -p central
+```
+
+Com o Node instalado e a Saga ao lado, dá para conferir que o banco vai e volta entre os dois, e
+rodar os testes HTTP da Saga contra o binário em Rust (pouco mais de um minuto):
+
+```powershell
+$env:SAGA_LEGACY = (Resolve-Path ../app-comunicacao/server)
+cargo test -p central -- --ignored
+cargo build -p central
+$env:SAGA_CENTRAL = (Resolve-Path target/debug/saga-central.exe)
+node --test (Get-ChildItem crates/central/compat/*.test.mjs).FullName
+```
+
 Numa versão de desenvolvimento, `SAGA_SERVIDOR` troca o servidor da Saga por outro. Na que se
 instala, não.
 
@@ -56,6 +76,7 @@ A primeira compilação passa por centenas de pacotes e baixa o WebRTC pronto. N
 ```
 crates/nucleo/    o que não precisa de tela, som nem rede: regra, protocolo e tema
 crates/servidor/  a conversa com o servidor da Saga
+crates/central/   o servidor do FORCE, que vai tomar o lugar do da Saga
 crates/call/      a call: LiveKit, microfone, captura da tela e som do computador
 crates/app/       a janela (GPUI)
 ```
