@@ -14,7 +14,8 @@ async fn servidor_que_nao_responde_vira_aviso_e_nao_trava() {
     );
     let e = chegou.await.expect("desistiu a tempo").unwrap().clone();
     let aviso = e.aviso.unwrap();
-    assert!(aviso.starts_with("Não consegui entrar na call"), "{aviso}");
+    // O erro técnico é do registro; na tela, só o que a pessoa entende.
+    assert!(aviso.contains("o servidor de voz não respondeu"), "{aviso}");
     // É por aqui que a janela sabe que é hora de tentar de novo.
     assert_eq!(e.tentativas, 1);
     call.entrar("ws://127.0.0.1:9", "um token qualquer");
@@ -68,5 +69,5 @@ async fn o_certificado_da_producao_e_aceito() {
     let e = estado.wait_for(|e| e.situacao == Situacao::Fora && e.aviso.is_some());
     let aviso = e.await.unwrap().aviso.clone().unwrap();
     println!("{aviso}");
-    assert!(aviso.contains("401"), "{aviso}");
+    assert!(aviso.contains("não aceitou a entrada"), "{aviso}");
 }

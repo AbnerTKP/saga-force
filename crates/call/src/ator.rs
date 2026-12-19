@@ -225,7 +225,7 @@ impl Ator {
                                 diario::anotar(format!("não entrou, vez {}: {erro}", ator.falhas));
                             }
                             ator.situacao = Situacao::Fora;
-                            ator.aviso = Some(format!("Não consegui entrar na call: {erro}"));
+                            ator.aviso = Some(por_que_nao_entrou(&erro).into());
                         }
                     }
                 },
@@ -259,6 +259,15 @@ impl Ator {
         if let Some(microfone) = &ator.aparelho {
             microfone.encerrar();
         }
+    }
+}
+
+/// O erro inteiro, em inglês e com endereço de rede no meio, fica no registro.
+fn por_que_nao_entrou(erro: &str) -> &'static str {
+    if erro.contains("401") {
+        "Não consegui entrar na call: o servidor de voz não aceitou a entrada."
+    } else {
+        "Não consegui entrar na call: o servidor de voz não respondeu. Veja a sua internet."
     }
 }
 
