@@ -1,0 +1,405 @@
+//! O `yt-dlp`: baixado na primeira música, trocado quando sai outro, e rodado sem janela. Não vem
+//! no instalador porque o YouTube o quebra quase todo mês, e cada quebra pediria uma versão nova do
+//! app inteiro.
+
+use crate::Erro;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    fs,
+    io::{BufRead, BufReader, Read},
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::{Arc, Mutex, PoisonError, Weak, mpsc},
+    thread::JoinHandle,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+const CONFERIR_A_CADA: u64 = 3 * 24 * 60 * 60;
+const ONDE: &str = "https://github.com/yt-dlp/yt-dlp/releases";
+/// O pacote tem uns 20 MB.
+const MAIOR: u64 = 200 * 1024 * 1024;
+
+/// O pacote em pasta, e não o de arquivo único, que se desempacota de novo a cada música.
+const PACOTE: &str = if cfg!(windows) {
+    if cfg!(target_arch = "aarch64") {
+        "yt-dlp_win_arm64.zip"
+    } else {
+        "yt-dlp_win.zip"
+    }
+} else if cfg!(target_os = "macos") {
+    "yt-dlp_macos.zip"
+} else if cfg!(target_arch = "aarch64") {
+    "yt-dlp_linux_aarch64.zip"
+} else {
+    "yt-dlp_linux.zip"
+};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Instalado {
+    versao: String,
+    nome: String,
+    /// Segundos desde 1970.
+    conferido_em: u64,
+}
+
+fn agora() -> u64 {
+    let desde = SystemTime::now().duration_since(UNIX_EPOCH);
+    desde.unwrap_or_default().as_secs()
+}
+
+/// A versão vira nome de pasta.
+fn versao_valida(versao: &str) -> bool {
+    let vale = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_');
+    (1..=40).contains(&versao.len()) && versao.chars().all(vale) && !versao.contains("..")
+}
+
+/// Onde o `yt-dlp` mora neste computador.
+pub(crate) struct Instalacao {
+    pasta: PathBuf,
+    /// Instala um por vez: dois `/tocar` juntos não podem baixar dois.
+    vez: Mutex<()>,
+}
+
+impl Instalacao {
+    pub(crate) fn em(pasta: PathBuf) -> Self {
+        Self {
+            pasta,
+            vez: Mutex::new(()),
+        }
+    }
+
+    fn lembrete(&self) -> PathBuf {
+        self.pasta.join("estado.json")
+    }
+
+    fn binario(&self, i: &Instalado) -> PathBuf {
+        self.pasta.join(&i.versao).join(&i.nome)
+    }
+
+    fn atual(&self) -> Option<Instalado> {
+        let lido: Instalado = serde_json::from_slice(&fs::read(self.lembrete()).ok()?).ok()?;
+        let inteiro = versao_valida(&lido.versao) && versao_valida(&lido.nome);
+        (inteiro && self.binario(&lido).is_file()).then_some(lido)
+    }
+
+    fn lembrar(&self, i: &Instalado) -> Result<(), Erro> {
+        let texto = serde_json::to_vec(i).map_err(|e| Erro::Outro(e.to_string()))?;
+        fs::write(self.lembrete(), texto)?;
+        Ok(())
+    }
+
+    pub(crate) fn tem(&self) -> bool {
+        self.atual().is_some()
+    }
+
+    /// O programa pronto para rodar. `forcar` confere já se há outro: é o que se faz quando ele
+    /// falha, porque o conserto costuma ter saído horas antes.
+    pub(crate) fn pronto(&self, forcar: bool) -> Result<PathBuf, Erro> {
+        let _vez = self.vez.lock().unwrap_or_else(PoisonError::into_inner);
+        let atual = self.atual();
+        if let Some(atual) = &atual {
+            let vencido = agora().saturating_sub(atual.conferido_em) > CONFERIR_A_CADA;
+            if !forcar && !vencido {
+                return Ok(self.binario(atual));
+            }
+        }
+        match self.conferir(atual.as_ref()) {
+            Ok(pronto) => Ok(pronto),
+            // Sem conseguir saber da nova, a velha ainda pode servir.
+            Err(erro) => match atual.filter(|_| !forcar) {
+                Some(atual) => {
+                    eprintln!("música: conferir a versão do yt-dlp: {erro}");
+                    Ok(self.binario(&atual))
+                }
+                None => Err(erro),
+            },
+        }
+    }
+
+    fn conferir(&self, atual: Option<&Instalado>) -> Result<PathBuf, Erro> {
+        fs::create_dir_all(&self.pasta)?;
+        let versao = ultima_versao()?;
+        let novo = match atual {
+            Some(atual) if atual.versao == versao => Instalado {
+                conferido_em: agora(),
+                ..atual.clone()
+            },
+            _ => self.instalar(versao)?,
+        };
+        self.lembrar(&novo)?;
+        Ok(self.binario(&novo))
+    }
+
+    fn instalar(&self, versao: String) -> Result<Instalado, Erro> {
+        eprintln!("música: baixando o yt-dlp {versao}");
+        let onde = format!("{ONDE}/download/{versao}");
+        let pacote = baixar(&format!("{onde}/{PACOTE}"), Duration::from_secs(300))?;
+        let somas = baixar(&format!("{onde}/SHA2-256SUMS"), Duration::from_secs(30))?;
+        if !confere(&pacote, &String::from_utf8_lossy(&somas), PACOTE) {
+            return Err(Erro::Outro(format!(
+                "o yt-dlp baixado não confere com a soma publicada ({PACOTE})"
+            )));
+        }
+        let destino = self.pasta.join(&versao);
+        let _ = fs::remove_dir_all(&destino);
+        fs::create_dir_all(&destino)?;
+        let zip = self.pasta.join(format!("{versao}.zip"));
+        fs::write(&zip, pacote)?;
+        let abriu = abrir_pacote(&zip, &destino);
+        let _ = fs::remove_file(&zip);
+        abriu?;
+        let dentro = fs::read_dir(&destino)?.filter_map(Result::ok);
+        let mut dentro = dentro.filter(|e| e.path().is_file());
+        let nome = dentro.find_map(|e| {
+            let nome = e.file_name().into_string().ok()?;
+            nome.starts_with("yt-dlp").then_some(nome)
+        });
+        let nome =
+            nome.ok_or_else(|| Erro::Outro("o pacote do yt-dlp veio sem o programa".into()))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(destino.join(&nome), fs::Permissions::from_mode(0o755))?;
+        }
+        eprintln!("música: yt-dlp {versao} instalado");
+        Ok(Instalado {
+            versao,
+            nome,
+            conferido_em: agora(),
+        })
+    }
+
+    /// Só na abertura do app, quando ninguém está usando uma versão velha.
+    pub(crate) fn limpar_velhas(&self) {
+        let (Some(atual), Ok(todas)) = (self.atual(), fs::read_dir(&self.pasta)) else {
+            return;
+        };
+        for velha in todas.filter_map(Result::ok) {
+            if velha.path().is_dir() && velha.file_name() != *atual.versao {
+                let _ = fs::remove_dir_all(velha.path());
+            }
+        }
+    }
+}
+
+/// Se o que se baixou é o que o projeto publicou, pela lista de somas dele.
+fn confere(pacote: &[u8], somas: &str, nome: &str) -> bool {
+    let mut linhas = somas.lines().map(str::split_whitespace);
+    let esperada = linhas.find_map(|mut l| {
+        let soma = l.next()?;
+        (l.next()? == nome).then_some(soma)
+    });
+    let soma: String = Sha256::digest(pacote)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    esperada.is_some_and(|e| e.eq_ignore_ascii_case(&soma))
+}
+
+/// O Windows 10 e o 11 trazem um `tar` que abre zip; o Mac e o Linux, também.
+fn abrir_pacote(zip: &Path, destino: &Path) -> Result<(), Erro> {
+    let tar = match std::env::var_os("SystemRoot") {
+        Some(raiz) if cfg!(windows) => PathBuf::from(raiz).join("System32").join("tar.exe"),
+        _ => "tar".into(),
+    };
+    let mut comando = Command::new(tar);
+    sem_janela(&mut comando);
+    comando.arg("-xf").arg(zip).arg("-C").arg(destino);
+    let saida = comando.output()?;
+    if saida.status.success() {
+        return Ok(());
+    }
+    let motivo = String::from_utf8_lossy(&saida.stderr).trim().to_owned();
+    Err(Erro::Outro(format!("abrir o pacote do yt-dlp: {motivo}")))
+}
+
+/// Pelo endereço para onde a página da última versão manda. A API responde o mesmo, mas aceita
+/// poucas perguntas por hora de cada casa.
+fn ultima_versao() -> Result<String, Erro> {
+    let agente: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(15)))
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let resposta = agente.get(format!("{ONDE}/latest")).call();
+    let resposta = resposta.map_err(|e| Erro::Outro(e.to_string()))?;
+    let para = resposta.headers().get("location");
+    let para = para.and_then(|p| p.to_str().ok()).unwrap_or_default();
+    let versao = para.split_once("/releases/tag/").map(|(_, v)| v);
+    let versao = versao.filter(|v| versao_valida(v));
+    versao.map(str::to_owned).ok_or_else(|| {
+        let codigo = resposta.status().as_u16();
+        Erro::Outro(format!(
+            "o GitHub não disse qual é a última versão do yt-dlp ({codigo})"
+        ))
+    })
+}
+
+pub(crate) fn baixar(url: &str, prazo: Duration) -> Result<Vec<u8>, Erro> {
+    let agente: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(prazo))
+        .build()
+        .into();
+    let erro = |e: ureq::Error| Erro::Outro(e.to_string());
+    let mut resposta = agente.get(url).call().map_err(erro)?;
+    let corpo = resposta.body_mut().with_config().limit(MAIOR);
+    corpo.read_to_vec().map_err(erro)
+}
+
+fn sem_janela(comando: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        comando.creation_flags(CREATE_NO_WINDOW);
+    }
+    comando.stdin(Stdio::null());
+}
+
+/// Os programas que estão rodando, para acabarem junto com o app.
+#[derive(Clone, Default)]
+pub(crate) struct Rodando(Arc<Mutex<Vec<Weak<Mutex<Child>>>>>);
+
+impl Rodando {
+    pub(crate) fn matar(&self) {
+        let todos = std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner));
+        for filho in todos.iter().filter_map(Weak::upgrade) {
+            let _ = filho.lock().unwrap_or_else(PoisonError::into_inner).kill();
+        }
+    }
+}
+
+/// Um programa rodando, lido linha a linha. Largá-lo o mata.
+pub(crate) struct Programa {
+    filho: Arc<Mutex<Child>>,
+    linhas: mpsc::Receiver<String>,
+    falha: Option<JoinHandle<String>>,
+    ate: Instant,
+}
+
+pub(crate) struct Demorou;
+
+impl Programa {
+    pub(crate) fn ligar(
+        binario: &Path,
+        argumentos: &[String],
+        pasta: &Path,
+        prazo: Duration,
+        rodando: &Rodando,
+    ) -> Result<Self, Erro> {
+        let mut comando = Command::new(binario);
+        sem_janela(&mut comando);
+        comando
+            .args(argumentos)
+            .current_dir(pasta)
+            // Senão os títulos com acento viriam na tabela de letras do Windows.
+            .env("PYTHONIOENCODING", "utf-8")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut filho = comando.spawn()?;
+        let (saida, falha) = (filho.stdout.take(), filho.stderr.take());
+        let (manda, linhas) = mpsc::channel();
+        std::thread::spawn(move || {
+            let Some(saida) = saida else { return };
+            for linha in BufReader::new(saida).split(b'\n').map_while(Result::ok) {
+                let linha = String::from_utf8_lossy(&linha).trim().to_owned();
+                if manda.send(linha).is_err() {
+                    break;
+                }
+            }
+        });
+        let falha = std::thread::spawn(move || {
+            let mut tudo = Vec::new();
+            if let Some(mut falha) = falha {
+                let _ = falha.read_to_end(&mut tudo);
+            }
+            String::from_utf8_lossy(&tudo).into_owned()
+        });
+        let filho = Arc::new(Mutex::new(filho));
+        let mut todos = rodando.0.lock().unwrap_or_else(PoisonError::into_inner);
+        todos.retain(|f| f.strong_count() > 0);
+        todos.push(Arc::downgrade(&filho));
+        Ok(Self {
+            filho,
+            linhas,
+            falha: Some(falha),
+            ate: Instant::now() + prazo,
+        })
+    }
+
+    /// A próxima linha até tal hora. `Ok(None)` é o fim da saída.
+    pub(crate) fn linha_ate(&self, ate: Instant) -> Result<Option<String>, Demorou> {
+        let falta = ate.min(self.ate).saturating_duration_since(Instant::now());
+        match self.linhas.recv_timeout(falta) {
+            Ok(linha) => Ok(Some(linha)),
+            Err(mpsc::RecvTimeoutError::Disconnected) => Ok(None),
+            Err(mpsc::RecvTimeoutError::Timeout) => Err(Demorou),
+        }
+    }
+
+    pub(crate) fn linha(&self) -> Result<Option<String>, Erro> {
+        self.linha_ate(self.ate)
+            .map_err(|Demorou| Erro::Outro("o yt-dlp demorou demais".into()))
+    }
+
+    pub(crate) fn passou_da_hora(&self) -> bool {
+        Instant::now() >= self.ate
+    }
+
+    /// Espera acabar, e diz por que não deu se não deu.
+    pub(crate) fn fim(mut self) -> Result<(), Erro> {
+        while self.linha()?.is_some() {}
+        let falha = self.falha.take().and_then(|f| f.join().ok());
+        let mut filho = self.filho.lock().unwrap_or_else(PoisonError::into_inner);
+        let acabou = filho.wait()?;
+        drop(filho);
+        if acabou.success() {
+            return Ok(());
+        }
+        let falha = falha.unwrap_or_default();
+        let linhas: Vec<_> = falha.lines().filter(|l| !l.trim().is_empty()).collect();
+        let ultimas = linhas[linhas.len().saturating_sub(2)..].join(" | ");
+        Err(Erro::Outro(if ultimas.is_empty() {
+            format!("o yt-dlp acabou com {acabou}")
+        } else {
+            ultimas
+        }))
+    }
+}
+
+impl Drop for Programa {
+    fn drop(&mut self) {
+        let mut filho = self.filho.lock().unwrap_or_else(PoisonError::into_inner);
+        if matches!(filho.try_wait(), Ok(None)) {
+            let _ = filho.kill();
+            let _ = filho.wait();
+        }
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn a_versao_vira_pasta_so_se_for_versao() {
+        assert!(versao_valida("2026.11.30"));
+        for ruim in ["", "../fora", "a/b", "a\\b", "1..2"] {
+            assert!(!versao_valida(ruim), "{ruim}");
+        }
+    }
+
+    #[test]
+    fn a_soma_publicada_e_conferida() {
+        // SHA-256 de "abc".
+        let soma = "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD";
+        let somas = format!("{}  outro.zip\n{soma}  este.zip\n", "0".repeat(64));
+        assert!(confere(b"abc", &somas, "este.zip"));
+        assert!(!confere(b"abd", &somas, "este.zip"));
+        assert!(!confere(b"abc", &somas, "outro.zip"));
+        assert!(!confere(b"abc", &somas, "falta.zip"));
+    }
+}

@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/app", "crates/call", "crates/central", "crates/nucleo", "crates/servidor", "crates/som"]
+members = ["crates/app", "crates/call", "crates/central", "crates/musica", "crates/nucleo", "crates/servidor", "crates/som"]
 # Sem o servidor, que se pede com `-p central`: com dois programas, o `cargo run` não saberia qual abrir.
-default-members = ["crates/app", "crates/call", "crates/nucleo", "crates/servidor", "crates/som"]
+default-members = ["crates/app", "crates/call", "crates/musica", "crates/nucleo", "crates/servidor", "crates/som"]
 
 [workspace.package]
 version = "0.0.1"
