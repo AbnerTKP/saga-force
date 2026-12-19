@@ -50,6 +50,8 @@ done
 if kill -0 $aberto 2>/dev/null; then
   echo "aberto há 20 segundos"
   screencapture -x "$fotos/mac.png" || falhou "a foto do monitor"
+  ate 90 swift ferramentas/mexer-na-faixa.swift $aberto || falhou "a faixa não move a janela"
+  screencapture -x "$fotos/mac-depois.png" || true
   abrir & segundo=$!
   sleep 5
   if kill -0 $segundo 2>/dev/null; then
