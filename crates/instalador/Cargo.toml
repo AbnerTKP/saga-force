@@ -11,9 +11,6 @@ name = "saga-force-instalador"
 path = "src/main.rs"
 test = false
 
-[dependencies]
-zstd = { version = "0.13", default-features = false }
-
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
     "Win32_Storage_FileSystem",
@@ -23,6 +20,7 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-registry = "0.6"
+zstd = { version = "0.13", default-features = false }
 
 [build-dependencies]
 zstd = { version = "0.13", default-features = false }

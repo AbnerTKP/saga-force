@@ -17,6 +17,10 @@ rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] 
 zune-jpeg = "0.5"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
 
+# No Wayland, é por aqui que chega a resposta de quando o sistema pergunta o que mostrar.
+[target.'cfg(target_os = "linux")'.dependencies]
+livekit = { version = "0.14", features = ["glib-main-loop"] }
+
 [target.'cfg(windows)'.dependencies]
 wasapi = "0.28"
 
