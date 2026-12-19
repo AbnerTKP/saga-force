@@ -80,16 +80,22 @@ find "$HOME" -name registro.txt -exec cat {} +
 kill $pid
 FIM
 chmod +x "$t/abrir.sh"
-# `unshare -rn` tira a rede: ele tem de abrir assim, e não pode bater na produção.
-unshare -rn xvfb-run -a -s "-screen 0 1280x800x24" "$t/abrir.sh" "$PWD/$appimage" "$fotos/ubuntu.png" ||
+# Sem rede nenhuma: ele tem de abrir assim, e não pode bater na produção. É o root quem a tira, e a conta
+# volta a ser a de sempre, porque o AppImage só se monta com ela.
+sudo -E unshare -n setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
+  xvfb-run -a -s "-screen 0 1280x800x24" "$t/abrir.sh" "$PWD/$appimage" "$fotos/ubuntu.png" ||
   falhou "o AppImage não abriu no Ubuntu"
+
+diz "a captura da tela, no X11"
+na_tela timeout 120 cargo test --locked -p call --lib a_tela_chega -- --ignored --nocapture || falhou "a captura no X11"
 
 diz "o AppImage num Fedora"
 docker build -q -t fedora-de-mesa - <<'FIM'
 FROM fedora:latest
 RUN dnf install -qy xorg-x11-server-Xvfb xorg-x11-xauth ImageMagick mesa-vulkan-drivers mesa-libgbm libdrm libva \
   alsa-lib fontconfig libX11 libXext libXfixes libXdamage libXrandr libXcomposite libXtst libX11-xcb libxcb \
-  libwayland-client glib2 libv4l google-noto-sans-vf-fonts procps-ng util-linux && dnf clean all -q
+  libwayland-client glib2 libv4l google-noto-sans-vf-fonts procps-ng util-linux \
+  sway grim dbus-daemon pipewire wireplumber xdg-desktop-portal xdg-desktop-portal-wlr && dnf clean all -q
 FIM
 docker run --rm --network none -e ZED_ALLOW_EMULATED_GPU -e APPIMAGE_EXTRACT_AND_RUN=1 \
   -v "$PWD/pacote:/pacote:ro" -v "$fotos:/fotos" -v "$t/abrir.sh:/abrir.sh:ro" fedora-de-mesa \
@@ -97,6 +103,54 @@ docker run --rm --network none -e ZED_ALLOW_EMULATED_GPU -e APPIMAGE_EXTRACT_AND
     ldd squashfs-root/usr/bin/saga-force | grep "not found" && exit 1
     xvfb-run -a -s "-screen 0 1280x800x24" /abrir.sh "/$1" /fotos/fedora.png' _ "$appimage" ||
   falhou "o AppImage não abriu no Fedora"
+
+diz "o Wayland, como no Bazzite"
+# Um monitor de mentira e o portal que pergunta o que transmitir, respondendo sozinho.
+teste=$(cargo test --locked -p call --lib --no-run --message-format json 2>/dev/null |
+  python3 -c 'import json,sys
+for l in sys.stdin:
+    if (l.startswith("{") and (e := json.loads(l).get("executable"))): print(e)' | tail -1)
+cat > "$t/wayland.sh" <<'FIM'
+#!/bin/bash
+# $1: o AppImage. Roda dentro de um `dbus-run-session`.
+export HOME=$(mktemp -d) XDG_RUNTIME_DIR=$(mktemp -d) XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=sway
+export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
+chmod 700 "$XDG_RUNTIME_DIR"
+mkdir -p "$HOME/.config"/{sway,xdg-desktop-portal,xdg-desktop-portal-wlr}
+echo 'output HEADLESS-1 mode 1280x800 bg #335577 solid_color' > "$HOME/.config/sway/config"
+printf '[preferred]\ndefault=wlr\n' > "$HOME/.config/xdg-desktop-portal/portals.conf"
+printf '[screencast]\noutput_name=HEADLESS-1\nmax_fps=60\nchooser_type=none\n' > "$HOME/.config/xdg-desktop-portal-wlr/config"
+sway > /tmp/sway.txt 2>&1 &
+for _ in $(seq 100); do
+  WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls -d wayland-? 2>/dev/null | head -1)
+  [ -z "$WAYLAND_DISPLAY" ] || break
+  sleep 0.1
+done
+export WAYLAND_DISPLAY
+pipewire > /tmp/pipewire.txt 2>&1 &
+sleep 1
+wireplumber > /tmp/wireplumber.txt 2>&1 &
+/usr/libexec/xdg-desktop-portal-wlr -l INFO > /tmp/portal-wlr.txt 2>&1 &
+sleep 1
+/usr/libexec/xdg-desktop-portal -v > /tmp/portal.txt 2>&1 &
+sleep 2
+erro=0
+timeout 60 /teste a_tela_chega --ignored --nocapture || { echo "a captura não veio"; erro=1; }
+"$1" > /tmp/app.txt 2>&1 & pid=$!
+for _ in $(seq 60); do
+  sleep 0.5
+  grim /fotos/wayland.png 2>/dev/null && cores=$(identify -format %k /fotos/wayland.png) && [ "$cores" -gt 50 ] && break
+done
+echo "desenhou ${cores:-nenhuma} cores"
+[ "${cores:-0}" -gt 50 ] || { echo "o app não apareceu"; erro=1; }
+kill -0 $pid 2>/dev/null && kill $pid
+[ $erro = 0 ] || for f in sway pipewire wireplumber portal-wlr portal app; do echo "--- $f"; tail -40 /tmp/$f.txt; done
+exit $erro
+FIM
+chmod +x "$t/wayland.sh"
+docker run --rm --network none -e ZED_ALLOW_EMULATED_GPU -e APPIMAGE_EXTRACT_AND_RUN=1 \
+  -v "$PWD/pacote:/pacote:ro" -v "$fotos:/fotos" -v "$t/wayland.sh:/wayland.sh:ro" -v "$teste:/teste:ro" fedora-de-mesa \
+  timeout 180 dbus-run-session /wayland.sh "/$appimage" || falhou "o Wayland"
 
 [ $falhas = 0 ] || { echo "$falhas coisa(s) falharam"; exit 1; }
 echo "Tudo certo no Linux."
