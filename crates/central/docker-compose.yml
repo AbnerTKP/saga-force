@@ -1,43 +1,24 @@
-# O `docker-compose.ip.yml` da Saga com o servidor em Rust no lugar do Node. Roda na mesma pasta, com o
-# mesmo `.env`, o mesmo `dados/` e os mesmos `livekit.yaml` e `Caddyfile.ip`, que só existem na VPS.
+# Só o servidor do FORCE. O LiveKit e o Caddy continuam no `docker-compose.ip.yml` da Saga, e ninguém
+# mexe neles: é por isso que a call de quem está falando não cai na troca.
 #
-# Os serviços têm os nomes de antes de propósito: o Compose troca o contêiner `token` pelo novo, em vez
-# de subir dois disputando a porta 3001 e o mesmo banco.
+# Mora em /root/saga-force, na VPS, e usa os dados e o `.env` da Saga, que não saem do lugar. Nunca os
+# dois servidores ao mesmo tempo: eles disputam a porta 3001 e o mesmo banco. Quem troca um pelo outro é
+# o `ferramentas/publicar-servidor.sh`.
+name: saga-force
 services:
-  livekit:
-    image: livekit/livekit-server:v1.9
-    restart: unless-stopped
-    # Com teto, quem estourar a memória morre sozinho e volta, em vez de travar a máquina inteira.
-    mem_limit: 1500m
-    command: --config /etc/livekit.yaml
-    network_mode: host
-    volumes:
-      - ./livekit.yaml:/etc/livekit.yaml:ro
-    # Sem limite o log cresce para sempre: o do LiveKit chegou a 299 MB.
-    logging: &registro
-      driver: json-file
-      options: { max-size: "10m", max-file: "3" }
-
   token:
     build: .
+    image: saga-force-token
     restart: unless-stopped
+    # A máquina tem um núcleo e 4 GB. Com teto, quem estourar morre sozinho e volta, em vez de travar tudo.
     mem_limit: 512m
-    env_file: .env
+    env_file: ${DA_SAGA:-/root/server}/.env
     volumes:
-      - ./dados:/dados
+      - ${DA_SAGA:-/root/server}/dados:/dados
     environment:
       BANCO: /dados/cantinho.db
     network_mode: host
-    logging: *registro
-
-  # HTTPS na 443: `/rtc` vai para o LiveKit, o resto para a porta 3001.
-  caddy:
-    image: caddy:2.11.4
-    restart: unless-stopped
-    mem_limit: 128m
-    network_mode: host
-    volumes:
-      - ./Caddyfile.ip:/etc/caddy/Caddyfile:ro
-      # O certificado: sem guardar, cada reinício pediria outro, e há limite de quantos se pode pedir.
-      - ./caddy-dados:/data
-    logging: *registro
+    # Sem limite o registro cresce para sempre: o do LiveKit chegou a 299 MB.
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

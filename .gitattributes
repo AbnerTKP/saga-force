@@ -1,4 +1,4 @@
-* text=auto eol=lf
-*.png binary
-*.ico binary
-*.ttf binary
+# No Windows o git troca o fim de linha, e o bash do Linux não entende o daqui.
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.ldb binary
