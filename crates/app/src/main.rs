@@ -134,14 +134,14 @@ fn main() {
             },
             |window, cx| {
                 #[cfg(feature = "foto")]
+                if let Some(qual) = argumento("--tela") {
+                    return cx.new(|cx| Janela::de_mentira(&qual.to_string_lossy(), window, cx));
+                }
+                #[cfg(feature = "foto")]
                 if argumento("--roteiro").is_some() {
                     let texto = |nome| argumento(nome).and_then(|a| a.into_string().ok());
                     let pasta = argumento("--pasta").map(std::path::PathBuf::from);
                     return cx.new(|cx| Janela::da_bancada(texto("--sessao"), pasta, window, cx));
-                }
-                #[cfg(feature = "foto")]
-                if let Some(qual) = argumento("--tela") {
-                    return cx.new(|cx| Janela::de_mentira(&qual.to_string_lossy(), window, cx));
                 }
                 cx.new(|cx| Janela::nova(window, cx))
             },

@@ -32,6 +32,9 @@ outras, no fim de `janela.rs` e de `casa.rs`) têm gente inventada e não usam a
 em 1080p e diz quanto custou desenhar cada quadro; `--largura 792` muda o tamanho dela, e `--parado`
 repete o mesmo quadro, para saber quanto do número é da própria medição.
 
+Os gestos também se provam escondidos: `--tela casa --roteiro passos.txt` segue um arquivo de cliques,
+teclas e arrastos, e fotografa no meio do caminho. Os passos estão no alto de `roteiro.rs`.
+
 Alguns testes só rodam quando se pede, porque precisam de algo do computador:
 
 ```powershell
