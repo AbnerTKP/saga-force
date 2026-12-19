@@ -4352,6 +4352,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
+name = "musica"
+version = "0.0.1"
+dependencies = [
+ "nucleo",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ureq",
+]
+
+[[package]]
 name = "naga"
 version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6500,6 +6511,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "image",
+ "musica",
  "nucleo",
  "serde",
  "serde_json",

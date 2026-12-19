@@ -4,6 +4,7 @@ use crate::{
     camadas::Acao,
     comum::Comum,
     icones::{self, icone},
+    musica::{avatar_do_bot, selo_do_bot},
     pecas::{FORTE, NEGRITO, TENUE, avatar, caixinha, cor_do_cargo, cor_do_status, nome},
     regua::Regua,
 };
@@ -128,6 +129,12 @@ enum Linha {
     Fazer(Fazer),
     Volume(Entity<Regua>),
     Dica(SharedString),
+    Bot(SharedString),
+    Fila {
+        fila: Vec<(SharedString, SharedString)>,
+        sobra: usize,
+        aberta: bool,
+    },
     Risco,
 }
 
@@ -173,6 +180,22 @@ impl Menu {
 
     pub fn volume(mut self, regua: Entity<Regua>) -> Self {
         self.linhas.push(Linha::Volume(regua));
+        self
+    }
+
+    /// O bot de música, com o que ele toca.
+    pub fn bot(mut self, tocando: String) -> Self {
+        self.linhas.push(Linha::Bot(tocando.into()));
+        self
+    }
+
+    /// A fila da música, que abre e fecha ali mesmo, com quantas ficaram de fora da lista.
+    pub fn fila(mut self, fila: Vec<(SharedString, SharedString)>, sobra: usize) -> Self {
+        self.linhas.push(Linha::Fila {
+            fila,
+            sobra,
+            aberta: false,
+        });
         self
     }
 
@@ -381,6 +404,12 @@ impl Menu {
                 .text_color(rgb(tema::TEXTO_APAGADO))
                 .child(texto.clone())
                 .into_any_element(),
+            Linha::Bot(tocando) => topo_do_bot(tocando.clone()).into_any_element(),
+            Linha::Fila {
+                fila,
+                sobra,
+                aberta,
+            } => self.desenhar_fila(i, fila, *sobra, *aberta, cx),
             Linha::Risco => div()
                 .h(px(1.))
                 .my(px(4.))
@@ -388,6 +417,116 @@ impl Menu {
                 .into_any_element(),
         }
     }
+}
+
+impl Menu {
+    fn desenhar_fila(
+        &self,
+        i: usize,
+        fila: &[(SharedString, SharedString)],
+        sobra: usize,
+        aberta: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let diz = match (aberta, fila.len() + sobra) {
+            (true, _) => "Esconder a fila".to_owned(),
+            (false, 0) => "Ver a fila".to_owned(),
+            (false, n) => format!("Ver a fila ({n})"),
+        };
+        let apagado = || {
+            div()
+                .text_size(px(12.))
+                .line_height(px(16.))
+                .text_color(rgb(tema::TEXTO_APAGADO))
+        };
+        let musicas = fila.iter().enumerate().map(|(n, (titulo, quem))| {
+            div()
+                .flex()
+                .gap(px(8.))
+                .px(px(10.))
+                .py(px(4.))
+                .child(
+                    apagado()
+                        .flex_none()
+                        .min_w(px(14.))
+                        .child((n + 1).to_string()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(px(13.))
+                        .child(div().truncate().child(titulo.clone()))
+                        .child(apagado().truncate().child(quem.clone())),
+                )
+        });
+        let resto = match (fila.is_empty(), sobra) {
+            (true, _) => Some("Depois desta, nada.".to_owned()),
+            (false, 0) => None,
+            (false, n) => Some(format!("E mais {n}.")),
+        };
+        div()
+            .child(
+                div()
+                    .id(("fila", i))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .px(px(10.))
+                    .py(px(7.))
+                    .rounded(px(6.))
+                    .text_size(px(13.5))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(rgb(tema::REALCE)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(Linha::Fila { aberta, .. }) = this.linhas.get_mut(i) {
+                            *aberta = !*aberta;
+                            cx.notify();
+                        }
+                    }))
+                    .child(icone(icones::FILA, 15.).text_color(rgb(tema::TEXTO)))
+                    .child(diz),
+            )
+            .when(aberta, |d| {
+                d.children(musicas)
+                    .children(resto.map(|r| apagado().px(px(10.)).py(px(4.)).child(r)))
+            })
+            .into_any_element()
+    }
+}
+
+/// O bot e o que ele toca.
+fn topo_do_bot(tocando: SharedString) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(9.))
+        .px(px(8.))
+        .py(px(5.))
+        .child(avatar_do_bot(34.))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .text_size(px(14.))
+                        .font_weight(NEGRITO)
+                        .text_color(rgb(tema::TEXTO_FORTE))
+                        .child("Música")
+                        .child(selo_do_bot()),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgb(tema::VERDE_TEXTO))
+                        .truncate()
+                        .child(tocando),
+                ),
+        )
 }
 
 fn moldura(largura: f32) -> gpui::Div {

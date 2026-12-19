@@ -27,6 +27,7 @@ mod membros;
 mod menu;
 mod menus;
 mod microfone;
+mod musica;
 mod palco;
 mod pecas;
 mod perfil;

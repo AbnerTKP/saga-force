@@ -3,6 +3,7 @@
 use crate::{
     comum::Comum,
     icones::{self, icone},
+    musica::{avatar_do_bot, selo_do_bot},
     palco::Palco,
     pecas::{FORTE, NEGRITO, TENUE, Tom, avatar, botao, botao_miudo, dica, explica, selo_ao_vivo},
     regua::{Mexeu, Regua},
@@ -13,7 +14,7 @@ use gpui::{
     SharedString, Stateful, Subscription, Task, Window, div, linear_color_stop, linear_gradient,
     point, prelude::*, px, rgb, rgba,
 };
-use nucleo::{pessoas::Pessoa, tema};
+use nucleo::{musica::nome_da_musica, pessoas::Pessoa, tema};
 use std::{collections::BTreeMap, time::Duration};
 
 /// Quanto os controles da live ficam à vista sem ninguém mexer o mouse.
@@ -49,6 +50,7 @@ impl Render for Nada {
 impl Voz {
     pub fn nova(comum: Comum, cx: &mut Context<Self>) -> Self {
         cx.observe(&comum.dados, |_, _, cx| cx.notify()).detach();
+        cx.observe(&comum.musica, |_, _, cx| cx.notify()).detach();
         cx.observe(&comum.chamada, |this, _, cx| {
             this.acertar_volume(cx);
             cx.notify();
@@ -218,12 +220,62 @@ impl Voz {
                                     .children(marcas(p)),
                             );
                         self.clicavel(&quem, rosto, cx)
-                    })),
+                    }))
+                    .children(self.rosto_do_bot(cx)),
             )
             .child(explica(
                 "Só voz por enquanto. Ligue a câmera ou compartilhe a tela.",
             ))
             .into_any_element()
+    }
+
+    /// O bot fica na roda como mais um, enquanto toca.
+    fn rosto_do_bot(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let sala = self.comum.chamada.read(cx).sala.as_ref()?.id;
+        let item = self.comum.musica.read(cx).tocando(sala, cx)?;
+        let diz = format!(
+            "Música — tocando {}. Clique para o volume e as opções.",
+            nome_da_musica(item)
+        );
+        Some(
+            div()
+                .id("bot-de-musica")
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(8.))
+                .w(px(112.))
+                .cursor_pointer()
+                .tooltip(dica(diz))
+                .child(
+                    div()
+                        .p(px(3.))
+                        .rounded_full()
+                        .border_3()
+                        .border_color(rgba(0))
+                        .child(avatar_do_bot(80.)),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(5.))
+                        .text_size(px(13.5))
+                        .font_weight(FORTE)
+                        .child("Música")
+                        .child(selo_do_bot()),
+                )
+                .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
+                    this.comum.menu_do_bot(sala, e.position(), window, cx);
+                }))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                        cx.stop_propagation();
+                        this.comum.menu_do_bot(sala, e.position, window, cx);
+                    }),
+                ),
+        )
     }
 
     fn escolher_live(&self, no_ar: &[&NaCall], cx: &Context<Self>) -> AnyElement {
@@ -664,6 +716,8 @@ impl Voz {
             (None, n) => Some(format!("{n} compartilhando")),
         };
         let fora = self.comum.dados.read(cx).servidor.grupo() != Some(sala.servidor);
+        let tocando = self.comum.musica.read(cx).tocando(sala.id, cx);
+        let tocando = tocando.map(nome_da_musica);
         let rostos: Vec<_> = pessoas
             .iter()
             .take(4)
@@ -694,7 +748,8 @@ impl Voz {
                 .child(icone(icones::ALTO_FALANTE, 15.).text_color(rgb(tema::ACENTO_TEXTO)))
                 .child(
                     div()
-                        .min_w_0()
+                        .flex_none()
+                        .max_w(px(160.))
                         .truncate()
                         .text_size(px(14.))
                         .font_weight(NEGRITO)
@@ -716,6 +771,25 @@ impl Voz {
                         })
                         .tooltip(dica(todos.join(", "))),
                 )
+                .children(tocando.map(|musica| {
+                    div()
+                        .id("musica-da-call")
+                        .flex()
+                        .min_w_0()
+                        .max_w(px(340.))
+                        .items_center()
+                        .gap(px(6.))
+                        .px(px(10.))
+                        .py(px(4.))
+                        .rounded(px(12.))
+                        .bg(rgba(0x2ea36a29))
+                        .text_size(px(13.))
+                        .font_weight(FORTE)
+                        .text_color(rgb(tema::VERDE_TEXTO))
+                        .tooltip(dica(format!("Tocando: {musica}")))
+                        .child(icone(icones::NOTA, 13.).text_color(rgb(tema::VERDE_TEXTO)))
+                        .child(div().min_w_0().truncate().child(musica))
+                }))
                 .children(diz.map(|diz| {
                     div()
                         .flex()

@@ -1,5 +1,7 @@
 //! A conversa: as mensagens, a linha de quem transmite e o campo de escrever.
 
+mod bot;
+
 use crate::{
     campo::{self, Campo},
     comum::Comum,
@@ -9,6 +11,7 @@ use crate::{
     icones::{self, icone},
     imagens::{Acervo, Como, Pedido},
     menu::{Menu, fazer},
+    musica::avatar_do_bot,
     pecas::{
         FORTE, NEGRITO, PRETO, TENUE, avatar, botao_de_icone, botao_miudo, dica, explica, nome,
     },
@@ -21,6 +24,7 @@ use gpui::{
 };
 use nucleo::{
     conversa::{self, continua, juntar, links, mudou_de_dia, quem_digita},
+    musica::Comando,
     permissoes::{Lugar, pode_apagar},
     pessoas::{Live, NaLive, Pessoa, lives, plateia_em_texto},
     protocolo::{ConversaAberta, Mensagem, Onde, identidade},
@@ -68,6 +72,11 @@ pub struct Chat {
     contei: Option<Instant>,
     com_menu: Option<i64>,
     salvando: std::collections::HashMap<i64, &'static str>,
+    comando_escolhido: usize,
+    /// Quantas respostas do bot só eu vi: cada uma tem um número negativo só dela.
+    locais: i64,
+    /// A linha que conta como vai o resto de uma playlist.
+    andamento: Option<i64>,
     _pergunta: Option<Task<()>>,
     _envio: Option<Task<()>>,
     _ouve: Vec<Subscription>,
@@ -86,6 +95,7 @@ impl Chat {
                 this.acertar_lives(cx);
                 cx.notify();
             }),
+            cx.observe(&comum.musica, |_, _, cx| cx.notify()),
             cx.observe(&comum.chamada, |this, _, cx| {
                 this.acertar_lives(cx);
                 cx.notify();
@@ -93,7 +103,10 @@ impl Chat {
             cx.subscribe_in(&campo, window, |this, _, e: &campo::Evento, window, cx| {
                 match e {
                     campo::Evento::Confirmou => this.enviar(window, cx),
-                    campo::Evento::Mudou => this.digitei(cx),
+                    campo::Evento::Mudou => {
+                        this.comando_escolhido = 0;
+                        this.digitei(cx);
+                    }
                     campo::Evento::ColouImagem(imagem) => {
                         let nome = format!("imagem.{}", extensao_da_colada(imagem.format));
                         this.anexar(nome, imagem.bytes.clone(), cx);
@@ -121,6 +134,9 @@ impl Chat {
             contei: None,
             com_menu: None,
             salvando: Default::default(),
+            comando_escolhido: 0,
+            locais: 0,
+            andamento: None,
             _pergunta: None,
             _envio: None,
             _ouve: ouve,
@@ -136,6 +152,7 @@ impl Chat {
             self.mensagens.clear();
             self.digitando.clear();
             self.salvando.clear();
+            self.andamento = None;
             self.apagadas_desde = 0;
             self.carregou = false;
             self.erro = None;
@@ -326,6 +343,9 @@ impl Chat {
             return self.enviar_anexo(lugar, texto, window, cx);
         }
         self.campo.update(cx, |c, cx| c.por("", cx));
+        if let Some((qual, argumento)) = Comando::ler(&texto) {
+            return self.comandar(qual, argumento, cx);
+        }
         let volta = texto.clone();
         self.comum.perguntar(
             move |s| s.falar(lugar, &texto),
@@ -609,7 +629,9 @@ impl Chat {
         let grupo = SharedString::from(format!("mensagem {id}"));
         let minha = m.autor_id == Some(self.comum.dados.read(cx).minha_conta());
         let para_o_menu = m.clone();
-        let lado = if seguida {
+        let lado = if m.bot.is_some() {
+            avatar_do_bot(38.).mx(px(1.)).into_any_element()
+        } else if seguida {
             div()
                 .w(px(40.))
                 .flex_none()
@@ -635,7 +657,8 @@ impl Chat {
         let corpo = div()
             .flex_1()
             .min_w_0()
-            .when(!seguida, |d| {
+            .children(m.bot.as_ref().map(|bot| self.do_bot(m, bot, cx)))
+            .when(!seguida && m.bot.is_none(), |d| {
                 d.child(
                     div()
                         .flex()
@@ -988,7 +1011,7 @@ impl Chat {
                 })),
             )
             .child(
-                div()
+                self.teclas_do_menu(div(), cx)
                     .flex_1()
                     .min_w_0()
                     .py(px(10.5))
@@ -1170,6 +1193,28 @@ fn com_links(mensagem: i64, linha: usize, texto: &str) -> AnyElement {
     .into_any_element()
 }
 
+/// Cobre a conversa enquanto um arquivo passa por cima dela.
+fn solte_para_anexar() -> impl IntoElement {
+    div()
+        .invisible()
+        .absolute()
+        .inset(px(6.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(9.))
+        .rounded(px(12.))
+        .border_2()
+        .border_dashed()
+        .border_color(rgb(tema::ACENTO))
+        .bg(rgba(TENUE))
+        .font_weight(FORTE)
+        .text_color(rgb(tema::ACENTO_TEXTO))
+        .group_drag_over::<ExternalPaths>("chat", |s| s.visible())
+        .child(icone(icones::ANEXO, 22.).text_color(rgb(tema::ACENTO_TEXTO)))
+        .child("Solte para anexar")
+}
+
 fn lugar_da_imagem(texto: &'static str) -> AnyElement {
     div()
         .flex()
@@ -1230,10 +1275,9 @@ impl Render for Chat {
             .flex_col()
             .size_full()
             .when(pode_soltar, |d| {
-                d.drag_over::<ExternalPaths>(|s, _, _, _| s.bg(rgba(TENUE)))
-                    .on_drop(cx.listener(|this, arquivos: &ExternalPaths, _, cx| {
-                        this.ler_o_arquivo(arquivos.paths().first().cloned(), cx);
-                    }))
+                d.on_drop(cx.listener(|this, arquivos: &ExternalPaths, _, cx| {
+                    this.ler_o_arquivo(arquivos.paths().first().cloned(), cx);
+                }))
             })
             .child(
                 div()
@@ -1287,7 +1331,9 @@ impl Render for Chat {
                 )
             })
             .children(self.anexo_pendente(cx))
+            .children(self.menu_de_comandos(cx))
             .child(self.escrever(cx))
+            .when(pode_soltar, |d| d.child(solte_para_anexar()))
     }
 }
 

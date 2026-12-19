@@ -11,6 +11,7 @@ use crate::{
     inicio::Inicio,
     lateral::Lateral,
     membros::Membros,
+    musica::Musica,
     pecas::{avatar, botao_de_icone, cabecalho, com_presenca, explica},
     sons::Aviso,
     trilha::Trilha,
@@ -66,11 +67,18 @@ impl Casa {
             pasta.as_ref().map(|p| p.join("imagens")),
             cx,
         );
-        let caminho = pasta.map(|p| p.join("ajustes.json"));
+        let caminho = pasta.as_ref().map(|p| p.join("ajustes.json"));
+        let dados = cx.new(|_| Dados::novo(servidor, sessao, caminho));
+        let chamada = cx.new(|cx| Chamada::nova(call, saida, window, cx));
+        let musica = {
+            let (dados, chamada) = (dados.clone(), chamada.clone());
+            cx.new(|cx| Musica::nova(dados, chamada, pasta.as_deref(), cx))
+        };
         let comum = Comum {
-            dados: cx.new(|_| Dados::novo(servidor, sessao, caminho)),
-            chamada: cx.new(|cx| Chamada::nova(call, saida, window, cx)),
+            dados,
+            chamada,
             camadas: cx.new(|_| Camadas::default()),
+            musica,
         };
         let ouve = vec![
             cx.subscribe_in(&comum.dados, window, Self::aconteceu),
@@ -84,6 +92,7 @@ impl Casa {
                 cx.notify();
             }),
             cx.observe(&comum.chamada, |_, _, cx| cx.notify()),
+            cx.observe(&comum.musica, |_, _, cx| cx.notify()),
         ];
         let este = Self {
             trilha: cx.new(|cx| Trilha::nova(comum.clone(), cx)),
@@ -114,6 +123,7 @@ impl Casa {
     pub fn encerrar(&mut self, cx: &mut App) {
         self.comum.dados.update(cx, |d, _| d.gravar_ja());
         self.comum.chamada.update(cx, |c, _| c.encerrar());
+        self.comum.musica.read(cx).encerrar();
     }
 
     fn aconteceu(
@@ -126,6 +136,7 @@ impl Casa {
         match oque {
             Aconteceu::SessaoCaiu(erro) => cx.emit(Saiu::SessaoCaiu(erro.clone())),
             Aconteceu::QueroSair => cx.emit(Saiu::PorVontade),
+            Aconteceu::SoubeDasSalas(_) => {}
             Aconteceu::Recado(tipo, texto) => self.comum.recado(*tipo, texto.clone(), cx),
             Aconteceu::Movido(m) => self.fui_movido(m, cx),
             Aconteceu::Chamaram(conversa) => {
@@ -549,7 +560,8 @@ pub mod de_mentira {
                 d.aberto = match qual {
                     "amigos" => Aberto::Amigos,
                     "conversa" => Aberto::Conversa(1),
-                    "casa" | "salas" | "flutuante" => Aberto::Sala(10),
+                    "casa" | "salas" | "flutuante" | "bot" | "bot-fila" | "bot-comandos"
+                    | "bot-menu" => Aberto::Sala(10),
                     _ => Aberto::Sala(1),
                 };
                 match qual {
@@ -619,11 +631,27 @@ pub mod de_mentira {
                         | "cameras"
                         | "conexao"
                         | "camera-e-live"
+                        | "bot"
+                        | "bot-fila"
+                        | "bot-menu"
+                        | "bot-comandos"
+                        | "bot-palco"
                 )
             {
                 Self::por_na_call(&comum, qual, window, cx);
             }
             casa.chat.update(cx, |c, cx| c.de_mentira(cx));
+            if qual.starts_with("bot") {
+                comum.dados.update(cx, |d, _| {
+                    let geral = d.salas.iter_mut().find(|s| s.id == 1);
+                    geral.expect("a sala está na lista").musica = Some(crate::musica::de_mentira());
+                });
+                casa.chat.update(cx, |c, cx| c.bot_de_mentira(qual, cx));
+            }
+            if qual == "bot-menu" {
+                let onde = gpui::point(px(250.), px(300.));
+                comum.menu_do_bot(1, onde, window, cx);
+            }
             casa
         }
 

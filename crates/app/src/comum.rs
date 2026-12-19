@@ -5,6 +5,7 @@ use crate::{
     chamada::{Chamada, SONS_POR_ENTRADA, SalaDaVoz},
     dados::{Aberto, Dados, Tipo},
     menu::Menu,
+    musica::Musica,
 };
 use gpui::{AnyView, App, AppContext, Context, Entity, Pixels, Point, SharedString, Window};
 use nucleo::{
@@ -19,6 +20,7 @@ pub struct Comum {
     pub dados: Entity<Dados>,
     pub chamada: Entity<Chamada>,
     pub camadas: Entity<Camadas>,
+    pub musica: Entity<Musica>,
 }
 
 impl Comum {

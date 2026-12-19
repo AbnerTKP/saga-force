@@ -6,6 +6,7 @@ use crate::{
     conexao,
     dados::{Aberto, Dados},
     icones::{self, icone},
+    musica::avatar_do_bot,
     pecas::{
         FORTE, NEGRITO, PRETO, TENUE, avatar, botao_de_icone, cabecalho, com_presenca, como_se_le,
         contagem, dica, explica, nome, quadro_do_servidor,
@@ -14,11 +15,12 @@ use crate::{
 };
 use call::Situacao;
 use gpui::{
-    AnyElement, App, Context, Div, DragMoveEvent, Entity, MouseButton, MouseDownEvent, Pixels,
-    Point, Render, SharedString, Task, Window, anchored, deferred, div, point, prelude::*, px, rgb,
-    rgba,
+    AnyElement, App, ClickEvent, Context, Div, DragMoveEvent, Entity, MouseButton, MouseDownEvent,
+    Pixels, Point, Render, SharedString, Task, Window, anchored, deferred, div, point, prelude::*,
+    px, rgb, rgba,
 };
 use nucleo::{
+    musica::nome_da_musica,
     pessoas::{NaLive, Pessoa, ocupantes, plateia_em_texto},
     protocolo::{Categoria, Conversa, Permissao, Sala, conta_da_identidade},
     tema,
@@ -85,6 +87,7 @@ pub struct Lateral {
 impl Lateral {
     pub fn nova(comum: Comum, cx: &mut Context<Self>) -> Self {
         cx.observe(&comum.dados, |_, _, cx| cx.notify()).detach();
+        cx.observe(&comum.musica, |_, _, cx| cx.notify()).detach();
         cx.observe(&comum.chamada, |_, _, cx| cx.notify()).detach();
         Self {
             comum,
@@ -260,6 +263,7 @@ impl Lateral {
         let ocupantes: Vec<_> = gente
             .iter()
             .map(|p| self.ocupante(p, id, dados, cx))
+            .chain(self.linha_do_bot(id, cx))
             .collect();
         div()
             .pb(px(1.))
@@ -398,6 +402,61 @@ impl Lateral {
                 d.child(apagado(icones::MICROFONE_MUDO))
             })
             .into_any_element()
+    }
+
+    /// O bot, que aparece no fim da lista como mais um dentro da sala.
+    fn linha_do_bot(&self, sala: i64, cx: &Context<Self>) -> Option<AnyElement> {
+        let item = self.comum.musica.read(cx).tocando(sala, cx)?;
+        let diz = format!(
+            "Tocando: {} — pediu {}",
+            nome_da_musica(item),
+            item.pediu.nome
+        );
+        Some(
+            div()
+                .id(("bot-de-musica", sala as u64))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .px(px(6.))
+                .py(px(3.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .hover(|s| s.bg(rgb(tema::REALCE)))
+                .tooltip(dica(diz))
+                .child(avatar_do_bot(26.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_size(px(14.5))
+                                .line_height(px(18.))
+                                .text_color(rgb(tema::TEXTO_APAGADO))
+                                .child("Música"),
+                        )
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(12.))
+                                .line_height(px(15.))
+                                .text_color(rgb(tema::VERDE_TEXTO))
+                                .child(item.titulo.clone()),
+                        ),
+                )
+                .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
+                    this.comum.menu_do_bot(sala, e.position(), window, cx);
+                }))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                        cx.stop_propagation();
+                        this.comum.menu_do_bot(sala, e.position, window, cx);
+                    }),
+                )
+                .into_any_element(),
+        )
     }
 
     fn selo_da_live(&self, p: &Pessoa, sala: i64, cx: &Context<Self>) -> impl IntoElement + use<> {

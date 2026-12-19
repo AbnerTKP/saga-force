@@ -50,6 +50,8 @@ pub enum Aconteceu {
     Chamaram(Box<Conversa>),
     /// Outra sala, conversa ou servidor no meio da tela.
     Abriu,
+    /// Chegaram as salas, com a hora do servidor.
+    SoubeDasSalas(i64),
     QueroSair,
 }
 
@@ -566,6 +568,7 @@ impl Dados {
         if sumiu || (primeira && self.aberto == Aberto::Nada) {
             self.abrir_salas(cx);
         }
+        cx.emit(Aconteceu::SoubeDasSalas(novas.agora));
         if mudou {
             cx.notify();
         }
