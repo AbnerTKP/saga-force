@@ -256,10 +256,14 @@ impl Chat {
                     }
                     match resposta {
                         Ok(chegou) => {
-                            this.erro = None;
-                            this.carregou = true;
+                            let digitando = chegou.digitando.into_iter().map(|d| d.nome).collect();
+                            let tinha_erro = this.erro.take().is_some();
+                            let primeira = !std::mem::replace(&mut this.carregou, true);
+                            let outros = std::mem::replace(&mut this.digitando, digitando);
+                            if tinha_erro || primeira || outros != this.digitando {
+                                cx.notify();
+                            }
                             this.apagadas_desde = chegou.agora;
-                            this.digitando = chegou.digitando.into_iter().map(|d| d.nome).collect();
                             this.receber(chegou.mensagens, &chegou.apagadas, cx);
                         }
                         Err(erro) if erro.sessao_caiu() => {
@@ -267,9 +271,11 @@ impl Chat {
                         }
                         // Sem rede, o que já está na tela continua valendo.
                         Err(erro) if this.carregou && erro.codigo.is_none() => {}
-                        Err(erro) => this.erro = Some(erro.texto),
+                        Err(erro) => {
+                            this.erro = Some(erro.texto);
+                            cx.notify();
+                        }
                     }
-                    cx.notify();
                 });
                 if seguiu.is_err() {
                     break;
@@ -279,11 +285,15 @@ impl Chat {
         })
     }
 
+    /// Sem nada de novo, que é o que quase toda pergunta traz, a lista nem se toca: refazê-la é medir a
+    /// conversa inteira outra vez.
     fn receber(&mut self, novas: Vec<Mensagem>, apagadas: &[i64], cx: &mut Context<Self>) {
         let eram = self.mensagens.len();
         let sumiu = self.mensagens.iter().any(|m| apagadas.contains(&m.id));
         let no_fim = ultima(&novas) > ultima(&self.mensagens) || self.mensagens.is_empty();
-        juntar(&mut self.mensagens, novas, LIMITE);
+        if !juntar(&mut self.mensagens, novas, LIMITE) && !sumiu {
+            return;
+        }
         self.mensagens.retain(|m| !apagadas.contains(&m.id));
         let ficaram = self.mensagens.len();
         if sumiu || ficaram <= eram || !no_fim {
