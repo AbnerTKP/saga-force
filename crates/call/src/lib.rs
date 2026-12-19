@@ -4,6 +4,8 @@
 mod ator;
 mod camera;
 mod conexao;
+#[cfg(target_os = "macos")]
+mod mac;
 mod microfone;
 mod musica;
 mod som_do_pc;

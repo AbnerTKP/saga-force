@@ -1,14 +1,15 @@
-//! A captura da tela: o capturador do próprio WebRTC, numa thread só dele.
+//! A captura da tela, numa thread só dela: pelo capturador do WebRTC ou, no Mac, pelo do sistema.
 
-use livekit::webrtc::{
-    desktop_capturer::{
-        CaptureError, DesktopCaptureSourceType, DesktopCapturer, DesktopCapturerOptions,
-        DesktopFrame,
-    },
-    native::yuv_helper,
-    prelude::*,
-    video_source::native::NativeVideoSource,
-};
+#[cfg(target_os = "macos")]
+mod mac;
+#[cfg(target_os = "macos")]
+use mac as este;
+#[cfg(not(target_os = "macos"))]
+mod webrtc;
+#[cfg(not(target_os = "macos"))]
+use webrtc as este;
+
+use livekit::webrtc::{native::yuv_helper, prelude::*, video_source::native::NativeVideoSource};
 use nucleo::qualidade::{Qualidade, caber};
 use std::{
     sync::{
@@ -16,7 +17,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,57 +34,9 @@ pub struct Fonte {
     pub titulo: String,
 }
 
-/// No Wayland, nenhum programa vê as telas dos outros: quem pergunta o que mostrar é o sistema, quando
-/// a captura começa.
-#[cfg(target_os = "linux")]
-fn o_sistema_pergunta() -> bool {
-    let sessao = std::env::var("XDG_SESSION_TYPE").unwrap_or_default();
-    sessao.starts_with("wayland") && std::env::var_os("WAYLAND_DISPLAY").is_some()
-}
-
-#[cfg(not(target_os = "linux"))]
-const fn o_sistema_pergunta() -> bool {
-    false
-}
-
-fn capturador(tipo: TipoDeFonte) -> Option<DesktopCapturer> {
-    let mut opcoes = DesktopCapturerOptions::new(match tipo {
-        #[cfg(target_os = "linux")]
-        _ if o_sistema_pergunta() => DesktopCaptureSourceType::Generic,
-        TipoDeFonte::Tela => DesktopCaptureSourceType::Screen,
-        TipoDeFonte::Janela => DesktopCaptureSourceType::Window,
-    });
-    opcoes.set_include_cursor(true);
-    DesktopCapturer::new(opcoes)
-}
-
 /// As telas e, depois, as janelas com título. Demora um pouco: chame fora da thread da janela.
 pub fn fontes() -> Vec<Fonte> {
-    if o_sistema_pergunta() {
-        return vec![Fonte {
-            tipo: TipoDeFonte::Tela,
-            id: 0,
-            titulo: "Escolher a tela ou a janela no próximo passo".into(),
-        }];
-    }
-    let mut achadas = Vec::new();
-    for tipo in [TipoDeFonte::Tela, TipoDeFonte::Janela] {
-        let Some(c) = capturador(tipo) else { continue };
-        for (i, f) in c.get_source_list().into_iter().enumerate() {
-            let titulo = match tipo {
-                // O Windows não dá nome às telas.
-                TipoDeFonte::Tela => format!("Tela {}", i + 1),
-                TipoDeFonte::Janela if f.title().trim().is_empty() => continue,
-                TipoDeFonte::Janela => f.title(),
-            };
-            achadas.push(Fonte {
-                tipo,
-                id: f.id(),
-                titulo,
-            });
-        }
-    }
-    achadas
+    este::fontes()
 }
 
 /// Como uma fonte está agora, pequena: BGRA, sem sobra no fim das linhas.
@@ -96,35 +49,9 @@ pub struct Miniatura {
 
 const MINIATURA: (u32, u32) = (320, 180);
 
-/// Uma foto só da fonte. Demora um pouco: chame fora da thread da janela. No Mac e no Wayland, começar a
-/// capturar abre a pergunta do sistema, e por isso lá não há miniatura.
+/// Uma foto só da fonte. Demora um pouco: chame fora da thread da janela.
 pub fn miniatura(fonte: &Fonte) -> Option<Miniatura> {
-    if cfg!(target_os = "macos") || o_sistema_pergunta() {
-        return None;
-    }
-    let mut c = capturador(fonte.tipo)?;
-    let escolhida = c
-        .get_source_list()
-        .into_iter()
-        .find(|f| f.id() == fonte.id)?;
-    let (manda, chegou) = std::sync::mpsc::channel();
-    c.start_capture(Some(escolhida), move |resultado| {
-        if let Ok(quadro) = resultado {
-            let _ = manda.send(encolher(
-                quadro.data(),
-                quadro.stride() as usize,
-                (quadro.width(), quadro.height()),
-            ));
-        }
-    });
-    // O primeiro quadro pode vir vazio, e às vezes demora a vir.
-    for _ in 0..8 {
-        c.capture_frame();
-        if let Ok(Some(foto)) = chegou.recv_timeout(Duration::from_millis(40)) {
-            return Some(foto);
-        }
-    }
-    None
+    este::miniatura(fonte)
 }
 
 /// Cada ponto da miniatura é a média dos que ele cobre: pulando pontos, o texto viraria poeira.
@@ -174,74 +101,30 @@ pub(crate) fn capturar(
     parar: Arc<AtomicBool>,
 ) -> std::io::Result<thread::JoinHandle<()>> {
     thread::Builder::new().name("tela".into()).spawn(move || {
-        rodar(&fonte, qualidade, destino, &parar);
+        este::rodar(&fonte, qualidade, destino, &parar);
         parar.store(true, Ordering::Relaxed);
     })
 }
 
-fn rodar(fonte: &Fonte, qualidade: Qualidade, destino: NativeVideoSource, parar: &Arc<AtomicBool>) {
-    let Some(mut c) = capturador(fonte.tipo) else {
-        return;
-    };
-    let mut fontes = c.get_source_list().into_iter();
-    let Some(escolhida) = fontes.find(|f| o_sistema_pergunta() || f.id() == fonte.id) else {
-        return;
-    };
-
-    let acabou = parar.clone();
-    let comeco = Instant::now();
-    c.start_capture(Some(escolhida), move |resultado| match resultado {
-        Ok(quadro) => mandar(&quadro, qualidade.tamanho(), &destino, comeco),
-        // Um quadro perdido (a tela de bloqueio, a troca de resolução): o próximo vem.
-        Err(CaptureError::Temporary) => {}
-        Err(CaptureError::Permanent) => acabou.store(true, Ordering::Relaxed),
-    });
-
-    let passo = Duration::from_secs(1) / qualidade.quadros();
-    let mut proximo = Instant::now();
-    while !parar.load(Ordering::Relaxed) {
-        c.capture_frame();
-        proximo += passo;
-        let agora = Instant::now();
-        if proximo > agora {
-            thread::sleep(proximo - agora);
-        } else {
-            // Atrasou: recomeça a conta daqui em vez de correr atrás com uma rajada.
-            proximo = agora;
-        }
-    }
-}
-
-fn mandar(quadro: &DesktopFrame, teto: (u32, u32), destino: &NativeVideoSource, comeco: Instant) {
-    let (Ok(l), Ok(a)) = (
-        u32::try_from(quadro.width()),
-        u32::try_from(quadro.height()),
-    ) else {
-        return;
-    };
+/// O quadro em BGRA, do jeito que o codificador quer e sem passar do `teto`.
+fn converter(dados: &[u8], passo: u32, (l, a): (i32, i32), teto: (u32, u32)) -> Option<I420Buffer> {
+    let tamanho = (u32::try_from(l).ok()?, u32::try_from(a).ok()?);
     // Janela minimizada vem com tamanho zero ou um.
-    if l < 2 || a < 2 {
-        return;
+    if tamanho.0 < 2 || tamanho.1 < 2 {
+        return None;
     }
-    let mut imagem = I420Buffer::new(l, a);
+    let mut imagem = I420Buffer::new(tamanho.0, tamanho.1);
     let (py, pu, pv) = imagem.strides();
     let (y, u, v) = imagem.data_mut();
-    yuv_helper::argb_to_i420(
-        quadro.data(),
-        quadro.stride(),
-        y,
-        py,
-        u,
-        pu,
-        v,
-        pv,
-        quadro.width(),
-        quadro.height(),
-    );
-    let (nl, na) = caber((l, a), teto);
-    if (nl, na) != (l, a) {
+    yuv_helper::argb_to_i420(dados, passo, y, py, u, pu, v, pv, l, a);
+    let (nl, na) = caber(tamanho, teto);
+    if (nl, na) != tamanho {
         imagem = imagem.scale(nl as i32, na as i32);
     }
+    Some(imagem)
+}
+
+fn mandar(imagem: &I420Buffer, destino: &NativeVideoSource, comeco: Instant) {
     destino.capture_frame(&VideoFrame {
         rotation: VideoRotation::VideoRotation0,
         timestamp_us: i64::try_from(comeco.elapsed().as_micros()).unwrap_or_default(),
@@ -260,6 +143,7 @@ mod testes {
         prelude::LocalVideoTrack,
         webrtc::{prelude::RtcVideoSource, video_stream::native::NativeVideoStream},
     };
+    use std::time::Duration;
 
     #[test]
     fn a_miniatura_encolhe_pela_media() {
@@ -299,9 +183,18 @@ mod testes {
         println!("{telas} tela(s) e {} janela(s)", todas.len() - telas);
         let tela = todas.into_iter().next().expect("sem tela para capturar");
 
+        // No Mac, a tela parada não manda quadro: o cursor passeia para haver o que medir.
+        #[cfg(target_os = "macos")]
+        let _mexe = mac::testes::Passeio::comecar();
+        // Enquanto nada chega, o LiveKit manda quadros pretos do tamanho que se disser aqui, a dez por
+        // segundo. Com um tamanho impossível, eles não se confundem com os de verdade.
+        const ESPERA: VideoResolution = VideoResolution {
+            width: 2,
+            height: 2,
+        };
         for qualidade in Qualidade::TODAS {
             let (width, height) = qualidade.tamanho();
-            let fonte = NativeVideoSource::new(VideoResolution { width, height }, true);
+            let fonte = NativeVideoSource::new(ESPERA, true);
             let faixa =
                 LocalVideoTrack::create_video_track("tela", RtcVideoSource::Native(fonte.clone()));
             let mut quadros = NativeVideoStream::new(faixa.rtc_track());
@@ -310,7 +203,9 @@ mod testes {
 
             let mut tamanho = (0, 0);
             let mut contados = 0u32;
-            quadros.next().await;
+            let primeiro = async { while quadros.next().await.unwrap().buffer.width() == 2 {} };
+            let veio = tokio::time::timeout(Duration::from_secs(10), primeiro).await;
+            veio.expect("não veio quadro nenhum");
             let comeco = Instant::now();
             while comeco.elapsed() < Duration::from_secs(4) {
                 let Ok(Some(q)) =

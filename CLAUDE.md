@@ -47,15 +47,20 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
   (`nucleo/src/audivel.rs`). `auto_subscribe` fica desligado por isso.
 - **O eco da live tem duas defesas diferentes.** No microfone, é o cancelamento do WebRTC, a quem
   contamos tudo o que sai no alto-falante (`microfone.rs`). No som do computador, é a captura por processo
-  do Windows deixando de fora a nossa árvore (`som_do_pc.rs`).
+  do Windows deixando de fora a nossa árvore, e no Mac o próprio sistema (`som_do_pc.rs`).
 - **O som que sai é de uma mesa nossa** (`crates/som/src/mesa.rs`), porque o SDK só sabe calar uma faixa:
   sem ela não haveria volume por pessoa.
 - **Quem cai volta sozinho, sem limite de tentativas** (`chamada.rs`): a cada 3 s no começo, a cada 30 s
   depois. Só um "não pode" do servidor, ou a pessoa desligar, encerra.
 - **A live por cima do jogo é só do Windows**, como na Saga. No Mac e no Wayland um app comum não pode
   ficar sempre na frente e deixar o clique passar.
-- **A miniatura de cada janela também é só do Windows e do X11.** No Mac e no Wayland, começar a capturar
-  abre a pergunta do sistema, e quem escolhe a janela é ela.
+- **A miniatura de cada janela só falta no Wayland**: lá, começar a capturar abre a pergunta do sistema,
+  e quem escolhe a janela é ela.
+- **No Mac a tela é gravada por nós** (`call/src/mac.rs`), e não pelo WebRTC: ele abre o seletor do macOS
+  por cima do nosso, e até alguém escolher nele a live fica preta.
+- **Quadro que chega não prova captura.** Enquanto nada é capturado, o LiveKit manda um quadro preto a cada
+  100 ms, do tamanho pedido. O teste da tela aceitou isso no Mac: "1080p a 10,0 quadros", sem tela
+  nenhuma. Hoje ele pede a espera num tamanho impossível, e ela não se confunde com o que é de verdade.
 - **No Windows o GPUI não tem superfície de vídeo.** Cada quadro da live vira uma imagem nova, e a
   anterior precisa ser solta com `drop_image`, ou a memória da placa de vídeo cresce sem parar.
   Mesmo solta, a placa demora a devolvê-la: com quadros de 1080p o programa oscilou entre 330 e

@@ -1,68 +1,27 @@
-//! O som do computador pelo ScreenCaptureKit, que sabe deixar de fora o que este programa toca. A
-//! permissão é a mesma de gravar a tela, e a live já a pediu.
+//! O som do computador pelo ScreenCaptureKit, que sabe deixar de fora o que este programa toca.
 
 use super::{CANAIS, TAXA};
-use block2::RcBlock;
-use dispatch2::DispatchQueue;
-use objc2::{
-    AnyThread, DefinedClass, define_class, msg_send,
-    rc::{Retained, autoreleasepool},
-    runtime::{NSObject, NSObjectProtocol, ProtocolObject},
-};
+use crate::mac::{Fluxo, conteudo};
+use objc2::{AnyThread, rc::autoreleasepool};
 use objc2_core_audio_types::AudioBuffer;
 use objc2_core_foundation::CFRetained;
 use objc2_core_media::{CMSampleBuffer, CMTime};
-use objc2_foundation::{NSArray, NSError};
-use objc2_screen_capture_kit::{
-    SCContentFilter, SCShareableContent, SCStream, SCStreamConfiguration, SCStreamOutput,
-    SCStreamOutputType,
-};
+use objc2_foundation::NSArray;
+use objc2_screen_capture_kit::{SCContentFilter, SCStreamConfiguration, SCStreamOutputType};
 use std::{
     collections::VecDeque,
     ptr::{self, NonNull},
     slice,
     sync::{
+        Arc,
         atomic::{AtomicBool, Ordering},
-        mpsc::{self, Receiver, Sender},
+        mpsc::{self, Receiver},
     },
     time::Duration,
 };
 
 /// Dez milissegundos, que é o pedaço que o WebRTC quer.
 const PEDACO: usize = (TAXA / 100 * CANAIS) as usize;
-/// O sistema responde na hora. Se não responder, a live segue sem som em vez de travar a call.
-const PACIENCIA: Duration = Duration::from_secs(5);
-
-define_class!(
-    // SAFETY: o NSObject não exige nada de quem herda dele, e o Ouvinte não tem Drop.
-    #[unsafe(super(NSObject))]
-    #[name = "SagaForceOuvinte"]
-    #[ivars = Sender<Vec<i16>>]
-    struct Ouvinte;
-
-    // SAFETY: não há nada a cumprir além do que o NSObject já cumpre.
-    unsafe impl NSObjectProtocol for Ouvinte {}
-
-    // SAFETY: a assinatura é a do protocolo.
-    unsafe impl SCStreamOutput for Ouvinte {
-        #[unsafe(method(stream:didOutputSampleBuffer:ofType:))]
-        fn chegou(&self, _fluxo: &SCStream, som: &CMSampleBuffer, tipo: SCStreamOutputType) {
-            if tipo == SCStreamOutputType::Audio
-                && let Some(amostras) = ler(som)
-            {
-                let _ = self.ivars().send(amostras);
-            }
-        }
-    }
-);
-
-impl Ouvinte {
-    fn novo(manda: Sender<Vec<i16>>) -> Retained<Self> {
-        let este = Self::alloc().set_ivars(manda);
-        // SAFETY: é o `init` do NSObject, sobre o que acabou de ser alocado.
-        unsafe { msg_send![super(este), init] }
-    }
-}
 
 /// O sistema entrega em ponto flutuante, com um canal depois do outro.
 fn ler(som: &CMSampleBuffer) -> Option<Vec<i16>> {
@@ -113,24 +72,9 @@ fn ler(som: &CMSampleBuffer) -> Option<Vec<i16>> {
     Some(pares.flat_map(|(e, d)| [inteiro(e), inteiro(d)]).collect())
 }
 
-/// O motivo, nas palavras do macOS.
-fn motivo(erro: *mut NSError) -> String {
-    // SAFETY: ou é nulo, ou é um erro que o sistema mantém vivo durante a resposta.
-    let erro = unsafe { erro.as_ref() };
-    erro.map_or("o macOS não disse por quê".into(), |e| {
-        e.localizedDescription().to_string()
-    })
-}
-
-fn esperar<T>(resposta: &Receiver<Result<T, String>>) -> Result<T, String> {
-    let veio = resposta.recv_timeout(PACIENCIA);
-    veio.unwrap_or_else(|_| Err("o macOS não respondeu".into()))
-}
-
 pub(crate) struct Escuta {
-    fluxo: Retained<SCStream>,
-    _ouvinte: Retained<Ouvinte>,
     chegou: Receiver<Vec<i16>>,
+    _fluxo: Fluxo,
 }
 
 impl Escuta {
@@ -139,22 +83,9 @@ impl Escuta {
     }
 
     fn abrir(sem_nos: bool) -> Result<Self, String> {
-        let (manda, resposta) = mpsc::channel();
-        let responder = RcBlock::new(
-            move |conteudo: *mut SCShareableContent, erro: *mut NSError| {
-                // SAFETY: ou é nulo, ou é um objeto do sistema, que retemos para depois daqui.
-                let conteudo = unsafe { Retained::retain(conteudo) };
-                let _ = manda.send(conteudo.ok_or_else(|| motivo(erro)));
-            },
-        );
-        // SAFETY: a assinatura do bloco é a que o sistema pede, e ele guarda o bloco até responder.
-        unsafe { SCShareableContent::getShareableContentWithCompletionHandler(&responder) };
-        let conteudo = esperar(&resposta)?;
-
-        let (manda, chegou) = mpsc::channel();
-        let ouvinte = Ouvinte::novo(manda);
+        let conteudo = conteudo()?;
         // SAFETY: todos os objetos estão vivos, e os valores são dos que o sistema aceita.
-        let fluxo = unsafe {
+        let (filtro, ajuste) = unsafe {
             let telas = conteudo.displays();
             let tela = telas
                 .firstObject()
@@ -169,44 +100,23 @@ impl Escuta {
             ajuste.setExcludesCurrentProcessAudio(sem_nos);
             ajuste.setSampleRate(TAXA as isize);
             ajuste.setChannelCount(CANAIS as isize);
-            // A imagem da live vai por outro caminho: a daqui é a menor e mais rara possível.
+            // A imagem da live vai por outro fluxo: a daqui é a menor e mais rara possível.
             ajuste.setWidth(2);
             ajuste.setHeight(2);
             ajuste.setMinimumFrameInterval(CMTime::new(1, 1));
-            SCStream::initWithFilter_configuration_delegate(
-                SCStream::alloc(),
-                &filtro,
-                &ajuste,
-                None,
-            )
+            (filtro, ajuste)
         };
-        let fila = DispatchQueue::new("som do pc", None);
-        // SAFETY: o ouvinte vive tanto quanto o fluxo, e só manda o que ouviu por um canal.
-        unsafe {
-            fluxo.addStreamOutput_type_sampleHandlerQueue_error(
-                ProtocolObject::from_ref(&*ouvinte),
-                SCStreamOutputType::Audio,
-                Some(&fila),
-            )
-        }
-        .map_err(|e| e.localizedDescription().to_string())?;
-
-        let (manda, resposta) = mpsc::channel();
-        let comecou = RcBlock::new(move |erro: *mut NSError| {
-            let _ = manda.send(if erro.is_null() {
-                Ok(())
-            } else {
-                Err(motivo(erro))
-            });
-        });
-        // SAFETY: como acima, o sistema guarda o bloco até responder.
-        unsafe { fluxo.startCaptureWithCompletionHandler(Some(&comecou)) };
-        let escuta = Self {
-            fluxo,
-            _ouvinte: ouvinte,
+        let (manda, chegou) = mpsc::channel();
+        let ouvir = move |som: &CMSampleBuffer| {
+            if let Some(amostras) = ler(som) {
+                let _ = manda.send(amostras);
+            }
+        };
+        let tipo = SCStreamOutputType::Audio;
+        Ok(Self {
             chegou,
-        };
-        esperar(&resposta).map(|()| escuta)
+            _fluxo: Fluxo::abrir(&filtro, &ajuste, tipo, Arc::default(), ouvir)?,
+        })
     }
 
     pub(crate) fn rodar(&self, parar: &AtomicBool, mut entregar: impl FnMut(Vec<i16>)) {
@@ -221,13 +131,6 @@ impl Escuta {
                 entregar(fila.drain(..PEDACO).collect());
             }
         }
-    }
-}
-
-impl Drop for Escuta {
-    fn drop(&mut self) {
-        // SAFETY: parar o que já parou só devolve um erro, e ninguém espera a resposta.
-        unsafe { self.fluxo.stopCaptureWithCompletionHandler(None) };
     }
 }
 
