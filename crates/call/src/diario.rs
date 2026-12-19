@@ -71,6 +71,10 @@ struct Andamento {
     /// O tamanho da imagem. O som não tem.
     imagem: Option<(u32, u32)>,
     quadros: u64,
+    /// Os que a captura entregou, e quanto se gastou comprimindo os que saíram, em segundos.
+    capturados: u64,
+    comprimidos: u64,
+    comprimindo: f64,
     travadas: u32,
     bytes: u64,
     pacotes: u64,
@@ -101,6 +105,8 @@ fn ler(tudo: &[RtcStats]) -> Andamento {
                 if s.stream.kind == "video" && a.imagem.is_none_or(|i| tamanho > i) {
                     a.imagem = Some(tamanho);
                     a.quadros = o.frames_sent.into();
+                    a.comprimidos = o.frames_encoded.into();
+                    a.comprimindo = o.total_encode_time;
                     a.codificador.clone_from(&o.encoder_implementation);
                     a.segura = match o.quality_limitation_reason {
                         QualityLimitationReason::Cpu => Some("pelo processador"),
@@ -114,6 +120,9 @@ fn ler(tudo: &[RtcStats]) -> Andamento {
             RtcStats::MediaSource(m) if m.source.kind == "audio" => {
                 a.energia = m.audio.total_audio_energy;
                 a.duracao = m.audio.total_samples_duration;
+            }
+            RtcStats::MediaSource(m) if m.source.kind == "video" => {
+                a.capturados = m.video.frames.into();
             }
             RtcStats::InboundRtp(r) => {
                 let i = &r.inbound;
@@ -148,6 +157,16 @@ impl Andamento {
         if let Some((largura, altura)) = self.imagem {
             let quadros = self.quadros.saturating_sub(antes.quadros) as f64 / segundos;
             partes.push(format!("{largura}x{altura} a {quadros:.0} quadros"));
+        }
+        let capturados = self.capturados.saturating_sub(antes.capturados);
+        if capturados > 0 {
+            let passo = capturados as f64 / segundos;
+            partes.push(format!("capturados {passo:.0}"));
+        }
+        let comprimidos = self.comprimidos.saturating_sub(antes.comprimidos);
+        if comprimidos > 0 {
+            let gasto = (self.comprimindo - antes.comprimindo) / comprimidos as f64;
+            partes.push(format!("{:.0} ms para comprimir cada um", gasto * 1_000.));
         }
         let bits = self.bytes.saturating_sub(antes.bytes) as f64 * 8. / segundos;
         partes.push(format!("{:.0} kb/s", bits / 1_000.));
@@ -286,12 +305,18 @@ mod testes {
         tela.outbound.frame_width = 1920;
         tela.outbound.frame_height = 1080;
         tela.outbound.frames_sent = 580;
+        tela.outbound.frames_encoded = 580;
+        tela.outbound.total_encode_time = 8.7;
         tela.outbound.encoder_implementation = "OpenH264".into();
         tela.outbound.quality_limitation_reason = QualityLimitationReason::Cpu;
-        let lida = ler(&[RtcStats::OutboundRtp(tela)]);
+        let mut fonte = MediaSourceStats::default();
+        fonte.source.kind = "video".into();
+        fonte.video.frames = 600;
+        let lida = ler(&[RtcStats::OutboundRtp(tela), RtcStats::MediaSource(fonte)]);
         assert_eq!(
             lida.desde(&Andamento::default(), Duration::from_secs(10)),
-            "1920x1080 a 58 quadros, 6000 kb/s, perda 0,0%, segurada pelo processador, por OpenH264"
+            "1920x1080 a 58 quadros, capturados 60, 15 ms para comprimir cada um, 6000 kb/s, \
+             perda 0,0%, segurada pelo processador, por OpenH264"
         );
     }
 
