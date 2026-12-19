@@ -1,31 +1,175 @@
-//! A janela do esqueleto: a faixa do alto e a marca no meio.
+//! A janela: a faixa do alto e, embaixo dela, a tela da vez.
 
-use gpui::{
-    Context, FontWeight, Image, ImageFormat, IntoElement, Render, Window, WindowControlArea, div,
-    img, prelude::*, px, rgb,
+use crate::{
+    casa::{Casa, Saiu},
+    entrar::{Entrou, TelaDeEntrar},
+    pecas::{Tom, botao, recado},
 };
-use nucleo::tema;
+use call::{Aparelhos, Call};
+use gpui::{
+    AnyView, Context, Entity, FontWeight, Image, ImageFormat, IntoElement, KeyBinding, Render,
+    Subscription, Task, Window, WindowControlArea, actions, div, img, prelude::*, px, rgb,
+};
+use nucleo::{protocolo::Sessao, tema};
+use servidor::Servidor;
 use std::sync::Arc;
 
 /// A altura da faixa da Saga, para quem vier dela não estranhar.
 const FAIXA: f32 = 34.;
 
+actions!(janela, [Adiante, Atras]);
+
+pub fn teclas() -> [KeyBinding; 2] {
+    [
+        KeyBinding::new("tab", Adiante, None),
+        KeyBinding::new("shift-tab", Atras, None),
+    ]
+}
+
+enum Tela {
+    /// Conferindo a sessão guardada. Com erro, foi a rede que não deixou.
+    Abrindo {
+        erro: Option<String>,
+    },
+    Entrar(Entity<TelaDeEntrar>),
+    Casa(Entity<Casa>),
+}
+
 pub struct Janela {
     logo: Arc<Image>,
+    endereco: String,
+    tela: Tela,
+    _ouve: Option<Subscription>,
+    _tarefa: Option<Task<()>>,
 }
 
 impl Janela {
-    pub fn nova() -> Self {
+    fn vazia() -> Self {
         let logo = include_bytes!("../recursos/logo-256.png").to_vec();
         Self {
             logo: Arc::new(Image::from_bytes(ImageFormat::Png, logo)),
+            endereco: endereco(),
+            tela: Tela::Abrindo { erro: None },
+            _ouve: None,
+            _tarefa: None,
         }
     }
 
-    /// Se o que a janela mostra já foi carregado.
-    #[cfg(feature = "foto")]
-    pub fn pronta(&self, window: &mut Window, cx: &mut gpui::App) -> bool {
-        self.logo.clone().get_render_image(window, cx).is_some()
+    pub fn nova(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut janela = Self::vazia();
+        janela.abrir(window, cx);
+        // A despedida da call não cabe no prazo que o GPUI dá para encerrar: acontece aqui.
+        cx.on_app_quit(|this, cx| {
+            if let Tela::Casa(casa) = &this.tela {
+                casa.update(cx, |casa, _| casa.encerrar());
+            }
+            async {}
+        })
+        .detach();
+        janela
+    }
+
+    /// Onde a sessão fica no cofre do sistema. Um servidor de teste tem a sua.
+    fn cofre(&self) -> String {
+        format!("SAGA FORCE {}", self.endereco)
+    }
+
+    /// Com uma sessão guardada, entra direto; sem ela, pede a conta.
+    fn abrir(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.tela = Tela::Abrindo { erro: None };
+        let guardada = cx.read_credentials(&self.cofre());
+        let servidor = Servidor::novo(&self.endereco);
+        self._tarefa = Some(cx.spawn_in(window, async move |this, cx| {
+            let token = guardada.await.ok().flatten();
+            let token = token.and_then(|(_, t)| String::from_utf8(t).ok());
+            let Some(token) = token else {
+                let _ = this.update_in(cx, |this, window, cx| this.pedir_conta(None, window, cx));
+                return;
+            };
+            let servidor = servidor.com_sessao(&token);
+            let pergunta = servidor.clone();
+            let resposta = cx.background_spawn(async move { pergunta.eu() }).await;
+            let _ = this.update_in(cx, |this, window, cx| match resposta {
+                Ok(sessao) => this.mostrar_a_casa(servidor, sessao, window, cx),
+                Err(erro) if erro.sessao_caiu() => {
+                    this.esquecer(cx);
+                    this.pedir_conta(Some(erro.texto), window, cx);
+                }
+                // Sem rede a sessão continua boa: pedir a senha de novo seria à toa.
+                Err(erro) => {
+                    this.tela = Tela::Abrindo {
+                        erro: Some(erro.texto),
+                    };
+                    cx.notify();
+                }
+            });
+        }));
+        cx.notify();
+    }
+
+    fn pedir_conta(&mut self, erro: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        let servidor = Servidor::novo(&self.endereco);
+        let logo = self.logo.clone();
+        let tela = cx.new(|cx| TelaDeEntrar::nova(logo, servidor, erro, window, cx));
+        self._ouve =
+            Some(
+                cx.subscribe_in(&tela, window, |this, _, entrou: &Entrou, window, cx| {
+                    if let Some(token) = &entrou.sessao.token {
+                        let nome = &entrou.sessao.eu.nome;
+                        let guarda = cx.write_credentials(&this.cofre(), nome, token.as_bytes());
+                        // Sem cofre, a pessoa só terá de entrar de novo da próxima vez.
+                        cx.background_spawn(async move { drop(guarda.await) })
+                            .detach();
+                    }
+                    this.mostrar_a_casa(entrou.servidor.clone(), entrou.sessao.clone(), window, cx);
+                }),
+            );
+        self.tela = Tela::Entrar(tela);
+        cx.notify();
+    }
+
+    fn mostrar_a_casa(
+        &mut self,
+        servidor: Servidor,
+        sessao: Sessao,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let call = match Call::nova(Aparelhos::DoComputador) {
+            Ok(call) => call,
+            Err(erro) => {
+                self.tela = Tela::Abrindo {
+                    erro: Some(format!("Não consegui preparar a call: {erro}")),
+                };
+                cx.notify();
+                return;
+            }
+        };
+        let despedida = servidor.clone();
+        let casa = cx.new(|cx| Casa::nova(servidor, sessao, call, window, cx));
+        self._ouve = Some(
+            cx.subscribe_in(&casa, window, move |this, _, saiu, window, cx| {
+                this.esquecer(cx);
+                let erro = match saiu {
+                    Saiu::PorVontade => {
+                        let servidor = despedida.clone();
+                        cx.background_spawn(async move { drop(servidor.sair()) })
+                            .detach();
+                        None
+                    }
+                    Saiu::SessaoCaiu(erro) => Some(erro.clone()),
+                };
+                this.pedir_conta(erro, window, cx);
+            }),
+        );
+        self.tela = Tela::Casa(casa);
+        cx.notify();
+    }
+
+    fn esquecer(&self, cx: &Context<Self>) {
+        let apaga = cx.delete_credentials(&self.cofre());
+        cx.background_spawn(async move { drop(apaga.await) })
+            .detach();
     }
 
     fn faixa(&self, window: &Window) -> impl IntoElement {
@@ -52,8 +196,12 @@ impl Janela {
                             .child("SAGA FORCE"),
                     ),
             )
-            .child(botao("minimizar", "\u{e921}", WindowControlArea::Min))
-            .child(botao(
+            .child(botao_da_janela(
+                "minimizar",
+                "\u{e921}",
+                WindowControlArea::Min,
+            ))
+            .child(botao_da_janela(
                 "maximizar",
                 if window.is_maximized() {
                     "\u{e923}"
@@ -62,12 +210,54 @@ impl Janela {
                 },
                 WindowControlArea::Max,
             ))
-            .child(botao("fechar", "\u{e8bb}", WindowControlArea::Close))
+            .child(botao_da_janela(
+                "fechar",
+                "\u{e8bb}",
+                WindowControlArea::Close,
+            ))
+    }
+
+    fn abrindo(&self, erro: Option<&String>, cx: &Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_1()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(18.))
+            .child(img(self.logo.clone()).size(px(96.)))
+            .map(|d| match erro {
+                None => d.child(
+                    div()
+                        .text_size(px(15.))
+                        .text_color(rgb(tema::TEXTO_APAGADO))
+                        .child("Abrindo…"),
+                ),
+                Some(erro) => d.child(recado(erro.clone())).child(
+                    botao("tentar", Tom::Principal, None, "Tentar de novo")
+                        .on_click(cx.listener(|this, _, window, cx| this.abrir(window, cx))),
+                ),
+            })
     }
 }
 
+/// Um servidor de teste só se escolhe numa versão de desenvolvimento: na que se instala, uma
+/// variável perdida no computador mandaria a senha de alguém para outro lugar.
+fn endereco() -> String {
+    let outro = if cfg!(debug_assertions) {
+        std::env::var("SAGA_SERVIDOR").ok()
+    } else {
+        None
+    };
+    outro.unwrap_or_else(|| servidor::PRODUCAO.into())
+}
+
 /// Um botão da janela. Quem minimiza, maximiza e fecha é o Windows, pela área declarada.
-fn botao(id: &'static str, icone: &'static str, area: WindowControlArea) -> impl IntoElement {
+fn botao_da_janela(
+    id: &'static str,
+    icone: &'static str,
+    area: WindowControlArea,
+) -> impl IntoElement {
     let fecha = matches!(area, WindowControlArea::Close);
     div()
         .id(id)
@@ -88,7 +278,7 @@ fn botao(id: &'static str, icone: &'static str, area: WindowControlArea) -> impl
 }
 
 impl Render for Janela {
-    fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .flex_col()
@@ -96,42 +286,49 @@ impl Render for Janela {
             .font_family("Figtree")
             .bg(rgb(tema::FUNDO))
             .text_color(rgb(tema::TEXTO))
+            .on_action(|_: &Adiante, window, cx| window.focus_next(cx))
+            .on_action(|_: &Atras, window, cx| window.focus_prev(cx))
             .when(cfg!(windows), |d| d.child(self.faixa(window)))
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .child(img(self.logo.clone()).size(px(112.)))
-                    .child(
-                        div()
-                            .mt(px(18.))
-                            .text_size(px(30.))
-                            .font_weight(FontWeight::EXTRA_BOLD)
-                            .text_color(rgb(tema::TEXTO_FORTE))
-                            .child("SAGA FORCE"),
-                    )
-                    .child(
-                        div()
-                            .mt(px(10.))
-                            .w(px(96.))
-                            .h(px(3.))
-                            .rounded_full()
-                            .bg(rgb(tema::ACENTO)),
-                    )
-                    .child(
-                        div()
-                            .mt(px(14.))
-                            .text_size(px(15.))
-                            .text_color(rgb(tema::TEXTO_APAGADO))
-                            .child(concat!(
-                                "Versão ",
-                                env!("CARGO_PKG_VERSION"),
-                                " · ainda sem call"
-                            )),
-                    ),
-            )
+            .map(|d| {
+                let tela: AnyView = match &self.tela {
+                    Tela::Abrindo { erro } => return d.child(self.abrindo(erro.as_ref(), cx)),
+                    Tela::Entrar(tela) => tela.clone().into(),
+                    Tela::Casa(casa) => casa.clone().into(),
+                };
+                d.child(div().flex().flex_1().min_h_0().child(tela))
+            })
+    }
+}
+
+#[cfg(feature = "foto")]
+impl Janela {
+    /// A janela com uma tela inventada, sem rede nem cofre.
+    pub fn de_mentira(qual: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut janela = Self::vazia();
+        match qual {
+            "abrindo" => {}
+            "sem-rede" => {
+                janela.tela = Tela::Abrindo {
+                    erro: Some("Não consegui falar com o servidor. Confira sua internet.".into()),
+                };
+            }
+            "entrar" => janela.pedir_conta(None, window, cx),
+            "entrar-erro" => {
+                janela.pedir_conta(Some("Apelido ou senha incorretos.".into()), window, cx);
+                if let Tela::Entrar(tela) = &janela.tela {
+                    tela.update(cx, |t, cx| t.preencher("um apelido", "segredo", cx));
+                }
+            }
+            outra => {
+                let casa = cx.new(|cx| Casa::de_mentira(outra, window, cx));
+                janela.tela = Tela::Casa(casa);
+            }
+        }
+        janela
+    }
+
+    /// Se o que a janela mostra já foi carregado.
+    pub fn pronta(&self, window: &mut Window, cx: &mut gpui::App) -> bool {
+        self.logo.clone().get_render_image(window, cx).is_some()
     }
 }

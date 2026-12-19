@@ -11,6 +11,12 @@ pub type Cor = u32;
 pub const FUNDO: Cor = 0x110d0d;
 pub const CAIXA: Cor = 0x1b1516;
 pub const REALCE: Cor = 0x2c2526;
+/// A coluna das salas.
+pub const LATERAL: Cor = 0x161112;
+/// Borda de campo e círculo sem foto.
+pub const BORDA: Cor = 0x3a3031;
+/// O anel do foco, neutro de propósito.
+pub const FOCO: Cor = 0xc9bcbb;
 
 pub const TEXTO_FORTE: Cor = 0xfbf6f5;
 pub const TEXTO: Cor = 0xe6dbda;
@@ -63,7 +69,7 @@ mod testes {
 
     #[test]
     fn todo_texto_se_le_em_toda_superficie() {
-        for superficie in [FUNDO, CAIXA, REALCE] {
+        for superficie in [FUNDO, LATERAL, CAIXA, REALCE] {
             for texto in [TEXTO_FORTE, TEXTO, TEXTO_APAGADO, ACENTO_TEXTO] {
                 let c = contraste(texto, superficie);
                 assert!(c >= LEGIVEL, "{texto:06x} sobre {superficie:06x}: {c:.2}");

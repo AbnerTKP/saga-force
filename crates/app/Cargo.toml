@@ -8,12 +8,16 @@ build = "build.rs"
 
 [features]
 # Desenha a janela escondida e grava um PNG, para conferir a tela sem abrir nada:
-#   cargo run --features foto -- --foto fotos/janela.png
+#   cargo run --features foto -- --foto fotos/janela.png --tela call
 foto = ["gpui/test-support", "gpui_platform/test-support"]
 
 [dependencies]
+call = { path = "../call" }
 gpui = "0.3"
+image = { version = "0.25", default-features = false }
 nucleo = { path = "../nucleo" }
+servidor = { path = "../servidor" }
+unicode-segmentation = "1"
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 gpui_platform = "0.3"

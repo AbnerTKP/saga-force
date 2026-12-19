@@ -1,7 +1,14 @@
 // Sem isto, o .exe de quem instala abre uma janela preta de console atrás do app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod campo;
+mod casa;
+mod entrar;
+mod escolha;
+mod icones;
 mod janela;
+mod palco;
+mod pecas;
 
 use gpui::{
     App, Bounds, Pixels, Size, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,
@@ -21,15 +28,18 @@ const TAMANHO: Size<Pixels> = size(px(1080.), px(700.));
 
 fn main() {
     #[cfg(feature = "foto")]
-    let foto = caminho_da_foto();
+    let foto = argumento("--foto").map(std::path::PathBuf::from);
     #[cfg(not(feature = "foto"))]
     let foto: Option<std::path::PathBuf> = None;
     let visivel = foto.is_none();
 
-    gpui_platform::application().run(move |cx: &mut App| {
+    let app = gpui_platform::application().with_assets(icones::Icones);
+    app.run(move |cx: &mut App| {
         cx.text_system()
             .add_fonts(FONTES.map(Cow::Borrowed).to_vec())
             .expect("as fontes vêm dentro do programa");
+        cx.bind_keys(campo::teclas());
+        cx.bind_keys(janela::teclas());
 
         let limites = Bounds::centered(None, TAMANHO, cx);
         let abrindo = cx.open_window(
@@ -46,7 +56,13 @@ fn main() {
                 focus: visivel,
                 ..Default::default()
             },
-            |_, cx| cx.new(|_| Janela::nova()),
+            |window, cx| {
+                #[cfg(feature = "foto")]
+                if let Some(qual) = argumento("--tela") {
+                    return cx.new(|cx| Janela::de_mentira(&qual.to_string_lossy(), window, cx));
+                }
+                cx.new(|cx| Janela::nova(window, cx))
+            },
         );
 
         cx.spawn(async move |cx| {
@@ -84,10 +100,10 @@ fn main() {
 }
 
 #[cfg(feature = "foto")]
-fn caminho_da_foto() -> Option<std::path::PathBuf> {
-    let mut args = std::env::args_os().skip_while(|a| a != "--foto");
+fn argumento(nome: &str) -> Option<std::ffi::OsString> {
+    let mut args = std::env::args_os().skip_while(|a| a != nome);
     args.next()?;
-    args.next().map(Into::into)
+    args.next()
 }
 
 /// Escondida, a janela nasce do tamanho que o Windows quiser, e a logo só fica pronta depois do
