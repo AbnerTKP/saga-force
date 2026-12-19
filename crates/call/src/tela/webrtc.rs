@@ -1,6 +1,7 @@
 //! O capturador do próprio WebRTC, que serve ao Windows e ao Linux.
 
 use super::{Fonte, Miniatura, TipoDeFonte, converter, encolher, mandar};
+use crate::diario;
 use livekit::webrtc::{
     desktop_capturer::{
         CaptureError, DesktopCaptureSourceType, DesktopCapturer, DesktopCapturerOptions,
@@ -106,11 +107,11 @@ pub(super) fn rodar(
     parar: &Arc<AtomicBool>,
 ) {
     let Some(mut c) = capturador(fonte.tipo) else {
-        return;
+        return diario::anotar("a captura da tela não abriu");
     };
     let mut fontes = c.get_source_list().into_iter();
     let Some(escolhida) = fontes.find(|f| o_sistema_pergunta() || f.id() == fonte.id) else {
-        return;
+        return diario::anotar("a tela ou a janela escolhida não está mais lá");
     };
 
     let acabou = parar.clone();
@@ -125,7 +126,10 @@ pub(super) fn rodar(
         }
         // Um quadro perdido (a tela de bloqueio, a troca de resolução): o próximo vem.
         Err(CaptureError::Temporary) => {}
-        Err(CaptureError::Permanent) => acabou.store(true, Ordering::Relaxed),
+        Err(CaptureError::Permanent) => {
+            diario::anotar("o sistema encerrou a captura da tela");
+            acabou.store(true, Ordering::Relaxed);
+        }
     });
 
     let passo = Duration::from_secs(1) / qualidade.quadros();

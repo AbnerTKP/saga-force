@@ -879,6 +879,7 @@ dependencies = [
  "dispatch2",
  "futures-util",
  "livekit",
+ "log",
  "nokhwa",
  "nucleo",
  "objc2 0.6.5",

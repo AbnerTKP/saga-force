@@ -1,7 +1,7 @@
 //! O microfone: do aparelho até a call, passando pelo cancelamento de eco, pelo filtro de voz e
 //! pelo corte. Mora numa thread só dele, porque cada bloco tem dez milissegundos para ficar pronto.
 
-use crate::camera::Destino;
+use crate::{camera::Destino, diario};
 use livekit::webrtc::{
     audio_frame::AudioFrame, audio_source::native::NativeAudioSource,
     native::apm::AudioProcessingModule,
@@ -221,6 +221,11 @@ impl Voz {
         );
         match abriu {
             Ok(captura) => {
+                let qual = match self.ajustes.aparelho {
+                    Some(_) => "o escolhido",
+                    None => "o do sistema",
+                };
+                diario::anotar(format!("microfone aberto: {qual}"));
                 self.captura = Some(captura);
                 self.tentativas = 0;
                 let retorno = self.eu.clone();
@@ -234,6 +239,9 @@ impl Voz {
     }
 
     fn falhou(&mut self, erro: String) {
+        if self.tentativas == 0 {
+            diario::anotar(format!("microfone: {erro}"));
+        }
         let espera = DE_NOVO[self.tentativas.min(DE_NOVO.len() - 1)];
         // Um fone que pisca volta antes disto, e ninguém precisa saber.
         if self.tentativas == DE_NOVO.len() - 1 || self.geracao == 1 {

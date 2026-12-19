@@ -2,7 +2,10 @@
 //! cima do nosso, e até alguém escolher nele a live fica preta.
 
 use super::{Fonte, MINIATURA, Miniatura, TipoDeFonte, converter, encolher, mandar};
-use crate::mac::{Fluxo, conteudo};
+use crate::{
+    diario,
+    mac::{Fluxo, conteudo},
+};
 use livekit::webrtc::video_source::native::NativeVideoSource;
 use nucleo::qualidade::{Qualidade, caber};
 use objc2::{AnyThread, rc::autoreleasepool};
@@ -185,8 +188,9 @@ pub(super) fn rodar(
     };
     let acabou = parar.clone();
     let gravado = autoreleasepool(|_| gravar(fonte, teto, qualidade.quadros(), acabou, ouvir));
-    let Ok(_fluxo) = gravado else {
-        return;
+    let _fluxo = match gravado {
+        Ok(fluxo) => fluxo,
+        Err(erro) => return diario::anotar(format!("a captura da tela não abriu: {erro}")),
     };
     let comeco = Instant::now();
     let mut ultimo = None;

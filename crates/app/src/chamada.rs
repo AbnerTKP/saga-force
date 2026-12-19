@@ -3,6 +3,7 @@
 use crate::{
     ajustes::Ajustes,
     palco::Palco,
+    registro::anotar,
     sistema,
     sons::{Aviso, Sons},
 };
@@ -297,8 +298,14 @@ impl Chamada {
                 match resposta {
                     Ok(cracha) => this.call.entrar(&cracha.url, &cracha.token),
                     // Um "não pode" continua sendo "não pode".
-                    Err(erro) if this.voltando.is_some() && erro.passa() => this.voltar(cx),
+                    Err(erro) if this.voltando.is_some() && erro.passa() => {
+                        if this.voltando.is_some_and(|v| (v + 1).is_power_of_two()) {
+                            anotar("call", &format!("sem crachá para voltar: {}", erro.texto));
+                        }
+                        this.voltar(cx);
+                    }
                     Err(erro) => {
+                        anotar("call", &format!("sem crachá para entrar: {}", erro.texto));
                         this.voltando = None;
                         // Recusado numa sala, continuo na outra em que já estava.
                         this.sala = antes.filter(|_| this.estado.situacao != Situacao::Fora);

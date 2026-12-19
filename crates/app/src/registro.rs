@@ -35,8 +35,8 @@ pub fn ligar() {
     anotar("abriu", crate::VERSAO);
 }
 
-/// O que o desenho da tela diz da placa de vídeo. Sem isto, uma janela preta no computador de alguém não
-/// contaria por quê.
+/// O que o desenho da tela diz da placa de vídeo, e a call do que se passou nela. Sem isto, uma janela
+/// preta ou uma voz que não chega no computador de alguém não contaria por quê.
 struct DoDesenho {
     quantos: AtomicU32,
 }
@@ -54,18 +54,43 @@ impl log::Log for DoDesenho {
         let de = o_que.target();
         let desenho = ["gpui", "wgpu", "naga"].iter().any(|d| de.starts_with(d));
         let escolha_da_placa = de.ends_with("::wgpu_context");
-        desenho && (o_que.level() <= log::Level::Warn || escolha_da_placa)
+        da_call(o_que) || desenho && (o_que.level() <= log::Level::Warn || escolha_da_placa)
     }
 
     fn log(&self, o_que: &log::Record) {
+        // A call já escolhe o que anota: quem se repete é o desenho.
         if self.enabled(o_que.metadata())
-            && self.quantos.fetch_add(1, Ordering::Relaxed) < DO_DESENHO_POR_VEZ
+            && (da_call(o_que.metadata())
+                || self.quantos.fetch_add(1, Ordering::Relaxed) < DO_DESENHO_POR_VEZ)
         {
             anotar(o_que.target(), &o_que.args().to_string());
         }
     }
 
     fn flush(&self) {}
+}
+
+/// O diário da nossa call. O do LiveKit tem outro nome, e não entra.
+fn da_call(o_que: &log::Metadata) -> bool {
+    o_que.target() == "call"
+}
+
+/// O erro de uma conexão pode trazer o endereço inteiro, e nele o crachá de quem entrava.
+fn sem_cracha(texto: &str) -> String {
+    let mut limpo = String::new();
+    let mut resto = texto;
+    loop {
+        let depois_de = resto.find("token=").map(|i| i + "token=".len());
+        let Some(i) = resto.find("eyJ").into_iter().chain(depois_de).min() else {
+            break;
+        };
+        let dele = |c: char| c.is_ascii_alphanumeric() || "._-%".contains(c);
+        let fim = resto[i..].find(|c| !dele(c)).map_or(resto.len(), |n| i + n);
+        limpo.push_str(&resto[..i]);
+        limpo.push_str("[crachá]");
+        resto = &resto[fim..];
+    }
+    limpo + resto
 }
 
 /// Nunca com senha nem sessão: quem chama só passa o texto do erro.
@@ -76,7 +101,10 @@ pub fn anotar(onde: &str, texto: &str) {
     }
     let agora = nucleo::tempo::agora();
     let (data, hora) = (nucleo::tempo::data(agora), nucleo::tempo::hora(agora));
-    let linha = format!("{data} {hora} [{onde}] {}\n", texto.replace('\n', " "));
+    let linha = format!(
+        "{data} {hora} [{onde}] {}\n",
+        sem_cracha(texto).replace('\n', " ")
+    );
     let arquivo = OpenOptions::new().create(true).append(true).open(caminho);
     if let Ok(mut arquivo) = arquivo {
         let _ = arquivo.write_all(linha.as_bytes());
@@ -127,7 +155,22 @@ mod testes {
         assert!(entra("gpui_renderer_wgpu::wgpu_context", log::Level::Info));
         assert!(!entra("gpui::window", log::Level::Info));
         assert!(!entra("livekit::room", log::Level::Error));
+        assert!(entra("call", log::Level::Info));
+        assert!(!entra("call::ator", log::Level::Error));
         assert!(!entra("reqwest::connect", log::Level::Warn));
+    }
+
+    #[test]
+    fn o_cracha_nunca_vai_para_o_registro() {
+        let erro = "ws://a/rtc?access_token=eyJhbGci.eyJzdWIi.x-Y_z&sdk=rust: recusou";
+        let limpo = "ws://a/rtc?access_token=[crachá]&sdk=rust: recusou";
+        assert_eq!(sem_cracha(erro), limpo);
+        assert_eq!(sem_cracha("Bearer eyJa.b.c"), "Bearer [crachá]");
+        assert_eq!(
+            sem_cracha("token=&x token=ab"),
+            "token=[crachá]&x token=[crachá]"
+        );
+        assert_eq!(sem_cracha("não há conexão"), "não há conexão");
     }
 
     #[test]

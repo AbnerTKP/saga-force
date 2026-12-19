@@ -32,7 +32,7 @@ pub(crate) async fn acompanhar(
     }
 }
 
-fn ler(tudo: &[RtcStats]) -> Leitura {
+pub(crate) fn ler(tudo: &[RtcStats]) -> Leitura {
     let em_uso = tudo.iter().find_map(|e| match e {
         RtcStats::Transport(t) if !t.transport.selected_candidate_pair_id.is_empty() => {
             Some(t.transport.selected_candidate_pair_id.as_str())

@@ -68,6 +68,10 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
   960 MB. Por isso o quadro chega do tamanho em que aparece (`Vitrine::cabe_em`): no palco de 792
   pontos, ficou em 252 MB, contra 106 MB com a imagem parada. Medido em 18/12/2026 com a janela
   escondida; em tela cheia volta a ser 1080p.
+- **A call tem um diário** (`call/src/diario.rs`), que vai para o registro de erros com a marca `[call]`:
+  quem entrou e caiu e por quê, o microfone e a saída que não abrem, e como vai cada faixa (tamanho,
+  quadros, banda, perda, se havia som). Até 19/12/2026 não ficava nada, e uma call de teste que desse
+  errado não contaria por quê. Ele nunca leva nome, título de janela nem crachá; identidades, sim (`u5`).
 - **O GPUI guarda para sempre toda imagem que abre, e um GIF inteiro, com todos os quadros.** Por isso as
   imagens passam por `imagens.rs`, que solta a que saiu da tela, e os GIFs por `filmes.rs`, que os abre
   quadro a quadro. O dono viu o FORCE gastar mais memória que a Saga: num passeio por quatro perfis e uma

@@ -4,6 +4,7 @@
 mod ator;
 mod camera;
 mod conexao;
+mod diario;
 #[cfg(target_os = "macos")]
 mod licenca;
 #[cfg(target_os = "macos")]

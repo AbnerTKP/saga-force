@@ -4,12 +4,12 @@
 
 use crate::{
     Aparelhos, Cameras, Comando, Estado, Fonte, Medida, Pessoa, Quadro, Situacao, Vitrine, camera,
-    conexao,
+    conexao, diario,
     microfone::{Microfone, Noticia},
     musica::{Musica, Tocador},
     som_do_pc,
     soundboard::Soundboard,
-    tela,
+    tela::{self, TipoDeFonte},
 };
 use futures_util::StreamExt;
 use livekit::{
@@ -55,6 +55,7 @@ type Entrada = Result<(Room, mpsc::UnboundedReceiver<RoomEvent>), String>;
 struct Transmissao {
     parar: Arc<AtomicBool>,
     faixas: Vec<TrackSid>,
+    diario: Option<Tarefa>,
 }
 
 impl Transmissao {
@@ -81,14 +82,14 @@ impl Drop for Tarefa {
 /// O som de alguém chegando, já na mesa.
 struct Ouvindo {
     fonte: Arc<som::Fonte>,
-    _tarefa: Tarefa,
+    _tarefas: [Tarefa; 2],
 }
 
 /// A câmera de alguém chegando, e o tamanho em que pedi que viesse.
 struct Vendo {
     vitrine: Arc<Vitrine>,
     pedido: (u32, u32),
-    _tarefa: Tarefa,
+    _tarefas: [Tarefa; 2],
 }
 
 struct SalaAberta {
@@ -104,9 +105,9 @@ struct SalaAberta {
     assistindo: Option<String>,
     /// O que os outros já sabem de mim: a quem assisto e se estou sem fone.
     anunciado: Option<(Option<String>, bool)>,
-    video: Option<(TrackSid, Tarefa)>,
+    video: Option<(TrackSid, [Tarefa; 2])>,
     falando: HashSet<String>,
-    conexao: Option<Tarefa>,
+    conexao: Option<[Tarefa; 2]>,
 }
 
 /// Por onde a call conta o que se passa.
@@ -136,6 +137,10 @@ pub(crate) struct Ator {
     aviso: Option<String>,
     caiu: bool,
     tentativas: u32,
+    /// Quantas entradas seguidas não deram certo.
+    falhas: u32,
+    /// Por que o som não sai, da última vez que se olhou.
+    sem_som: Option<String>,
 }
 
 impl Ator {
@@ -171,6 +176,8 @@ impl Ator {
             aviso: None,
             caiu: false,
             tentativas: 0,
+            falhas: 0,
+            sem_som: None,
         }
     }
 
@@ -209,9 +216,14 @@ impl Ator {
                     match entrou.unwrap_or_else(|_| Err("erro interno".into())) {
                         Ok((room, recebidos)) => {
                             eventos = Some(recebidos);
+                            ator.falhas = 0;
                             ator.abrir(room).await;
                         }
                         Err(erro) => {
+                            ator.falhas += 1;
+                            if diario::vale_anotar(ator.falhas) {
+                                diario::anotar(format!("não entrou, vez {}: {erro}", ator.falhas));
+                            }
                             ator.situacao = Situacao::Fora;
                             ator.aviso = Some(format!("Não consegui entrar na call: {erro}"));
                         }
@@ -223,6 +235,7 @@ impl Ator {
                         None => Some(DisconnectReason::UnknownReason),
                     };
                     if let Some(motivo) = acabou {
+                        diario::anotar(format!("a sala acabou: {motivo:?}"));
                         eventos = None;
                         ator.fechar().await;
                         ator.caiu = ninguem_pediu(motivo);
@@ -230,7 +243,10 @@ impl Ator {
                     }
                 },
                 Some(noticia) = ator.noticias.recv() => ator.saber(noticia).await,
-                _ = relogio.tick(), if ator.sala.is_some() => ator.conferir_transmissoes().await,
+                _ = relogio.tick(), if ator.sala.is_some() => {
+                    ator.conferir_saida();
+                    ator.conferir_transmissoes().await;
+                }
             }
             ator.acertar();
             ator.contar();
@@ -286,8 +302,9 @@ impl Ator {
         match sala.publicar_voz(voz, self.microfone && !self.surdo).await {
             Ok(faixa) => {
                 let eu = sala.room.local_participant();
+                let diario = anotar_faixa("minha voz".into(), LocalTrack::Audio(faixa.clone()));
                 let acompanha = conexao::acompanhar(faixa, eu, self.le.clone());
-                sala.conexao = Some(Tarefa(tokio::spawn(acompanha)));
+                sala.conexao = Some([Tarefa(tokio::spawn(acompanha)), diario]);
             }
             Err(erro) => {
                 self.aviso = Some(format!("Você está na call, mas sem microfone: {erro}"));
@@ -348,7 +365,10 @@ impl Ator {
                     Err(erro) => Err(erro),
                 };
                 match publicou {
-                    Ok(sid) => minha.faixas.push(sid),
+                    Ok((sid, diario)) => {
+                        minha.faixas.push(sid);
+                        minha.diario = Some(diario);
+                    }
                     Err(erro) => {
                         sala.camera = None;
                         self.aviso = Some(format!("Não consegui abrir a câmera: {erro}"));
@@ -372,6 +392,18 @@ impl Ator {
             }
         }
         sala.musica.as_mut()
+    }
+
+    /// Sem onde tocar, a call fica muda, e quem está nela acha que os outros é que não falam.
+    fn conferir_saida(&mut self) {
+        let erro = self.saida.erro();
+        if erro != self.sem_som {
+            match &erro {
+                Some(erro) => diario::anotar(format!("o som não sai: {erro}")),
+                None => diario::anotar("o som voltou a sair"),
+            }
+            self.sem_som = erro;
+        }
     }
 
     async fn conferir_transmissoes(&mut self) {
@@ -430,6 +462,7 @@ impl Ator {
                 sala.camera = Some(Transmissao {
                     parar: parar.clone(),
                     faixas: Vec::new(),
+                    diario: None,
                 });
                 camera::capturar(qual, espelho, parar, self.conta.clone());
             }
@@ -615,7 +648,15 @@ impl Ator {
                         let volume = volume(som, dono);
                         sala.ouvindo
                             .entry(sid.clone())
-                            .or_insert_with(|| ouvir_faixa(chega, self.saida.fonte(volume)))
+                            .or_insert_with(|| {
+                                let o_que = match som {
+                                    Som::Microfone => format!("a voz de {dono}"),
+                                    Som::Tela => format!("o som da live de {dono}"),
+                                    Som::Musica => "a música".into(),
+                                    Som::Soundboard => format!("um som de {dono}"),
+                                };
+                                ouvir_faixa(chega, self.saida.fonte(volume), o_que)
+                            })
                             .fonte
                             .volume(volume);
                         ouvindo.insert(sid);
@@ -624,7 +665,7 @@ impl Ator {
                         let vendo_esta = sala.cameras.entry(sid.clone()).or_insert_with(|| Vendo {
                             vitrine: vitrine.clone(),
                             pedido: (0, 0),
-                            _tarefa: Tarefa(tokio::spawn(mostrar(chega, vitrine))),
+                            _tarefas: ver_faixa(chega, vitrine, format!("a câmera de {dono}")),
                         });
                         // Com camadas, o LiveKit manda a menor que enche este espaço.
                         let espaco = vendo_esta.vitrine.espaco();
@@ -666,8 +707,8 @@ impl Ator {
                 self.vitrine.esvaziar();
             }
             if let Some((sid, video)) = no_palco {
-                let tarefa = Tarefa(tokio::spawn(mostrar(video, self.vitrine.clone())));
-                sala.video = Some((sid, tarefa));
+                let tarefas = ver_faixa(video, self.vitrine.clone(), "a live que vejo".into());
+                sala.video = Some((sid, tarefas));
             }
         }
     }
@@ -742,6 +783,9 @@ impl Ator {
         };
         self.avisa.send_if_modified(|antes| {
             let mudou = *antes != estado;
+            for linha in diario::mudancas(antes, &estado) {
+                diario::anotar(linha);
+            }
             *antes = estado;
             mudou
         });
@@ -801,9 +845,18 @@ impl SalaAberta {
             ..Default::default()
         };
         let publicada = eu
-            .publish_track(LocalTrack::Video(imagem), opcoes)
+            .publish_track(LocalTrack::Video(imagem.clone()), opcoes)
             .await
             .map_err(|e| format!("Não consegui transmitir: {e}"))?;
+        let o_que = match fonte.tipo {
+            TipoDeFonte::Tela => "uma tela",
+            TipoDeFonte::Janela => "uma janela",
+        };
+        let com = if som { "com" } else { "sem" };
+        diario::anotar(format!(
+            "live de {o_que} em {}, {com} som",
+            qualidade.nome()
+        ));
         let mut faixas = vec![publicada.sid()];
         if let Err(erro) = tela::capturar(fonte, qualidade, destino, parar.clone()) {
             let _ = eu.unpublish_track(&faixas[0]).await;
@@ -819,7 +872,12 @@ impl SalaAberta {
                 }
             }
         }
-        self.tela = Some(Transmissao { parar, faixas });
+        let diario = anotar_faixa("a minha live".into(), LocalTrack::Video(imagem));
+        self.tela = Some(Transmissao {
+            parar,
+            faixas,
+            diario: Some(diario),
+        });
         sem_som
     }
 
@@ -899,7 +957,7 @@ async fn tirar_do_ar(room: &Room, o_que: Transmissao) {
 async fn publicar_camera(
     eu: &LocalParticipant,
     video: NativeVideoSource,
-) -> Result<TrackSid, String> {
+) -> Result<(TrackSid, Tarefa), String> {
     let faixa = LocalVideoTrack::create_video_track("camera", RtcVideoSource::Native(video));
     let opcoes = TrackPublishOptions {
         source: TrackSource::Camera,
@@ -911,13 +969,30 @@ async fn publicar_camera(
         simulcast: true,
         ..Default::default()
     };
-    eu.publish_track(LocalTrack::Video(faixa), opcoes)
+    let publicada = eu
+        .publish_track(LocalTrack::Video(faixa.clone()), opcoes)
         .await
-        .map(|p| p.sid())
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    let diario = anotar_faixa("a minha câmera".into(), LocalTrack::Video(faixa));
+    Ok((publicada.sid(), diario))
 }
 
-fn ouvir_faixa(faixa: RemoteAudioTrack, fonte: som::Fonte) -> Ouvindo {
+/// Põe no diário como vai uma faixa, enquanto se tiver a tarefa.
+fn anotar_faixa(o_que: String, faixa: impl Into<Track>) -> Tarefa {
+    let faixa = faixa.into();
+    Tarefa(tokio::spawn(diario::acompanhar(o_que, move || {
+        let faixa = faixa.clone();
+        async move { faixa.get_stats().await }
+    })))
+}
+
+fn ver_faixa(faixa: RemoteVideoTrack, vitrine: Arc<Vitrine>, o_que: String) -> [Tarefa; 2] {
+    let diario = anotar_faixa(o_que, RemoteTrack::Video(faixa.clone()));
+    [Tarefa(tokio::spawn(mostrar(faixa, vitrine))), diario]
+}
+
+fn ouvir_faixa(faixa: RemoteAudioTrack, fonte: som::Fonte, o_que: String) -> Ouvindo {
+    let diario = anotar_faixa(o_que, RemoteTrack::Audio(faixa.clone()));
     let fonte = Arc::new(fonte);
     let entrega = fonte.clone();
     let tarefa = tokio::spawn(async move {
@@ -929,7 +1004,7 @@ fn ouvir_faixa(faixa: RemoteAudioTrack, fonte: som::Fonte) -> Ouvindo {
     });
     Ouvindo {
         fonte,
-        _tarefa: Tarefa(tarefa),
+        _tarefas: [Tarefa(tarefa), diario],
     }
 }
 
