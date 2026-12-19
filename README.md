@@ -27,7 +27,9 @@ cargo run --features foto -- --tela call --foto fotos/call.png
 ```
 
 As telas são `entrar`, `entrar-erro`, `abrindo`, `sem-rede`, `casa`, `call`, `live`, `escolher` e
-`aviso`, com gente inventada e sem rede.
+`aviso`, com gente inventada e sem rede. Com a tela `live`, `--quadros 400` passa uma live de mentira
+em 1080p e diz quanto custou desenhar cada quadro; `--largura 792` muda o tamanho dela, e `--parado`
+repete o mesmo quadro, para saber quanto do número é da própria medição.
 
 Alguns testes só rodam quando se pede, porque precisam de algo do computador:
 

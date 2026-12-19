@@ -51,6 +51,15 @@ ajustes `cantinho.*` que a Saga guardou naquele computador.
   do dia a dia, pede uma mesa de som nossa no lugar da saída do `PlatformAudio`.
 - **No Windows o GPUI não tem superfície de vídeo.** Cada quadro da live vira uma imagem nova, e a
   anterior precisa ser solta com `drop_image`, ou a memória da placa de vídeo cresce sem parar.
+  Mesmo solta, a placa demora a devolvê-la: com quadros de 1080p o programa oscilou entre 330 e
+  960 MB. Por isso o quadro chega do tamanho em que aparece (`Vitrine::cabe_em`): no palco de 792
+  pontos, ficou em 252 MB, contra 106 MB com a imagem parada. Medido em 18/12/2026 com a janela
+  escondida; em tela cheia volta a ser 1080p, e isso se resolve na fase da live inteira.
+- **O endereço da produção é um IP com certificado próprio, e isso pede duas coisas na call.** As
+  autoridades vão dentro do programa (`rustls-tls-webpki-roots`), porque o Windows só baixa uma raiz
+  quando precisa dela. E a biblioteca de criptografia é escolhida em `Call::nova`: as dependências
+  trazem duas, e sem a escolha entrar em qualquer call segura quebra. O teste
+  `o_certificado_da_producao_e_aceito` cobre as duas sem entrar em nada.
 - **O quadro da live fica fora do fluxo** (`absolute`). Dentro dele, a proporção da imagem empurra a
   coluna e os botões para fora da janela.
 
