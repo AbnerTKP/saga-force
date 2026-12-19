@@ -1025,8 +1025,13 @@ impl Voz {
 
     /// Até que altura ela ocupa o canto de baixo à direita, que é o dos recados.
     pub fn canto_ocupado(&self, cx: &App) -> Option<Pixels> {
-        let pouso = self.comum.dados.read(cx).ajustes().pouso_da_live;
-        let no_canto = pouso.de_direita && pouso.de_baixo && self.mao.is_none();
+        let pouso = match &self.mao {
+            // Esticada, ela não sai do canto, e o recado taparia o volume.
+            Some(mao) if mao.quina.is_some() => mao.agora.pousar(self.area),
+            Some(_) => return None,
+            None => self.comum.dados.read(cx).ajustes().pouso_da_live,
+        };
+        let no_canto = pouso.de_direita && pouso.de_baixo;
         no_canto.then(|| px(altura_de(self.caixa(cx).largura) + pouso.dy + 12.))
     }
 
