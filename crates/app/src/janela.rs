@@ -6,6 +6,7 @@ use crate::{
     camadas::Camadas,
     casa::{Casa, Saiu},
     entrar::{Entrou, TelaDeEntrar, do_registro},
+    estreia::{Estreia, Passou},
     falta_email::{FaltaEmail, Resolveu},
     heranca::{self, Heranca},
     icones::{self, icone},
@@ -63,6 +64,8 @@ pub struct Janela {
     logo: Arc<Image>,
     endereco: String,
     tela: Tela,
+    /// Só na primeira vez: cobre a tela até a logo azul virar a vermelha.
+    estreia: Option<Entity<Estreia>>,
     /// O que abre por cima enquanto não se entra. Dentro da conta, a casa tem as suas.
     camadas: Entity<Camadas>,
     /// O que a Saga deixou aqui, até alguém entrar.
@@ -86,6 +89,7 @@ impl Janela {
             logo: Arc::new(Image::from_bytes(ImageFormat::Png, logo)),
             endereco,
             tela: Tela::Abrindo { erro: None },
+            estreia: None,
             camadas: cx.new(|_| Camadas::default()),
             heranca: None,
             aposentou: false,
@@ -101,7 +105,10 @@ impl Janela {
     pub fn nova(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let ensaio = sistema::ensaio().map(|p| p.join("dados"));
         let pasta = ensaio.clone().or_else(ajustes::pasta);
-        let mut janela = Self::vazia(pasta, window, cx);
+        let mut janela = Self::vazia(pasta.clone(), window, cx);
+        if let Some(estreia) = Estreia::da_primeira_vez(pasta.as_deref(), janela.logo.clone()) {
+            janela.estrear(estreia, cx);
+        }
         #[cfg(feature = "foto")]
         if ensaio.is_some() {
             assert_ne!(janela.endereco, servidor::PRODUCAO, "diga o SAGA_SERVIDOR");
@@ -127,6 +134,16 @@ impl Janela {
         })
         .detach();
         janela
+    }
+
+    fn estrear(&mut self, estreia: Estreia, cx: &mut Context<Self>) {
+        let estreia = cx.new(|_| estreia);
+        cx.subscribe(&estreia, |this, _, _: &Passou, cx| {
+            this.estreia = None;
+            cx.notify();
+        })
+        .detach();
+        self.estreia = Some(estreia);
     }
 
     /// A despedida da call não cabe no prazo que o GPUI dá para encerrar: acontece aqui, com ele à espera.
@@ -434,8 +451,9 @@ impl Janela {
 
     fn faixa(&self, window: &Window) -> impl IntoElement + use<> {
         // Relatar precisa de uma conta: fora dela, há o registro de erros.
+        let estreando = self.estreia.is_some();
         let relata = match &self.tela {
-            Tela::Casa(casa) => Some(casa.clone()),
+            Tela::Casa(casa) if !estreando => Some(casa.clone()),
             _ => None,
         };
         div()
@@ -459,6 +477,8 @@ impl Janela {
                             _ => window.start_window_move(),
                         })
                     })
+                    // A logo vermelha aqui contaria o fim da estreia antes da hora.
+                    .when(estreando, |d| d.opacity(0.))
                     .child(img(self.logo.clone()).size(px(18.)))
                     .child(
                         div()
@@ -637,9 +657,14 @@ impl Render for Janela {
                     Tela::Atualizando { demorou } => meio.child(self.atualizando(*demorou, cx)),
                     Tela::Entrar(tela) => meio.child(tela.clone()),
                     Tela::FaltaEmail(tela) => meio.child(tela.clone()),
-                    Tela::Casa(casa) => return d.child(meio.child(casa.clone())),
+                    Tela::Casa(casa) => {
+                        return d.child(meio.child(casa.clone()).children(self.estreia.clone()));
+                    }
                 };
-                d.child(meio.child(self.camadas.clone()))
+                d.child(
+                    meio.child(self.camadas.clone())
+                        .children(self.estreia.clone()),
+                )
             })
     }
 }
@@ -729,6 +754,14 @@ impl Janela {
             }
             outra => {
                 let logo = janela.logo.clone();
+                // "estreia-1500" é a estreia em um segundo e meio, com a casa por baixo.
+                let instante = outra
+                    .strip_prefix("estreia-")
+                    .and_then(|ms| ms.parse().ok());
+                if instante.is_some() {
+                    janela.estrear(Estreia::nova(logo.clone(), instante), cx);
+                }
+                let outra = if instante.is_some() { "casa" } else { outra };
                 let casa = cx.new(|cx| Casa::de_mentira(outra, logo, window, cx));
                 let aviso = janela.atualiza.clone().into();
                 casa.update(cx, |casa, cx| casa.avisar_da_versao(aviso, cx));
