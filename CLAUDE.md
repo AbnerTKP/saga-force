@@ -28,7 +28,9 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
 
 - **Uma call de verdade, com gente dos dois lados.** Nada de som, microfone, câmera ou live foi
   confirmado por uma pessoa, e a regra do dono continua valendo: se a voz não for e voltar sem eco e a
-  live não aparecer em 1080p, o caminho muda antes da troca.
+  live não aparecer em 1080p, o caminho muda antes da troca. Nessa call, olhar também o que só foi conferido
+  no código do SDK (19/12/2026): mutar alguém que está no FORCE, mover alguém de sala, ver a própria live, e
+  parar a live depois de a internet cair e voltar.
 - **O Mac com alguém na frente.** No GitHub, o `.dmg` abre, desenha, a janela anda pela faixa, e a live leva
   a tela a 57 quadros e o som sem o nosso. Lá não há câmera, e nenhuma pessoa o abriu ainda.
 - **O Linux está parado a pedido do dono** (19/12/2026). O AppImage abre e desenha num Fedora, no X11 e no
