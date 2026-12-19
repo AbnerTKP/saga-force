@@ -6648,6 +6648,7 @@ dependencies = [
  "gpui_platform",
  "image",
  "instalador",
+ "log",
  "musica",
  "nucleo",
  "qrcodegen",

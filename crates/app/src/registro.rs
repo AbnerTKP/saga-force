@@ -5,7 +5,10 @@ use std::{
     fs::{File, OpenOptions},
     io::{Read, Seek, SeekFrom, Write},
     path::PathBuf,
-    sync::OnceLock,
+    sync::{
+        OnceLock,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
 /// Passou disto, o arquivo velho sai do caminho e começa outro.
@@ -27,7 +30,42 @@ pub fn ligar() {
         anotar("quebrou", &info.to_string());
         antes(info);
     }));
+    let _ = log::set_logger(&DO_DESENHO);
+    log::set_max_level(log::LevelFilter::Info);
     anotar("abriu", crate::VERSAO);
+}
+
+/// O que o desenho da tela diz da placa de vídeo. Sem isto, uma janela preta no computador de alguém não
+/// contaria por quê.
+struct DoDesenho {
+    quantos: AtomicU32,
+}
+
+static DO_DESENHO: DoDesenho = DoDesenho {
+    quantos: AtomicU32::new(0),
+};
+
+/// Um desenho que falha se queixa a cada quadro.
+const DO_DESENHO_POR_VEZ: u32 = 60;
+
+impl log::Log for DoDesenho {
+    /// Só o desenho: o que a rede e a call dizem pode levar um crachá no meio.
+    fn enabled(&self, o_que: &log::Metadata) -> bool {
+        let de = o_que.target();
+        let desenho = ["gpui", "wgpu", "naga"].iter().any(|d| de.starts_with(d));
+        let escolha_da_placa = de.ends_with("::wgpu_context");
+        desenho && (o_que.level() <= log::Level::Warn || escolha_da_placa)
+    }
+
+    fn log(&self, o_que: &log::Record) {
+        if self.enabled(o_que.metadata())
+            && self.quantos.fetch_add(1, Ordering::Relaxed) < DO_DESENHO_POR_VEZ
+        {
+            anotar(o_que.target(), &o_que.args().to_string());
+        }
+    }
+
+    fn flush(&self) {}
 }
 
 /// Nunca com senha nem sessão: quem chama só passa o texto do erro.
@@ -74,6 +112,23 @@ pub fn caminho() -> Option<&'static PathBuf> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn do_que_os_outros_dizem_so_o_desenho_entra() {
+        use log::Log;
+        let entra = |de, nivel| {
+            let o_que = log::Metadata::builder().target(de).level(nivel).build();
+            DO_DESENHO.enabled(&o_que)
+        };
+        assert!(entra(
+            "gpui_renderer_wgpu::wgpu_renderer",
+            log::Level::Error
+        ));
+        assert!(entra("gpui_renderer_wgpu::wgpu_context", log::Level::Info));
+        assert!(!entra("gpui::window", log::Level::Info));
+        assert!(!entra("livekit::room", log::Level::Error));
+        assert!(!entra("reqwest::connect", log::Level::Warn));
+    }
 
     #[test]
     fn do_registro_grande_fica_o_fim_em_linhas_inteiras() {
