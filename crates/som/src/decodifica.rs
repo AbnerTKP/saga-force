@@ -326,4 +326,32 @@ mod testes {
         }
         assert!(quantos >= 9, "{quantos}");
     }
+
+    /// O que o bot baixa, do começo ao fim. Não toca nada.
+    ///
+    ///     SAGA_MUSICAS=<a pasta> cargo test -p som -- --ignored --nocapture toda_musica
+    #[test]
+    #[ignore = "precisa de músicas baixadas"]
+    fn toda_musica_baixada_vira_som() {
+        let pasta = std::env::var_os("SAGA_MUSICAS").expect("falta SAGA_MUSICAS");
+        for musica in std::fs::read_dir(pasta).unwrap() {
+            let onde = musica.unwrap().path();
+            for de in [0, 90] {
+                let mut leitor = Leitor::novo(std::fs::File::open(&onde).unwrap()).unwrap();
+                leitor.avancar(Duration::from_secs(de)).unwrap();
+                let (mut quantas, mut soma) = (0_usize, 0_f64);
+                while let Some(pedaco) = leitor.proximo().unwrap() {
+                    quantas += pedaco.len();
+                    soma += pedaco.iter().map(|a| f64::from(a * a)).sum::<f64>();
+                }
+                let segundos = quantas as f64 / f64::from(TAXA) / CANAIS as f64;
+                let volume = 10. * (soma / quantas.max(1) as f64).log10();
+                println!(
+                    "{}: de {de} s, {segundos:.1} s a {volume:.1} dB",
+                    onde.display()
+                );
+                assert!(segundos > 60. && volume > -40.);
+            }
+        }
+    }
 }
