@@ -32,7 +32,8 @@ montar() {
   df -h / | tail -1
   falhou "a imagem $1"
 }
-na_tela() { xvfb-run -a -s "-screen 0 1920x1080x24" "$@"; }
+# Sem o `-noreset`, a tela recomeça quando o último programa sai, e o relógio de quem está parado volta a zero.
+na_tela() { xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" "$@"; }
 # O programa de teste, pronto para rodar num contêiner que não tem Rust.
 teste_de() {
   cargo test --locked "$@" --no-run --message-format json 2>/dev/null |
