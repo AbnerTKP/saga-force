@@ -153,7 +153,7 @@ impl Buscador {
         }
     }
 
-    /// Quanto já veio do `yt-dlp`, de 0 a 100, enquanto ele é baixado.
+    /// Quanto já veio do `yt-dlp`, de 0 a 100, até ele ficar pronto.
     pub fn preparando(&self) -> Option<u8> {
         self.0.instalacao.veio()
     }

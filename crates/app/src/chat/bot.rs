@@ -42,7 +42,7 @@ impl Chat {
             } else {
                 format!("Procurando \"{argumento}\"…")
             };
-            self.dizer_so_a_mim(diz, qual, cx)
+            (self.dizer_so_a_mim(diz.clone(), qual, cx), diz)
         });
         let (eu, musica) = (cx.weak_entity(), self.comum.musica.clone());
         let andou = move |texto: Option<String>, cx: &mut App| {
@@ -66,16 +66,18 @@ impl Chat {
                 }
                 let _ = this.update(cx, |this, cx| {
                     let veio = this.comum.musica.read(cx).preparando();
-                    if let (Some(local), Some(veio)) = (procurando, veio) {
-                        let diz = format!(
-                            "Preparando o bot neste computador, só na primeira vez: {veio}%"
-                        );
-                        this.trocar_local(local, diz, cx);
+                    if let Some((local, diz)) = &procurando {
+                        let prepara = |veio| {
+                            format!(
+                                "Preparando o bot neste computador, só na primeira vez: {veio}%"
+                            )
+                        };
+                        this.trocar_local(*local, veio.map_or_else(|| diz.clone(), prepara), cx);
                     }
                 });
             };
             let _ = this.update(cx, |this, cx| {
-                if let Some(procurando) = procurando {
+                if let Some((procurando, _)) = procurando {
                     this.tirar_local(procurando, cx);
                 }
                 match resposta {

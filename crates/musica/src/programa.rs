@@ -59,7 +59,7 @@ pub(crate) struct Instalacao {
     pasta: PathBuf,
     /// Instala um por vez: dois `/tocar` juntos não podem baixar dois.
     vez: Mutex<()>,
-    /// Quanto já veio do programa, em centésimos, enquanto ele é baixado.
+    /// Quanto já veio do programa, em centésimos, até ele ficar pronto.
     veio: Mutex<Option<u8>>,
 }
 
@@ -147,13 +147,17 @@ impl Instalacao {
     }
 
     fn instalar(&self, versao: String) -> Result<Instalado, Erro> {
+        self.vindo(Some(0));
+        let instalado = self.baixar_e_abrir(versao);
+        self.vindo(None);
+        instalado
+    }
+
+    fn baixar_e_abrir(&self, versao: String) -> Result<Instalado, Erro> {
         anotar(&format!("baixando o yt-dlp {versao}"));
         let onde = format!("{ONDE}/download/{versao}");
-        self.vindo(Some(0));
         let conta = |quanto| self.vindo(Some(quanto));
-        let pacote = baixar_contando(&format!("{onde}/{PACOTE}"), Duration::from_secs(300), conta);
-        self.vindo(None);
-        let pacote = pacote?;
+        let pacote = baixar_contando(&format!("{onde}/{PACOTE}"), Duration::from_secs(300), conta)?;
         let somas = baixar(&format!("{onde}/SHA2-256SUMS"), Duration::from_secs(30))?;
         if !confere(&pacote, &String::from_utf8_lossy(&somas), PACOTE) {
             return Err(Erro::Outro(format!(
@@ -448,6 +452,33 @@ mod testes {
         for ruim in ["", "../fora", "a/b", "a\\b", "1..2"] {
             assert!(!versao_valida(ruim), "{ruim}");
         }
+    }
+
+    #[test]
+    fn o_download_conta_quanto_ja_veio() {
+        use std::io::Write;
+        const PEDACO: usize = 100_000;
+        let ouve = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let onde = format!("http://{}/pacote", ouve.local_addr().unwrap());
+        let manda = std::thread::spawn(move || {
+            let (mut quem, _) = ouve.accept().unwrap();
+            let _ = quem.read(&mut [0; 4096]);
+            let inteiro = 4 * PEDACO;
+            write!(quem, "HTTP/1.1 200 OK\r\nContent-Length: {inteiro}\r\n\r\n").unwrap();
+            for _ in 0..4 {
+                quem.write_all(&[7; PEDACO]).unwrap();
+                quem.flush().unwrap();
+                std::thread::sleep(Duration::from_millis(60));
+            }
+        });
+        let visto = Mutex::new(Vec::new());
+        let conta = |q| visto.lock().unwrap().push(q);
+        let tudo = baixar_contando(&onde, Duration::from_secs(10), conta).unwrap();
+        manda.join().unwrap();
+        let visto = visto.into_inner().unwrap();
+        assert_eq!(tudo.len(), 4 * PEDACO);
+        assert!(visto.is_sorted() && visto.last() == Some(&100), "{visto:?}");
+        assert!(visto.iter().any(|q| (1..100).contains(q)), "{visto:?}");
     }
 
     #[test]

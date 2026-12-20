@@ -161,18 +161,20 @@ fn o_youtube_de_verdade() {
 fn a_primeira_musica_de_um_computador() {
     let pasta = std::env::temp_dir().join(format!("saga-musica-primeira-{}", std::process::id()));
     let b = Buscador::em(&pasta);
-    let (olha, quanto) = (b.clone(), std::thread::spawn);
-    let quanto = quanto(move || {
+    let (olha, (acabou, espera)) = (b.clone(), std::sync::mpsc::channel::<()>());
+    let quanto = std::thread::spawn(move || {
         let mut visto = Vec::new();
-        while visto.last() != Some(&100) && visto.len() < 2_000 {
+        let pausa = Duration::from_millis(5);
+        while let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = espera.recv_timeout(pausa) {
             visto.extend(olha.preparando());
             visto.dedup();
-            std::thread::sleep(Duration::from_millis(5));
         }
         visto
     });
     b.deixar_pronto();
+    drop(acabou);
     println!("veio: {:?}", quanto.join().unwrap());
+    assert_eq!(b.preparando(), None);
     for pedido in ["Toto Africa", "Queen Don't Stop Me Now"] {
         let comeco = Instant::now();
         let achada = b.achar(pedido).map_err(|e| b.explicar(&e));
