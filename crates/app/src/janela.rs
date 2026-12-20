@@ -104,7 +104,9 @@ impl Janela {
         let ensaio = sistema::ensaio().map(|p| p.join("dados"));
         let pasta = ensaio.clone().or_else(ajustes::pasta);
         let mut janela = Self::vazia(pasta.clone(), window, cx);
-        if let Some(estreia) = Estreia::da_primeira_vez(pasta.as_deref()) {
+        // Uma cópia de teste não a gasta: ela é de quem instala.
+        let aqui = pasta.as_deref().filter(|_| sistema::instalado());
+        if let Some(estreia) = Estreia::da_primeira_vez(aqui) {
             janela.estrear(estreia, cx);
         }
         #[cfg(feature = "foto")]
