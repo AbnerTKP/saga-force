@@ -1,7 +1,7 @@
 //! O microfone: do aparelho até a call, passando pelo cancelamento de eco, pelo filtro de voz e
 //! pelo corte. Mora numa thread só dele, porque cada bloco tem dez milissegundos para ficar pronto.
 
-use crate::{camera::Destino, diario, fala::Fala};
+use crate::{camera::Destino, diario, eco::Eco, fala::Fala};
 use livekit::webrtc::{
     audio_frame::AudioFrame, audio_source::native::NativeAudioSource,
     native::apm::AudioProcessingModule,
@@ -338,7 +338,12 @@ impl Voz {
 }
 
 struct Tratamento {
-    /// O do WebRTC: tira o eco, nivela o volume e, com a supressão ligada, o chiado.
+    /// O cancelamento de eco, à parte: de fone ele continua aprendendo, mas não mexe na voz.
+    sem_eco: AudioProcessingModule,
+    eco: Eco,
+    /// Quanto da voz vem do cancelamento, de 0 a 1. A passagem de um para o outro leva um bloco.
+    mistura: f32,
+    /// O resto do WebRTC: nivela o volume e, com a supressão ligada, tira o chiado.
     webrtc: AudioProcessingModule,
     filtro: Option<Filtro>,
     portao: Portao,
@@ -351,7 +356,10 @@ impl Tratamento {
     fn novo(ajustes: &AjustesDoMicrofone) -> Self {
         let tira_chiado = ajustes.supressao != Supressao::Desligada;
         Self {
-            webrtc: AudioProcessingModule::new(true, true, true, tira_chiado),
+            sem_eco: AudioProcessingModule::new(true, false, false, false),
+            eco: Eco::default(),
+            mistura: 1.,
+            webrtc: AudioProcessingModule::new(false, true, true, tira_chiado),
             filtro: (ajustes.supressao == Supressao::Forte).then(Filtro::default),
             portao: Portao::novo(ajustes.corte),
             retorno: Vec::new(),
@@ -364,24 +372,46 @@ impl Tratamento {
         let (pedacos, _) = self.retorno.as_chunks::<DOIS_LADOS>();
         let inteiros = pedacos.len() * DOIS_LADOS;
         for pedaco in pedacos {
+            self.eco.tocou(pedaco);
             let mut tocou: Vec<i16> = pedaco.iter().map(|a| em_16_bits(*a)).collect();
             let _ = self
-                .webrtc
+                .sem_eco
                 .process_reverse_stream(&mut tocou, TAXA as i32, CANAIS as i32);
         }
         self.retorno.drain(..inteiros);
 
-        let mut cru: Vec<i16> = voz.iter().map(|a| em_16_bits(*a)).collect();
-        if self.webrtc.process_stream(&mut cru, TAXA as i32, 1).is_ok() {
-            for (para, de) in voz.iter_mut().zip(&cru) {
-                *para = f32::from(*de) / 32_768.;
-            }
+        let havia = self.eco.existe();
+        self.eco.ouviu(voz);
+        let ha = self.eco.existe();
+        if ha != havia {
+            diario::anotar(if ha {
+                "o que toca pode voltar pelo microfone: cancelamento de eco ligado"
+            } else {
+                "o que toca não volta pelo microfone: a voz passa sem o cancelamento de eco"
+            });
         }
+        let mut limpa = *voz;
+        passar_por(&mut self.sem_eco, &mut limpa);
+        let (alvo, passo) = (f32::from(u8::from(ha)), 1. / BLOCO as f32);
+        for (amostra, limpa) in voz.iter_mut().zip(&limpa) {
+            self.mistura += (alvo - self.mistura).clamp(-passo, passo);
+            *amostra += (limpa - *amostra) * self.mistura;
+        }
+        passar_por(&mut self.webrtc, voz);
         if let Some(filtro) = &mut self.filtro {
             filtro.passar(voz);
         }
         self.portao.passar(voz);
         self.blocos = self.blocos.wrapping_add(1);
+    }
+}
+
+fn passar_por(webrtc: &mut AudioProcessingModule, voz: &mut [f32; BLOCO]) {
+    let mut em_16: Vec<i16> = voz.iter().map(|a| em_16_bits(*a)).collect();
+    if webrtc.process_stream(&mut em_16, TAXA as i32, 1).is_ok() {
+        for (para, de) in voz.iter_mut().zip(&em_16) {
+            *para = f32::from(*de) / 32_768.;
+        }
     }
 }
 
@@ -445,6 +475,43 @@ mod testes {
         }
         println!("eco: de {entrou:.1} para {saiu:.1} dB");
         assert!(saiu < entrou - 20., "de {entrou} para {saiu}");
+    }
+
+    /// O cancelamento tomava a minha voz pelo eco da do outro, e engolia metade dela.
+    #[test]
+    fn de_fone_falar_junto_com_o_outro_nao_engole_a_minha_voz() {
+        let ajustes = AjustesDoMicrofone {
+            supressao: Supressao::Desligada,
+            corte: som::PISO,
+            ..Default::default()
+        };
+        // Seis segundos de silêncio, dois só do outro, e então eu, com ele ainda falando ou não.
+        let a_minha_voz = |ele_continua: bool| {
+            let mut tratamento = Tratamento::novo(&ajustes);
+            let (mut minha, mut dele) = (Fala(7, 0.), Fala(91, 0.));
+            let mut saiu = 0.;
+            for n in 0..1_200 {
+                // Mais alta, porque a fala de verdade não tem buracos de um quarto de segundo.
+                let fala = (600..800).contains(&n) || (ele_continua && n >= 800);
+                let tocou = dele.bloco(n).map(|a| if fala { a * 3. } else { 0. });
+                tratamento
+                    .retorno
+                    .extend(tocou.iter().flat_map(|a| [*a, *a]));
+                let mut voz = if n < 800 {
+                    [0.; BLOCO]
+                } else {
+                    minha.bloco(n * 3 / 5)
+                };
+                tratamento.passar(&mut voz);
+                if n >= 900 {
+                    saiu += nivel(&voz) / 300.;
+                }
+            }
+            saiu
+        };
+        let (sozinha, junto) = (a_minha_voz(false), a_minha_voz(true));
+        println!("a minha voz: sozinha {sozinha:.1} dB, junto com a do outro {junto:.1} dB");
+        assert!(junto > sozinha - 1., "de {sozinha} para {junto}");
     }
 
     #[test]
