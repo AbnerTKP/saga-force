@@ -1,10 +1,14 @@
 //! A chama da abertura: uma fagulha acende a ponta da logo azul, o fogo sobe por ela, e a vermelha aparece em
 //! brasa por trás. Depois o FORCE acende, letra por letra.
 //!
-//! É uma simulação, e não um filme: o calor sobe por uma grade, com vento e turbulência, e esfria. O mesmo
-//! instante dá sempre o mesmo desenho, porque a sorte aqui é contada.
+//! É uma simulação (`fogo.rs`), e não um filme.
 
-use crate::imagens::LOGO as VERMELHA;
+use crate::{
+    fogo::{
+        CASA, Fogo, Lenha, acende, brasa, de_0_a_1, em_bytes, em_faixas, mistura, nuvem, ponto, vai,
+    },
+    imagens::LOGO as VERMELHA,
+};
 use image::{GrayImage, RgbaImage, imageops};
 use nucleo::tema;
 use std::sync::LazyLock;
@@ -34,114 +38,9 @@ const TOMA: f32 = 1500.;
 const PEGA_NOME: f32 = 2250.;
 const TOMA_NOME: f32 = 700.;
 
-/// Cada casa da grade do calor tem dois pontos.
-const CASA: f32 = 2.;
-const GL: usize = (LARGURA / CASA) as usize;
-const GA: usize = (ALTURA / CASA) as usize;
-/// Passos da simulação por segundo.
-const PASSOS: f32 = 60.;
-/// A grade do clarão, que é o calor bem borrado.
-const CLARAO: usize = 5;
-const CL: usize = GL / CLARAO + 1;
-const CA: usize = GA / CLARAO + 1;
-
-/// Com o fogo mais longo que isto para trás, o que queimava já se apagou: não é preciso refazer tudo.
-const MEMORIA: u32 = 90;
-
 static FUNDO: LazyLock<[f32; 3]> = LazyLock::new(|| de_0_a_1(tema::FUNDO));
 static CLARO: LazyLock<[f32; 3]> = LazyLock::new(|| de_0_a_1(tema::TEXTO_FORTE));
 static ACENTO: LazyLock<[f32; 3]> = LazyLock::new(|| de_0_a_1(tema::ACENTO));
-
-fn de_0_a_1(cor: u32) -> [f32; 3] {
-    [16, 8, 0].map(|b| (cor >> b & 255) as f32 / 255.)
-}
-
-/// Uma nuvem que se repete a cada 256 casas, de 0 a 1.
-static NUVEM: LazyLock<Vec<f32>> = LazyLock::new(|| {
-    let mut sorte = Sorte(0x9e37_79b9);
-    let mut soma = vec![0f32; 256 * 256];
-    let mut peso = 1.;
-    for lado in [8usize, 16, 32, 64] {
-        let pontos: Vec<f32> = (0..lado * lado).map(|_| sorte.um()).collect();
-        for y in 0..256 {
-            for x in 0..256 {
-                let (fx, fy) = (x as f32 * lado as f32 / 256., y as f32 * lado as f32 / 256.);
-                let (i, j) = (fx as usize, fy as usize);
-                let (u, v) = (macio(fx.fract()), macio(fy.fract()));
-                let p = |a: usize, b: usize| pontos[(b % lado) * lado + a % lado];
-                let cima = mistura(p(i, j), p(i + 1, j), u);
-                let baixo = mistura(p(i, j + 1), p(i + 1, j + 1), u);
-                soma[y * 256 + x] += peso * (mistura(cima, baixo, v) - 0.5);
-            }
-        }
-        peso *= 0.55;
-    }
-    soma.iter()
-        .map(|s| (s * 1.05 + 0.5).clamp(0., 1.))
-        .collect()
-});
-
-struct Sorte(u32);
-
-impl Sorte {
-    /// De 0 a 1.
-    fn um(&mut self) -> f32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 17;
-        self.0 ^= self.0 << 5;
-        (self.0 >> 8) as f32 / 16_777_216.
-    }
-}
-
-fn macio(t: f32) -> f32 {
-    t * t * (3. - 2. * t)
-}
-
-fn mistura(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
-}
-
-/// De 0 a 1 entre dois instantes, devagar nas duas pontas.
-fn vai(ms: f32, de: f32, ate: f32) -> f32 {
-    macio(((ms - de) / (ate - de)).clamp(0., 1.))
-}
-
-fn nuvem(x: f32, y: f32) -> f32 {
-    let (x, y) = (x.rem_euclid(256.), y.rem_euclid(256.));
-    let (i, j) = (x as usize & 255, y as usize & 255);
-    let (u, v) = (x - x.floor(), y - y.floor());
-    let n = &*NUVEM;
-    let (k, b) = ((i + 1) & 255, (j + 1) & 255);
-    let cima = mistura(n[j * 256 + i], n[j * 256 + k], u);
-    let baixo = mistura(n[b * 256 + i], n[b * 256 + k], u);
-    mistura(cima, baixo, v)
-}
-
-/// A cor de cada calor: do vermelho escuro ao quase branco.
-static BRASA: LazyLock<Vec<[f32; 3]>> = LazyLock::new(|| {
-    (0..=512)
-        .map(|i| {
-            let h = i as f32 / 512. * 1.3;
-            let h = (h - 0.06).max(0.);
-            [
-                1. - (-5.2 * h.powf(1.25)).exp(),
-                1. - (-2.1 * h.powf(2.1)).exp(),
-                1. - (-0.95 * h.powf(4.2)).exp(),
-            ]
-        })
-        .collect()
-});
-
-fn brasa(calor: f32) -> [f32; 3] {
-    BRASA[((calor / 1.3 * 512.) as usize).min(512)]
-}
-
-/// Soma de luz que nunca estoura.
-fn acende(base: &mut [f32; 3], luz: [f32; 3], quanto: f32) {
-    for (b, l) in base.iter_mut().zip(luz) {
-        *b = 1. - (1. - *b) * (1. - (l * quanto).clamp(0., 1.));
-    }
-}
 
 /// Em que instante o fogo chega a este ponto da logo. Começa na ponta do balão, embaixo à esquerda.
 fn chega_na_logo(x: f32, y: f32) -> f32 {
@@ -162,22 +61,6 @@ fn chega_no_force(x: f32, y: f32) -> f32 {
     PEGA_NOME + TOMA_NOME * (q * 0.86 + 0.14 * (1. - y / 50.) + 0.22 * torto)
 }
 
-/// Perto das bordas a luz some, para o desenho não acabar num corte.
-fn longe_da_borda(x: f32, y: f32) -> f32 {
-    let d = x.min(LARGURA - x).min(y).min(ALTURA - y);
-    macio((d / 70.).clamp(0., 1.))
-}
-
-struct Fagulha {
-    x: f32,
-    y: f32,
-    vx: f32,
-    vy: f32,
-    vida: f32,
-    dura: f32,
-    tamanho: f32,
-}
-
 pub struct Chama {
     escala: f32,
     azul: RgbaImage,
@@ -186,14 +69,7 @@ pub struct Chama {
     /// De cada ponto da tela, quando o fogo chega.
     quando_logo: Vec<f32>,
     quando_nome: Vec<f32>,
-    /// O que pega fogo em cada casa da grade: onde fica, quando, e com que força.
-    lenha: Vec<(usize, f32, f32)>,
-    calor: Vec<f32>,
-    outro: Vec<f32>,
-    clarao: Vec<f32>,
-    fagulhas: Vec<Fagulha>,
-    sorte: Sorte,
-    passo: u32,
+    fogo: Fogo,
 }
 
 impl Chama {
@@ -228,14 +104,19 @@ impl Chama {
         let mut lenha = Vec::new();
         let (ox, oy) = ((LARGURA - LOGO) / 2., LOGO_Y);
         let nx = (LARGURA - NOME) / 2.;
-        for gy in 0..GA {
-            for gx in 0..GL {
+        for gy in 0..(ALTURA / CASA) as usize {
+            for gx in 0..(LARGURA / CASA) as usize {
+                let casa = (gx, gy);
                 let (px, py) = (gx as f32 * CASA, gy as f32 * CASA);
                 let (x, y) = (((px - ox) * escala) as i32, ((py - oy) * escala) as i32);
                 if x >= 0 && y >= 0 && (x as u32) < azul.width() && (y as u32) < azul.height() {
                     let i = y as usize * azul.width() as usize + x as usize;
                     if azul.get_pixel(x as u32, y as u32).0[3] > 100 {
-                        lenha.push((gy * GL + gx, quando_logo[i], 1.));
+                        lenha.push(Lenha {
+                            casa,
+                            quando: quando_logo[i],
+                            forca: 1.,
+                        });
                     }
                 }
                 let (x, y) = (((px - nx) * escala) as i32, ((py - NOME_Y) * escala) as i32);
@@ -246,7 +127,11 @@ impl Chama {
                 {
                     let i = y as usize * nome.width() as usize + x as usize;
                     if nome.get_pixel(x as u32, y as u32).0[0] > 90 {
-                        lenha.push((gy * GL + gx, quando_nome[i], 0.62));
+                        lenha.push(Lenha {
+                            casa,
+                            quando: quando_nome[i],
+                            forca: 0.62,
+                        });
                     }
                 }
             }
@@ -258,163 +143,20 @@ impl Chama {
             nome,
             quando_logo,
             quando_nome,
-            lenha,
-            calor: vec![0.; GL * GA],
-            outro: vec![0.; GL * GA],
-            clarao: vec![0.; CL * CA],
-            fagulhas: Vec::new(),
-            sorte: Sorte(0x51a6_a0f1),
-            passo: 0,
+            fogo: Fogo::novo((LARGURA, ALTURA), 70., 1., lenha),
         }
     }
 
     /// O desenho deste instante, com as cores na ordem do GPUI: azul, verde, vermelho.
     pub fn quadro(&mut self, ms: f32) -> RgbaImage {
-        let ate = (ms * PASSOS / 1000.) as u32;
-        self.passo = self.passo.max(ate.saturating_sub(MEMORIA));
-        while self.passo < ate {
-            self.passo += 1;
-            self.andar();
-        }
-        self.clarear();
-        self.pintar(ms)
-    }
-
-    fn andar(&mut self) {
-        let ms = self.passo as f32 * 1000. / PASSOS;
-        let n = self.passo as f32;
-        // O calor sobe e se torce. Cada casa busca o dela de onde ele estava.
-        for y in 0..GA {
-            let alto = y as f32;
-            for x in 0..GL {
-                let i = y * GL + x;
-                // Longe do fogo não há o que mover.
-                let perto = y + 4 < GA
-                    && x > 4
-                    && x + 4 < GL
-                    && (self.calor[i] > 0.
-                        || self.calor[i + 3 * GL] > 0.
-                        || self.calor[i + 2 * GL - 3] > 0.
-                        || self.calor[i + 2 * GL + 3] > 0.);
-                if !perto {
-                    self.outro[i] = 0.;
-                    continue;
-                }
-                let fx = x as f32;
-                let vento = (nuvem(fx * 1.1 + 40., alto * 0.7 + n * 1.6) - 0.5) * 2.6
-                    + (nuvem(fx * 3.1, alto * 2.2 + n * 4.2) - 0.5) * 2.0;
-                let sobe = 1.7 + 1.9 * nuvem(fx * 2.3 + 130., alto * 0.6 + n * 1.4);
-                // De um lado para o outro muda depressa, e é isso que separa a chama em línguas.
-                let esfria = 0.011 + 0.09 * nuvem(fx * 3.4 + 77., alto * 0.9 + n * 2.4).powi(2);
-                let (ax, ay) = (fx - vento, alto + sobe);
-                let (i0, j0) = (ax.floor(), ay.floor());
-                let (u, v) = (ax - i0, ay - j0);
-                let j = (j0.max(0.) as usize).min(GA - 2) * GL + (i0.max(0.) as usize).min(GL - 2);
-                let c = &self.calor;
-                let h = mistura(
-                    mistura(c[j], c[j + 1], u),
-                    mistura(c[j + GL], c[j + GL + 1], u),
-                    v,
-                );
-                self.outro[i] = (h - esfria).max(0.);
-            }
-        }
-        std::mem::swap(&mut self.calor, &mut self.outro);
-
-        let mut acesas = Vec::new();
-        for (onde, quando, forca) in &self.lenha {
-            let ha = ms - quando;
-            if !(0. ..620.).contains(&ha) {
-                continue;
-            }
-            let (x, y) = ((onde % GL) as f32, (onde / GL) as f32);
-            // Na frente do fogo tudo queima; atrás dela, sobram labaredas aqui e ali.
-            let labareda = nuvem(x * 2.4 + n * 0.7, y * 2.4 + n * 2.1);
-            let h = if ha < 90. {
-                0.85 + 0.35 * labareda
-            } else {
-                let resto = 1. - (ha - 90.) / 530.;
-                ((labareda - 0.5 + 0.22 * resto) * 4.).clamp(0., 1.) * (0.35 + 0.65 * resto)
-            };
-            let h = h * forca;
-            if h > self.calor[*onde] {
-                self.calor[*onde] = h;
-            }
-            if ha < 130. {
-                acesas.push(*onde);
-            }
-        }
-        // Umas fagulhas a cada passo, saindo de onde está pegando fogo.
-        if !acesas.is_empty() {
-            let quantas = (acesas.len() as f32 / 130.).min(2.4) + 0.25;
-            let quantas = quantas as u32 + u32::from(self.sorte.um() < quantas.fract());
-            for _ in 0..quantas {
-                let onde = acesas[(self.sorte.um() * acesas.len() as f32) as usize % acesas.len()];
-                let s = &mut self.sorte;
-                let dura = 0.5 + 1.1 * s.um();
-                self.fagulhas.push(Fagulha {
-                    x: (onde % GL) as f32 * CASA,
-                    y: (onde / GL) as f32 * CASA,
-                    vx: (s.um() - 0.5) * 90.,
-                    vy: -60. - 150. * s.um(),
-                    vida: dura,
-                    dura,
-                    tamanho: 0.7 + 1.1 * s.um() * s.um(),
-                });
-            }
-        }
-        let dt = 1. / PASSOS;
-        for f in &mut self.fagulhas {
-            let vento = nuvem(f.x * 0.7 + 20., f.y * 0.7 + n * 1.1) - 0.5;
-            f.vx += (vento * 620. - f.vx * 1.4) * dt;
-            f.vy += (-120. - f.vy) * 1.1 * dt;
-            f.x += f.vx * dt;
-            f.y += f.vy * dt;
-            f.vida -= dt;
-        }
-        self.fagulhas.retain(|f| f.vida > 0.);
-    }
-
-    /// O calor, borrado até virar luz no ar em volta.
-    fn clarear(&mut self) {
-        let mut grade = vec![0f32; CL * CA];
-        for (i, h) in self.calor.iter().enumerate().filter(|(_, h)| **h > 0.) {
-            grade[i / GL / CLARAO * CL + i % GL / CLARAO] += h;
-        }
-        for _ in 0..3 {
-            grade = borrar(&grade, 1, CL, CA);
-            grade = borrar(&grade, CL, CL, CA);
-        }
-        let casas = (CLARAO * CLARAO) as f32;
-        for (c, g) in self.clarao.iter_mut().zip(grade) {
-            *c = g / casas;
-        }
-    }
-
-    fn pintar(&self, ms: f32) -> RgbaImage {
-        let (l, a) = (
+        self.fogo.ate(ms);
+        let tamanho = (
             (LARGURA * self.escala).round() as u32,
             (ALTURA * self.escala).round() as u32,
         );
-        let mut sai = RgbaImage::new(l, a);
-        let faixas = std::thread::available_parallelism().map_or(1, |n| n.get().min(4));
-        let linhas = (a as usize).div_ceil(faixas);
-        let deste = l as usize * 4;
-        std::thread::scope(|s| {
-            for (i, pedaco) in sai
-                .as_flat_samples_mut()
-                .samples
-                .chunks_mut(linhas * deste)
-                .enumerate()
-            {
-                s.spawn(move || {
-                    for (j, linha) in pedaco.chunks_exact_mut(deste).enumerate() {
-                        self.linha((i * linhas + j) as i32, ms, linha);
-                    }
-                });
-            }
-        });
-        self.pintar_fagulhas(ms, &mut sai);
+        let mut sai = em_faixas(tamanho, |y, linha| self.linha(y, ms, linha));
+        self.fogo.pintar_fagulhas(ms, &mut sai, self.escala);
+        self.a_primeira_fagulha(ms, &mut sai);
         sai
     }
 
@@ -431,21 +173,12 @@ impl Chama {
         let centro = mistura(SAGA, NOME, abre);
         let nx = ((LARGURA - centro) / 2. * e).round() as i32;
         let ny = (NOME_Y * e).round() as i32;
-        let gy = (py / CASA).min(GA as f32 - 1.001);
-        let cy = (gy / CLARAO as f32 - 0.5).clamp(0., CA as f32 - 1.001);
         let t = ms / 1000.;
         for (x, ponto) in linha.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let x = x as i32;
             let px = x as f32 / e;
             let mut cor = *FUNDO;
-            let gx = (px / CASA).min(GL as f32 - 1.001);
-            let perto = longe_da_borda(px, py);
-            let luz = bilinear(
-                &self.clarao,
-                CL,
-                (gx / CLARAO as f32 - 0.5).clamp(0., CL as f32 - 1.001),
-                cy,
-            );
+            let luz = self.fogo.luz(px, py);
 
             let (lx, ly) = (x - ox, y - oy);
             let na_logo = lx >= 0
@@ -468,24 +201,12 @@ impl Chama {
             let longe =
                 ((px - LARGURA / 2.).powi(2) + (py - LOGO_Y - LOGO * 0.5).powi(2)) / 150f32.powi(2);
             if !na_logo || self.azul.get_pixel(lx as u32, ly as u32).0[3] < 250 {
-                acende(
-                    &mut cor,
-                    [1., 0.2, 0.1],
-                    fica * (-longe * 1.6).exp() * perto,
-                );
+                let perto = self.fogo.longe_da_borda(px, py);
+                let forca = fica * (-longe * 1.6).exp() * perto;
+                acende(&mut cor, [1., 0.2, 0.1], forca);
             }
-            if luz > 0.002 {
-                acende(&mut cor, [1., 0.30, 0.09], luz * 0.85 * perto);
-                let h = bilinear(&self.calor, GL, gx, gy);
-                if h > 0.02 {
-                    // O detalhe fino que a grade não tem: fiapos subindo mais depressa que a chama.
-                    let fiapo = nuvem(px * 1.9 + 13., py * 1.1 + t * 210.);
-                    let h = h * (0.62 + 0.76 * fiapo);
-                    acende(&mut cor, brasa(h), perto);
-                }
-            }
-            let em_8 = |c: f32| (c * 255. + 0.5) as u8;
-            *ponto = [em_8(cor[2]), em_8(cor[1]), em_8(cor[0]), 255];
+            self.fogo.por_cima(&mut cor, (px, py), luz, ms);
+            *ponto = em_bytes(cor);
         }
     }
 
@@ -552,19 +273,8 @@ impl Chama {
         }
     }
 
-    fn pintar_fagulhas(&self, ms: f32, sai: &mut RgbaImage) {
-        for f in &self.fagulhas {
-            let idade = f.vida / f.dura;
-            let pisca = 0.75 + 0.25 * (ms * 0.05 + f.x).sin();
-            let forca = (idade * 1.8).min(1.) * pisca * longe_da_borda(f.x, f.y);
-            let cor = [1., 0.22 + 0.42 * idade, 0.05 + 0.2 * idade * idade];
-            for k in 0..4 {
-                let atras = k as f32 * 0.007;
-                let onde = (f.x - f.vx * atras, f.y - f.vy * atras);
-                self.ponto(sai, onde, f.tamanho, cor, forca * (1. - k as f32 * 0.25));
-            }
-        }
-        // A fagulha que começa tudo: vem de longe e cai na ponta do balão.
+    /// A fagulha que começa tudo: vem de longe e cai na ponta do balão.
+    fn a_primeira_fagulha(&self, ms: f32, sai: &mut RgbaImage) {
         let vem = ((ms - 330.) / (PEGA - 330.)).clamp(0., 1.2);
         if vem > 0. && vem < 1.1 {
             let ponta = ((LARGURA - LOGO) / 2. + LOGO * 0.11, LOGO_Y + LOGO * 0.92);
@@ -586,60 +296,25 @@ impl Chama {
                 let calor = 1.2 - 0.75 * atras;
                 let forca = vida * (1. - atras).powi(2);
                 let onde = em(vem.powf(1.25) - atras * 0.16);
-                self.ponto(sai, onde, 2.3 - 1.5 * atras, brasa(calor), forca);
+                ponto(
+                    sai,
+                    self.escala,
+                    onde,
+                    2.3 - 1.5 * atras,
+                    brasa(calor),
+                    forca,
+                );
             }
-            self.ponto(sai, em(vem.powf(1.25)), 11., [1., 0.4, 0.12], 0.4 * vida);
+            ponto(
+                sai,
+                self.escala,
+                em(vem.powf(1.25)),
+                11.,
+                [1., 0.4, 0.12],
+                0.4 * vida,
+            );
         }
     }
-
-    fn ponto(&self, sai: &mut RgbaImage, (x, y): (f32, f32), raio: f32, cor: [f32; 3], forca: f32) {
-        let (cx, cy, r) = (x * self.escala, y * self.escala, raio * self.escala);
-        let longe = (r * 2.2).ceil() as i32;
-        for j in -longe..=longe {
-            for i in -longe..=longe {
-                let (px, py) = (cx as i32 + i, cy as i32 + j);
-                if px < 0 || py < 0 || px as u32 >= sai.width() || py as u32 >= sai.height() {
-                    continue;
-                }
-                let d = ((px as f32 - cx).powi(2) + (py as f32 - cy).powi(2)) / (r * r);
-                let f = (-d * 1.4).exp() * forca;
-                if f < 0.01 {
-                    continue;
-                }
-                let p = &mut sai.get_pixel_mut(px as u32, py as u32).0;
-                let mut c = [p[2], p[1], p[0]].map(|v| f32::from(v) / 255.);
-                acende(&mut c, cor, f);
-                *p = [c[2], c[1], c[0], 1.].map(|v| (v * 255. + 0.5) as u8);
-            }
-        }
-    }
-}
-
-fn bilinear(grade: &[f32], l: usize, x: f32, y: f32) -> f32 {
-    let (i, j) = (x as usize, y as usize);
-    let (u, v) = (x - i as f32, y - j as f32);
-    let k = j * l + i;
-    mistura(
-        mistura(grade[k], grade[k + 1], u),
-        mistura(grade[k + l], grade[k + l + 1], u),
-        v,
-    )
-}
-
-/// A média de sete casas seguidas, no sentido que `passo` diz.
-fn borrar(grade: &[f32], passo: usize, l: usize, a: usize) -> Vec<f32> {
-    let (dentro, fora) = if passo == 1 { (l, a) } else { (a, l) };
-    let pula = if passo == 1 { l } else { 1 };
-    let mut sai = vec![0.; grade.len()];
-    for f in 0..fora {
-        for d in 0..dentro {
-            let soma: f32 = (d.saturating_sub(3)..=(d + 3).min(dentro - 1))
-                .map(|k| grade[f * pula + k * passo])
-                .sum();
-            sai[f * pula + d * passo] = soma / 7.;
-        }
-    }
-    sai
 }
 
 #[cfg(test)]

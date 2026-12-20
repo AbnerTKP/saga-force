@@ -415,6 +415,7 @@ impl Janela {
         casa.update(cx, |casa, cx| {
             casa.avisar_da_versao(aviso, cx);
             casa.ligar(cx);
+            casa.apresentar(window, cx);
         });
         self._ouve = Some(
             cx.subscribe_in(&casa, window, move |this, _, saiu, window, cx| {

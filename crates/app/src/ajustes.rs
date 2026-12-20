@@ -19,6 +19,8 @@ use std::{
 pub struct Ajustes {
     /// Quem entrou por último, para o campo já vir preenchido.
     pub apelido: String,
+    /// Já viu a introdução do FORCE neste computador.
+    pub apresentado: bool,
     /// O estado que a pessoa escolheu: online, ausente ou ocupado.
     pub status: String,
     /// Por conta, para duas pessoas no mesmo computador não dividirem as leituras.
@@ -55,6 +57,7 @@ impl Default for Ajustes {
     fn default() -> Self {
         Self {
             apelido: String::new(),
+            apresentado: false,
             status: "online".into(),
             contas: BTreeMap::new(),
             volumes: BTreeMap::new(),

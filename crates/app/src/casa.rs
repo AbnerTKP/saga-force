@@ -146,6 +146,14 @@ impl Casa {
         crate::pix::perguntar(&self.comum, cx);
     }
 
+    /// A introdução do FORCE, uma vez só, e só para quem tinha a Saga neste computador.
+    pub fn apresentar(&self, window: &mut Window, cx: &mut App) {
+        let teve_a_saga = || crate::heranca::pasta_da_saga().is_some_and(|p| p.is_dir());
+        if !self.comum.dados.read(cx).ajustes().apresentado && teve_a_saga() {
+            crate::introducao::abrir(&self.comum, window, cx);
+        }
+    }
+
     /// Sai da sala antes de a janela acabar, para ninguém ficar vendo um fantasma na call.
     pub fn encerrar(&mut self, cx: &mut App) {
         self.comum.dados.update(cx, |d, _| d.gravar_ja());
@@ -685,6 +693,12 @@ pub mod de_mentira {
                                   5910Saga Teste6008Campinas62070503***6304ABCD";
                     crate::pix::mostrar(&comum, codigo.into(), cx);
                     comum.recado(Tipo::Sucesso, "Um recado embaixo dele", cx);
+                }
+                // "introducao-1-900" é a segunda tela dela, aos 900 milissegundos.
+                q if q.starts_with("introducao-") => {
+                    let mut n = q.split('-').skip(1).filter_map(|n| n.parse().ok());
+                    let (tela, ms) = (n.next().unwrap_or(0), n.next().unwrap_or(0));
+                    crate::introducao::de_mentira(&comum, tela, ms as f32, window, cx);
                 }
                 "registro" => crate::saga::registro(&comum.camadas, window, cx),
                 "cor" => {

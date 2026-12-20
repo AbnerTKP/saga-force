@@ -365,7 +365,8 @@ impl Render for Camadas {
                         .flex_col()
                         .items_end()
                         .gap(px(8.))
-                        .children(self.cartao.clone())
+                        // Com uma caixa aberta, o cartão espera a vez dele.
+                        .children(self.cartao.clone().filter(|_| !self.tem_caixa()))
                         .children(recados.into_iter().map(|r| div().w(px(380.)).child(r)))
                         .children(self.versao_nova.clone()),
                 )

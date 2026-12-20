@@ -199,10 +199,15 @@ de hoje fala com ele sem saber da troca.
 - **A abertura em chamas passa toda vez** (`estreia.rs`), a pedido do dono em 19/12/2026 ("toda vez que alguém
   abrir, até eu pedir pra parar"). A primeira versão, um círculo vermelho crescendo sobre o azul, ele achou
   ruim: queria "algo que remetesse a uma chama mesmo, tipo queimando a logo antiga e aparecendo a nova".
-- **O fogo é uma simulação feita no processador** (`chama.rs`), porque o GPUI não deixa escrever programas para a
+- **O fogo é uma simulação feita no processador**, porque o GPUI não deixa escrever programas para a
   placa de vídeo. Custa de 4 a 9 ms por quadro, e só enquanto passa. O `recursos/nome.png` é o "SAGA FORCE" em
   Figtree ExtraBold, porque a letra precisa ser um desenho para pegar fogo. `--tela estreia-1700 --foto` mostra
   qualquer instante dela.
+- **A introdução (`introducao.rs`) aparece uma vez por computador**, e só onde a Saga já esteve: quem nunca a
+  teve não precisa saber que ela mudou. O dono pediu "uns modais com gráficos mostrando a % do consumo e dizendo
+  que é em rust agora", e entre três desenhos escolheu a barra que queima (`barras.rs`). Só os botões a fecham.
+- **O fogo é um só** (`fogo.rs`), para a abertura e para as barras. Ao mexer nele, compare a abertura com a de
+  antes: o mesmo instante dá sempre o mesmo desenho.
 - **A abertura fica por cima de tudo** (`deferred` com a prioridade mais alta, em `janela.rs`). Sem isso, o cartão
   do Pix e os recados apareciam com a logo ainda queimando. Camada nova usa prioridade menor que a dela.
 - **O login herdado vale só enquanto não existe `ajustes.json`.** Quem sai da conta no FORCE não volta a
