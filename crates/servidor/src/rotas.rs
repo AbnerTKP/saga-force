@@ -586,6 +586,19 @@ impl Servidor {
         )
     }
 
+    pub fn relatos_da_saga(&self) -> Result<Vec<RelatoDaSaga>, Erro> {
+        self.ler_campo("/saga/relatos", "relatos")
+    }
+
+    pub fn registro_do_relato(&self, id: i64) -> Result<String, Erro> {
+        self.ler_campo(&format!("/saga/relato/registro?id={id}"), "registro")
+    }
+
+    pub fn decidir_relato(&self, id: i64, estado: EstadoDoRelato) -> Result<RelatoDaSaga, Erro> {
+        let corpo = json!({ "id": id, "estado": estado });
+        self.campo("/saga/relato", corpo, "relato")
+    }
+
     pub fn servidores_da_saga(&self) -> Result<Vec<ServidorDaSaga>, Erro> {
         self.ler_campo("/saga/servidores", "servidores")
     }

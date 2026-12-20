@@ -45,6 +45,7 @@ mod perfil;
 mod pix;
 mod registro;
 mod regua;
+mod relatos;
 #[cfg(feature = "foto")]
 mod roteiro;
 mod saga;

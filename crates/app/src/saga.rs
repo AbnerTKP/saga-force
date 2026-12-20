@@ -12,14 +12,16 @@ use crate::{
     dialogos::miolo,
     icones::{self, icone},
     pecas::{
-        FORTE, NEGRITO, Rosto, Tom, avatar, botao_de_icone, caixa, com_presenca, cor_do_cargo,
-        explica, marcar, moldura, nome, pe_da_caixa, quadro_do_servidor, recado, rotulo, selo,
+        FORTE, NEGRITO, Rosto, Tom, avatar, botao_de_icone, caixa, com_presenca, contagem,
+        cor_do_cargo, explica, marcar, moldura, nome, pe_da_caixa, quadro_do_servidor, recado,
+        rotulo, selo,
     },
     registro,
+    relatos::Relatos,
 };
 use gpui::{
-    AnyElement, App, ClipboardItem, Context, Div, Entity, Focusable, SharedString, Subscription,
-    Task, Window, div, prelude::*, px, rgb, rgba,
+    AnyElement, App, ClipboardItem, Context, Div, Entity, Focusable, SharedString, Stateful,
+    Subscription, Task, Window, div, prelude::*, px, rgb, rgba,
 };
 use nucleo::{
     busca,
@@ -268,31 +270,10 @@ impl Render for Registro {
                     }
                 },
             ));
-        // O fim é o que interessa, e um texto enorme numa peça só pesaria a cada desenho.
-        let linhas: Vec<SharedString> = texto
-            .lines()
-            .rev()
-            .take(200)
-            .map(|l| l.to_owned().into())
-            .collect();
-        let corpo = div()
-            .id("registro")
-            .flex_1()
-            .min_h(px(120.))
-            .max_h(px(360.))
-            .overflow_y_scroll()
-            .p(px(12.))
-            .rounded(px(8.))
-            .bg(rgb(tema::FUNDO))
-            .text_size(px(12.))
-            .line_height(px(18.))
-            .map(|d| match &self.texto {
-                None => d.child(explica("Lendo…")),
-                Some(_) if !tem => {
-                    d.child(explica("Nada registrado ainda — o que é uma boa notícia."))
-                }
-                Some(_) => d.children(linhas),
-            });
+        let corpo = folha_do_registro(
+            self.texto.as_deref(),
+            "Nada registrado ainda — o que é uma boa notícia.",
+        );
         caixa("Registro de erros", 640., move |_, w, cx| {
             fecha.update(cx, |c, cx| {
                 c.fechar(w, cx);
@@ -310,14 +291,50 @@ impl Render for Registro {
     }
 }
 
+/// O registro de erros, do mais novo para o mais velho. `None` enquanto ele vem.
+pub fn folha_do_registro(texto: Option<&str>, nada: &'static str) -> Stateful<Div> {
+    // O fim é o que interessa, e um texto enorme numa peça só pesaria a cada desenho.
+    let linhas: Vec<SharedString> = texto
+        .unwrap_or_default()
+        .lines()
+        .rev()
+        .take(200)
+        .map(|l| l.to_owned().into())
+        .collect();
+    div()
+        .id("registro")
+        .flex_1()
+        .min_h(px(120.))
+        .max_h(px(360.))
+        .overflow_y_scroll()
+        .p(px(12.))
+        .rounded(px(8.))
+        .bg(rgb(tema::FUNDO))
+        .text_size(px(12.))
+        .line_height(px(18.))
+        .map(|d| match texto {
+            None => d.child(explica("Lendo…")),
+            Some(_) if linhas.is_empty() => d.child(explica(nada)),
+            Some(_) => d.children(linhas),
+        })
+}
+
 // ---- a administração ----
 
 /// De quanto em quanto tempo a administração pergunta de novo.
 const VOLTA: Duration = Duration::from_secs(10);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Aba {
+    Servidores,
+    Contas,
+    Relatos,
+}
+
 struct Administracao {
     comum: Comum,
-    nas_contas: bool,
+    aba: Aba,
+    relatos: Entity<Relatos>,
     busca: Entity<Campo>,
     servidores: Option<Vec<ServidorDaSaga>>,
     escolhido: Option<i64>,
@@ -332,7 +349,7 @@ struct Administracao {
     ocupado: bool,
     erro: Option<String>,
     _de_novo: Task<()>,
-    _ouve: [Subscription; 3],
+    _ouve: [Subscription; 4],
 }
 
 impl Comum {
@@ -363,8 +380,11 @@ impl Administracao {
                 cx.background_executor().timer(VOLTA).await;
             }
         });
+        let relatos = cx.new(|cx| Relatos::novos(comum.clone(), window, cx));
         Self {
             _ouve: [
+                // A contagem dos por decidir fica na aba.
+                cx.observe(&relatos, |_, _, cx| cx.notify()),
                 cx.subscribe(&busca, |_, _, _, cx| cx.notify()),
                 cx.subscribe(&busca_de_conta, |_, _, _, cx| cx.notify()),
                 cx.subscribe_in(&senha, window, |this, _, e, window, cx| match e {
@@ -374,7 +394,8 @@ impl Administracao {
             ],
             escolhido: comum.dados.read(cx).servidor.grupo(),
             comum,
-            nas_contas: false,
+            aba: Aba::Servidores,
+            relatos,
             busca,
             servidores: None,
             detalhe: None,
@@ -393,15 +414,20 @@ impl Administracao {
     /// Pergunta o que a aba da vez mostra.
     fn ler(&mut self, window: &Window, cx: &mut Context<Self>) {
         let comum = self.comum.clone();
-        if self.nas_contas {
-            return comum.perguntar(
-                |s| s.contas_da_saga(),
-                |this: &mut Self, resposta, _, cx| {
-                    this.chegou(resposta, |this, contas| this.contas = Some(contas), cx);
-                },
-                window,
-                cx,
-            );
+        match self.aba {
+            Aba::Servidores => {}
+            // Eles perguntam sozinhos, para a contagem aparecer em qualquer aba.
+            Aba::Relatos => return,
+            Aba::Contas => {
+                return comum.perguntar(
+                    |s| s.contas_da_saga(),
+                    |this: &mut Self, resposta, _, cx| {
+                        this.chegou(resposta, |this, contas| this.contas = Some(contas), cx);
+                    },
+                    window,
+                    cx,
+                );
+            }
         }
         let escolhido = self.escolhido;
         comum.perguntar(
@@ -881,7 +907,7 @@ impl Administracao {
 }
 
 /// Um rosto de quem não se sabe o enquadramento.
-fn sem_quadro<'a>(nome: &'a str, foto: Option<&'a str>) -> Rosto<'a> {
+pub fn sem_quadro<'a>(nome: &'a str, foto: Option<&'a str>) -> Rosto<'a> {
     Rosto {
         foto,
         ..Rosto::so_nome(nome)
@@ -915,7 +941,7 @@ fn bloco(titulo: &str, quantos: usize) -> Div {
         .child(rotulo(format!("{}{quantos}", titulo.to_uppercase())).mb(px(4.)))
 }
 
-fn numero(nome: &'static str, valor: String, extra: String) -> Div {
+pub fn numero(nome: &'static str, valor: String, extra: String) -> Div {
     div()
         .flex_1()
         .min_w(px(130.))
@@ -1122,22 +1148,27 @@ fn salas(d: &DetalheDoServidor) -> Div {
 impl Render for Administracao {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let fecha = self.comum.clone();
-        let aba = |texto: &'static str, contas: bool| {
+        let aba = |texto: &'static str, qual: Aba| {
             segmento(
                 texto,
                 texto,
-                self.nas_contas == contas,
+                self.aba == qual,
                 cx.listener(move |this, _, window, cx| {
-                    this.nas_contas = contas;
+                    this.aba = qual;
+                    // O erro era da outra aba.
+                    this.erro = None;
                     this.ler(window, cx);
                     cx.notify();
                 }),
             )
         };
-        let corpo: AnyElement = if self.nas_contas {
-            self.contas(cx).into_any_element()
-        } else {
-            lista_e_detalhe(260., self.lista(cx), self.detalhe(cx)).into_any_element()
+        let por_decidir = self.relatos.read(cx).por_decidir() as i64;
+        let corpo: AnyElement = match self.aba {
+            Aba::Contas => self.contas(cx).into_any_element(),
+            Aba::Relatos => self.relatos.clone().into_any_element(),
+            Aba::Servidores => {
+                lista_e_detalhe(260., self.lista(cx), self.detalhe(cx)).into_any_element()
+            }
         };
         moldura(1000.)
             .h_full()
@@ -1161,8 +1192,15 @@ impl Render for Administracao {
                     )
                     .child(
                         segmentos("aba")
-                            .child(aba("Servidores", false))
-                            .child(aba("Contas", true)),
+                            .child(aba("Servidores", Aba::Servidores))
+                            .child(aba("Contas", Aba::Contas))
+                            .child(
+                                aba("Relatos", Aba::Relatos)
+                                    .gap(px(6.))
+                                    .when(por_decidir > 0, |d| {
+                                        d.child(contagem(por_decidir, true))
+                                    }),
+                            ),
                     )
                     .child(div().flex_1())
                     .child(
@@ -1172,7 +1210,7 @@ impl Render for Administracao {
             )
             .child(
                 div()
-                    .id(("corpo", u64::from(self.nas_contas)))
+                    .id(("corpo", self.aba as u64))
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()

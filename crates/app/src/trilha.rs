@@ -215,11 +215,14 @@ impl Render for Trilha {
             )
             .when(administra, |d| {
                 d.child(
-                    acao("administrar", "Administração da Saga — todos os servidores")
-                        .child(icone(icones::GRADE, 18.).text_color(rgb(tema::TEXTO_APAGADO)))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.comum.administrar(window, cx);
-                        })),
+                    acao(
+                        "administrar",
+                        "Administração da Saga: servidores, contas e relatos",
+                    )
+                    .child(icone(icones::GRADE, 18.).text_color(rgb(tema::TEXTO_APAGADO)))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.comum.administrar(window, cx);
+                    })),
                 )
             })
     }

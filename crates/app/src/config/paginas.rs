@@ -137,7 +137,14 @@ impl Pagina {
                 "Administração da Saga",
                 icones::GRADE,
                 A_SAGA,
-                &["berserk", "servidores", "contas", "código de senha"],
+                &[
+                    "berserk",
+                    "servidores",
+                    "contas",
+                    "código de senha",
+                    "relatos",
+                    "sugestões",
+                ],
             ),
             Self::Sair => ("Sair", icones::SAIR, "", &[]),
         };
