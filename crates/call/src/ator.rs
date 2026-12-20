@@ -912,6 +912,10 @@ impl SalaAberta {
         }
         let opcoes = TrackPublishOptions {
             source: TrackSource::Microphone,
+            // A 48 ou 64 kb/s, a compressão tira até 3 dB dos agudos da fala; a 80, nada.
+            audio_encoding: Some(AudioEncoding {
+                max_bitrate: 80_000,
+            }),
             ..Default::default()
         };
         let publicada = self
