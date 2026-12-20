@@ -154,3 +154,37 @@ fn o_youtube_de_verdade() {
     }
     let _ = fs::remove_dir_all(pasta);
 }
+
+/// O que acontece na primeira música de um computador: baixar o programa, abri-lo e só então procurar.
+#[test]
+#[ignore = "baixa o yt-dlp e fala com o YouTube"]
+fn a_primeira_musica_de_um_computador() {
+    let pasta = std::env::temp_dir().join(format!("saga-musica-primeira-{}", std::process::id()));
+    let b = Buscador::em(&pasta);
+    let (olha, quanto) = (b.clone(), std::thread::spawn);
+    let quanto = quanto(move || {
+        let mut visto = Vec::new();
+        while visto.last() != Some(&100) && visto.len() < 2_000 {
+            visto.extend(olha.preparando());
+            visto.dedup();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        visto
+    });
+    b.deixar_pronto();
+    println!("veio: {:?}", quanto.join().unwrap());
+    for pedido in ["Toto Africa", "Queen Don't Stop Me Now"] {
+        let comeco = Instant::now();
+        let achada = b.achar(pedido).map_err(|e| b.explicar(&e));
+        let Achada::Uma(musica) = achada.unwrap() else {
+            panic!("veio uma lista");
+        };
+        let achou = comeco.elapsed();
+        b.preparar(&musica.id).unwrap();
+        println!(
+            "{pedido}: achou em {achou:.1?}, pronta em {:.1?}",
+            comeco.elapsed()
+        );
+    }
+    let _ = fs::remove_dir_all(pasta);
+}

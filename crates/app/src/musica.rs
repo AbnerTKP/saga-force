@@ -34,8 +34,10 @@ const SEM_PERMISSAO: &str =
     "Seu cargo não pode pôr música. Peça ao dono do servidor a permissão \"Tocar música\".";
 /// O mesmo passo das salas.
 const DE_FORA: Duration = Duration::from_secs(4);
-/// Quanto a faixa espera na call por uma música que talvez nem venha para este app.
-const ESPERA_A_MUSICA: Duration = Duration::from_secs(30);
+/// Quanto a faixa espera na call, depois de achada a música, pela vez que talvez nem venha para este app.
+const ESPERA_A_VEZ: Duration = Duration::from_secs(10);
+/// Deixa o app entrar na call primeiro, e só então baixa o que o bot usa.
+const DEPOIS_DE_ENTRAR: Duration = Duration::from_secs(5);
 /// Quantas músicas da fila cabem no menu do bot.
 const NO_MENU: usize = 8;
 /// Roxo é só do bot: nenhuma pessoa tem, e ele não se confunde com ninguém.
@@ -62,7 +64,12 @@ pub struct Musica {
     vez: Option<Vez>,
     /// As que já comecei: voltar a uma delas, depois de cair, é continuar do ponto.
     ja_comecei: HashSet<String>,
-    _adiantei: Option<Task<()>>,
+    /// Quantas buscas minhas estão andando.
+    procurando: usize,
+    _larga: Option<Task<()>>,
+    /// O bot se prepara uma vez por abertura, na primeira call em que eu possa tocar.
+    _preparo: Option<Task<()>>,
+    tem_pasta: bool,
     /// A sala em que estou, quando ela não é do servidor aberto e as notícias das salas não a trazem.
     de_fora: Option<(i64, Task<()>)>,
     _ouve: Vec<Subscription>,
@@ -100,10 +107,18 @@ impl Musica {
             noticias: HashMap::new(),
             vez: None,
             ja_comecei: HashSet::new(),
-            _adiantei: None,
+            procurando: 0,
+            _larga: None,
+            _preparo: None,
+            tem_pasta: pasta.is_some(),
             de_fora: None,
             _ouve: ouve,
         }
+    }
+
+    /// Quanto falta para o bot poder procurar, na primeira vez deste computador.
+    pub fn preparando(&self) -> Option<u8> {
+        self.buscador.preparando()
     }
 
     pub fn encerrar(&self) {
@@ -163,6 +178,9 @@ impl Musica {
         let dentro = matches!(situacao, Situacao::Dentro | Situacao::Voltando);
         let tocador = chamada.estado.musica.clone();
         self.perguntar_de_fora(sala.as_ref(), cx);
+        if dentro {
+            self.preparar_o_bot(cx);
+        }
         let eu = self.dados.read(cx).minha_identidade();
         let minha = sala.filter(|_| dentro).and_then(|sala| {
             let noticia = self.noticias.get(&sala.id)?;
@@ -312,14 +330,34 @@ impl Musica {
 
     // ---- os comandos ----
 
+    /// Sem isto, a primeira música de cada computador esperaria o bot inteiro baixar.
+    fn preparar_o_bot(&mut self, cx: &Context<Self>) {
+        let posso = self.dados.read(cx).posso(Permissao::TocarMusica);
+        if self._preparo.is_some() || !posso || !self.tem_pasta {
+            return;
+        }
+        let buscador = self.buscador.clone();
+        self._preparo = Some(cx.spawn(async move |_, cx| {
+            cx.background_executor().timer(DEPOIS_DE_ENTRAR).await;
+            cx.background_spawn(async move { buscador.deixar_pronto() })
+                .await;
+        }));
+    }
+
     /// A faixa entra na call enquanto se procura a música: quem ouve só a recebe um instante depois
     /// de saber dela, e perderia o começo.
     fn adiantar_a_faixa(&mut self, cx: &Context<Self>) {
+        self.procurando += 1;
         self.chamada.read(cx).call.preparar_musica();
-        self._adiantei = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(ESPERA_A_MUSICA).await;
+    }
+
+    /// A busca acabou, e a vez pode não ter vindo para este app.
+    fn largar_a_faixa(&mut self, cx: &Context<Self>) {
+        self.procurando = self.procurando.saturating_sub(1);
+        self._larga = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(ESPERA_A_VEZ).await;
             let _ = this.update(cx, |this, cx| {
-                if this.vez.is_none() {
+                if this.vez.is_none() && this.procurando == 0 {
                     this.chamada.read(cx).call.parar_musica();
                 }
             });
@@ -356,7 +394,10 @@ impl Musica {
                 let achada = match qual {
                     Comando::Tocar => {
                         let achada = buscador.achar(&argumento);
-                        Some(achada.map_err(|e| buscador.explicar(&e))?)
+                        Some(achada.map_err(|e| {
+                            anotar("música", &format!("procurar: {e}"));
+                            buscador.explicar(&e)
+                        })?)
                     }
                     _ => None,
                 };
@@ -369,9 +410,16 @@ impl Musica {
                 let tira = (qual == Comando::Tirar).then_some(argumento.as_str());
                 let (musica, lista) = (musica.as_ref(), lista.as_ref());
                 let r = pede.comandar_musica(sala, qual.nome(), musica, lista, uid, tira);
-                r.map(|r| (r, resto)).map_err(|e| e.texto)
+                r.map(|r| (r, resto)).map_err(|e| {
+                    anotar("música", &format!("pedir ao servidor: {}", e.texto));
+                    e.texto
+                })
             });
-            let (r, resto) = resposta.await?;
+            let resposta = resposta.await;
+            if qual == Comando::Tocar {
+                let _ = this.update(cx, |this, cx| this.largar_a_faixa(cx));
+            }
+            let (r, resto) = resposta?;
             if let Some(voz) = r.sala.map(|s| s.id) {
                 let _ = this.update(cx, |this, cx| {
                     this.receber(voz, r.musica, r.agora, cx);

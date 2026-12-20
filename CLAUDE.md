@@ -148,6 +148,13 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
 
 ## O bot de música
 
+- **O `yt-dlp` vem antes da primeira música, e não na hora dela** (`deixar_pronto`, cinco segundos depois de
+  entrar numa call em que a pessoa pode tocar). Em 20/12/2026, minutos depois da troca, o bot "dava mensagem mas
+  nada ocorria": era a primeira música de cada computador, que esperava 24 MB calada em "Procurando…", e a
+  faixa desistia em 30 s. Agora a mensagem diz quanto falta, a faixa espera a busca acabar, e versão nova do
+  programa vem por trás (antes, a música a esperava). **A causa no computador do amigo não foi vista**: o
+  registro dele (`[música]`) é que diz. O `tar` do Windows também não abre caminho com letra fora da tabela do
+  sistema, e por isso roda dentro da pasta, só com o nome da versão.
 - **O download recusado é refeito na hora, até três vezes, em vez de a música ser pulada** (`insistir`, em
   `musica/src/lib.rs`). O YouTube acha a música e recusa o arquivo ao acaso (HTTP 403). Medido em
   19/12/2026, com 80 músicas: 18 recusadas na primeira, 13 delas vieram na segunda e as outras 5 na
@@ -203,6 +210,8 @@ de hoje fala com ele sem saber da troca.
   placa de vídeo. Custa de 4 a 9 ms por quadro, e só enquanto passa. O `recursos/nome.png` é o "SAGA FORCE" em
   Figtree ExtraBold, porque a letra precisa ser um desenho para pegar fogo. `--tela estreia-1700 --foto` mostra
   qualquer instante dela.
+- **Na primeira vez nada se pula**, a pedido do dono em 20/12/2026: nem a abertura, nem as telas. O clique que
+  apressa a abertura só vale depois (`apresentado`, nos ajustes), e o "Continuar" do gráfico espera ele queimar.
 - **A introdução (`introducao.rs`) aparece uma vez por computador**, e só onde a Saga já esteve: quem nunca a
   teve não precisa saber que ela mudou. O dono pediu "uns modais com gráficos mostrando a % do consumo e dizendo
   que é em rust agora", e entre três desenhos escolheu a barra que queima (`barras.rs`). Só os botões a fecham.

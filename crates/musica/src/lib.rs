@@ -143,6 +143,21 @@ impl Buscador {
         }
     }
 
+    /// Deixa o `yt-dlp` pronto antes da primeira música, e em dia depois. Baixá-lo só na hora fazia a
+    /// primeira música de cada computador esperar por 24 MB.
+    pub fn deixar_pronto(&self) {
+        if self.0.falso.is_none()
+            && let Err(erro) = self.0.instalacao.renovar()
+        {
+            anotar(&format!("deixar o yt-dlp pronto: {erro}"));
+        }
+    }
+
+    /// Quanto já veio do `yt-dlp`, de 0 a 100, enquanto ele é baixado.
+    pub fn preparando(&self) -> Option<u8> {
+        self.0.instalacao.veio()
+    }
+
     /// O app vai fechar: nenhum programa fica para trás.
     pub fn encerrar(&self) {
         self.0.rodando.matar();

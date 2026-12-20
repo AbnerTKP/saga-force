@@ -8,6 +8,7 @@ use crate::{
     musica::{avatar_do_bot, selo_do_bot},
     pecas::{FORTE, NEGRITO, PRETO, TENUE, dica},
 };
+use futures::future::Either;
 use gpui::{
     AnyElement, App, Context, Div, KeyDownEvent, MouseButton, ObjectFit, SharedString, Stateful,
     StyledImage, div, img, prelude::*, px, rgb, rgba,
@@ -20,7 +21,10 @@ use nucleo::{
     protocolo::{ItemDaMusica, Mensagem, MensagemDoBot, Onde, PlaylistDoBot, SalaDoBot},
     tema, tempo,
 };
+use std::time::Duration;
 
+/// De quanto em quanto se olha se o bot ainda se prepara neste computador.
+const OLHAR: Duration = Duration::from_millis(500);
 const SO_NAS_SALAS: &str = "O bot de música só atende nas salas de texto de um servidor.";
 
 impl Chat {
@@ -52,9 +56,24 @@ impl Chat {
                 }
             });
         };
-        let faz = musica.update(cx, |m, cx| m.comandar(sala, (qual, argumento), andou, cx));
+        let mut faz = musica.update(cx, |m, cx| m.comandar(sala, (qual, argumento), andou, cx));
         cx.spawn(async move |this, cx| {
-            let resposta = faz.await;
+            let resposta = loop {
+                let olha = cx.background_executor().timer(OLHAR);
+                match futures::future::select(faz, olha).await {
+                    Either::Left((resposta, _)) => break resposta,
+                    Either::Right(((), ainda)) => faz = ainda,
+                }
+                let _ = this.update(cx, |this, cx| {
+                    let veio = this.comum.musica.read(cx).preparando();
+                    if let (Some(local), Some(veio)) = (procurando, veio) {
+                        let diz = format!(
+                            "Preparando o bot neste computador, só na primeira vez: {veio}%"
+                        );
+                        this.trocar_local(local, diz, cx);
+                    }
+                });
+            };
             let _ = this.update(cx, |this, cx| {
                 if let Some(procurando) = procurando {
                     this.tirar_local(procurando, cx);
@@ -91,6 +110,17 @@ impl Chat {
         };
         self.receber(vec![mensagem], &[], cx);
         id
+    }
+
+    fn trocar_local(&mut self, id: i64, diz: String, cx: &mut Context<Self>) {
+        let dela = self.mensagens.iter_mut().find(|m| m.id == id);
+        if let Some(MensagemDoBot::Texto { texto, .. }) = dela.and_then(|m| m.bot.as_mut())
+            && *texto != diz
+        {
+            *texto = diz;
+            self.acertar_a_lista();
+            cx.notify();
+        }
     }
 
     fn tirar_local(&mut self, id: i64, cx: &mut Context<Self>) {

@@ -59,6 +59,8 @@ pub(crate) struct Instalacao {
     pasta: PathBuf,
     /// Instala um por vez: dois `/tocar` juntos não podem baixar dois.
     vez: Mutex<()>,
+    /// Quanto já veio do programa, em centésimos, enquanto ele é baixado.
+    veio: Mutex<Option<u8>>,
 }
 
 impl Instalacao {
@@ -66,6 +68,7 @@ impl Instalacao {
         Self {
             pasta,
             vez: Mutex::new(()),
+            veio: Mutex::new(None),
         }
     }
 
@@ -93,28 +96,40 @@ impl Instalacao {
         self.atual().is_some()
     }
 
+    pub(crate) fn veio(&self) -> Option<u8> {
+        *self.veio.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn vindo(&self, quanto: Option<u8>) {
+        *self.veio.lock().unwrap_or_else(PoisonError::into_inner) = quanto;
+    }
+
     /// O programa pronto para rodar. `forcar` confere já se há outro: é o que se faz quando ele
     /// falha, porque o conserto costuma ter saído horas antes.
     pub(crate) fn pronto(&self, forcar: bool) -> Result<PathBuf, Erro> {
+        // O que se tem serve já: quem pediu a música não espera a versão nova, que vem por trás.
+        if !forcar && let Some(atual) = self.atual() {
+            return Ok(self.binario(&atual));
+        }
         let _vez = self.vez.lock().unwrap_or_else(PoisonError::into_inner);
+        // Outro pode ter acabado de instalá-lo enquanto este esperava a vez.
+        match self.atual() {
+            Some(atual) if !forcar => Ok(self.binario(&atual)),
+            atual => self.conferir(atual.as_ref()),
+        }
+    }
+
+    /// Deixa a versão mais nova aqui, se há dias que não se olha.
+    pub(crate) fn renovar(&self) -> Result<(), Erro> {
+        let Ok(_vez) = self.vez.try_lock() else {
+            return Ok(());
+        };
         let atual = self.atual();
-        if let Some(atual) = &atual {
-            let vencido = agora().saturating_sub(atual.conferido_em) > CONFERIR_A_CADA;
-            if !forcar && !vencido {
-                return Ok(self.binario(atual));
-            }
+        let em_dia = |a: &Instalado| agora().saturating_sub(a.conferido_em) <= CONFERIR_A_CADA;
+        if !atual.as_ref().is_some_and(em_dia) {
+            self.conferir(atual.as_ref())?;
         }
-        match self.conferir(atual.as_ref()) {
-            Ok(pronto) => Ok(pronto),
-            // Sem conseguir saber da nova, a velha ainda pode servir.
-            Err(erro) => match atual.filter(|_| !forcar) {
-                Some(atual) => {
-                    anotar(&format!("conferir a versão do yt-dlp: {erro}"));
-                    Ok(self.binario(&atual))
-                }
-                None => Err(erro),
-            },
-        }
+        Ok(())
     }
 
     fn conferir(&self, atual: Option<&Instalado>) -> Result<PathBuf, Erro> {
@@ -134,7 +149,11 @@ impl Instalacao {
     fn instalar(&self, versao: String) -> Result<Instalado, Erro> {
         anotar(&format!("baixando o yt-dlp {versao}"));
         let onde = format!("{ONDE}/download/{versao}");
-        let pacote = baixar(&format!("{onde}/{PACOTE}"), Duration::from_secs(300))?;
+        self.vindo(Some(0));
+        let conta = |quanto| self.vindo(Some(quanto));
+        let pacote = baixar_contando(&format!("{onde}/{PACOTE}"), Duration::from_secs(300), conta);
+        self.vindo(None);
+        let pacote = pacote?;
         let somas = baixar(&format!("{onde}/SHA2-256SUMS"), Duration::from_secs(30))?;
         if !confere(&pacote, &String::from_utf8_lossy(&somas), PACOTE) {
             return Err(Erro::Outro(format!(
@@ -146,7 +165,7 @@ impl Instalacao {
         fs::create_dir_all(&destino)?;
         let zip = self.pasta.join(format!("{versao}.zip"));
         fs::write(&zip, pacote)?;
-        let abriu = abrir_pacote(&zip, &destino);
+        let abriu = abrir_pacote(&self.pasta, &versao);
         let _ = fs::remove_file(&zip);
         abriu?;
         let dentro = fs::read_dir(&destino)?.filter_map(Result::ok);
@@ -197,15 +216,17 @@ fn confere(pacote: &[u8], somas: &str, nome: &str) -> bool {
     esperada.is_some_and(|e| e.eq_ignore_ascii_case(&soma))
 }
 
-/// O Windows 10 e o 11 trazem um `tar` que abre zip; o Mac e o Linux, também.
-fn abrir_pacote(zip: &Path, destino: &Path) -> Result<(), Erro> {
+/// O Windows 10 e o 11 trazem um `tar` que abre zip; o Mac e o Linux, também. O do Windows não entende um
+/// caminho com letra de outro alfabeto: ele roda dentro da pasta, e só ouve o nome da versão.
+fn abrir_pacote(pasta: &Path, versao: &str) -> Result<(), Erro> {
     let tar = match std::env::var_os("SystemRoot") {
         Some(raiz) if cfg!(windows) => PathBuf::from(raiz).join("System32").join("tar.exe"),
         _ => "tar".into(),
     };
     let mut comando = Command::new(tar);
     sem_janela(&mut comando);
-    comando.arg("-xf").arg(zip).arg("-C").arg(destino);
+    comando.current_dir(pasta);
+    comando.args(["-xf", &format!("{versao}.zip"), "-C", versao]);
     let saida = comando.output()?;
     if saida.status.success() {
         return Ok(());
@@ -239,14 +260,30 @@ fn ultima_versao() -> Result<String, Erro> {
 }
 
 pub(crate) fn baixar(url: &str, prazo: Duration) -> Result<Vec<u8>, Erro> {
+    baixar_contando(url, prazo, |_| {})
+}
+
+/// Baixa dizendo, de 0 a 100, quanto já veio.
+fn baixar_contando(url: &str, prazo: Duration, conta: impl Fn(u8)) -> Result<Vec<u8>, Erro> {
     let agente: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(prazo))
         .build()
         .into();
     let erro = |e: ureq::Error| Erro::Outro(e.to_string());
     let mut resposta = agente.get(url).call().map_err(erro)?;
-    let corpo = resposta.body_mut().with_config().limit(MAIOR);
-    corpo.read_to_vec().map_err(erro)
+    let inteiro = resposta.body().content_length().unwrap_or_default();
+    let mut corpo = resposta.body_mut().with_config().limit(MAIOR).reader();
+    let (mut tudo, mut pedaco) = (Vec::new(), vec![0; 64 * 1024]);
+    loop {
+        let veio = corpo.read(&mut pedaco)?;
+        if veio == 0 {
+            return Ok(tudo);
+        }
+        tudo.extend_from_slice(&pedaco[..veio]);
+        if let Some(quanto) = (tudo.len() as u64 * 100).checked_div(inteiro) {
+            conta(quanto.min(100) as u8);
+        }
+    }
 }
 
 fn sem_janela(comando: &mut Command) {
@@ -411,6 +448,68 @@ mod testes {
         for ruim in ["", "../fora", "a/b", "a\\b", "1..2"] {
             assert!(!versao_valida(ruim), "{ruim}");
         }
+    }
+
+    #[test]
+    fn a_musica_nao_espera_a_versao_nova() {
+        let raiz = std::env::temp_dir().join(format!("saga-musica-velha-{}", std::process::id()));
+        let este = Instalacao::em(raiz.clone());
+        let velha = Instalado {
+            versao: "2026.01.01".into(),
+            nome: "yt-dlp.exe".into(),
+            conferido_em: 1,
+        };
+        fs::create_dir_all(raiz.join(&velha.versao)).unwrap();
+        fs::write(este.binario(&velha), "").unwrap();
+        este.lembrar(&velha).unwrap();
+        // Nem enquanto a nova está vindo.
+        let vindo = este.vez.lock().unwrap();
+        let pronto = este.pronto(false).unwrap();
+        drop(vindo);
+        assert_eq!(pronto, este.binario(&velha));
+        assert_eq!(
+            este.atual().unwrap().conferido_em,
+            1,
+            "foi ver a nova na hora da música"
+        );
+        let _ = fs::remove_dir_all(raiz);
+    }
+
+    /// O nome da pessoa no Windows vira pasta, e ele tem espaço e acento.
+    #[test]
+    fn o_pacote_abre_numa_pasta_com_espaco_e_acento() {
+        const ZIP: &[u8] = b"PK\x03\x04\x14\0\0\0\0\0\0\0\0\0\x6b\xbc\xd2\x97\x02\0\0\0\x02\0\0\0\x0a\0\0\0\
+            yt-dlp.exeoiPK\x01\x02\x14\0\x14\0\0\0\0\0\0\0\0\0\x6b\xbc\xd2\x97\x02\0\0\0\x02\0\0\0\x0a\0\0\0\0\0\
+            \0\0\0\0\0\0\0\0\0\0\0\0yt-dlp.exePK\x05\x06\0\0\0\0\x01\0\x01\0\x38\0\0\0\x2a\0\0\0\0\0";
+        let mut falhou = Vec::new();
+        for nome in ["Ana Maria", "João", "Łukasz 日本"] {
+            let raiz = format!("saga-musica-{nome}-{}", std::process::id());
+            let raiz = std::env::temp_dir().join(raiz);
+            fs::create_dir_all(raiz.join("2026.12.12")).unwrap();
+            fs::write(raiz.join("2026.12.12.zip"), ZIP).unwrap();
+            let abriu = abrir_pacote(&raiz, "2026.12.12");
+            let dentro = fs::read(raiz.join("2026.12.12/yt-dlp.exe")).unwrap_or_default();
+            let _ = fs::remove_dir_all(&raiz);
+            if dentro != b"oi" {
+                falhou.push(format!("{nome}: {abriu:?}"));
+            }
+        }
+        assert!(falhou.is_empty(), "{falhou:#?}");
+    }
+
+    #[test]
+    #[ignore = "fala com o GitHub"]
+    fn o_github_diz_a_versao_e_as_somas() {
+        let versao = ultima_versao().unwrap();
+        let somas = format!("{ONDE}/download/{versao}/SHA2-256SUMS");
+        let somas = baixar(&somas, Duration::from_secs(30)).unwrap();
+        println!("{versao}");
+        let tem = |nome: &str| {
+            String::from_utf8_lossy(&somas)
+                .lines()
+                .any(|l| l.ends_with(nome))
+        };
+        assert!(tem(PACOTE), "sem {PACOTE}");
     }
 
     #[test]
