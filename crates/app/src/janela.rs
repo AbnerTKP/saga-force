@@ -64,7 +64,7 @@ const PACIENCIA: Duration = Duration::from_secs(20);
 pub struct Janela {
     endereco: String,
     tela: Tela,
-    /// Ao abrir: cobre a tela até a logo azul virar a vermelha.
+    /// Ao abrir: cobre a tela até a logo azul queimar e ficar a vermelha.
     estreia: Option<Entity<Estreia>>,
     /// O que abre por cima enquanto não se entra. Dentro da conta, a casa tem as suas.
     camadas: Entity<Camadas>,
@@ -787,11 +787,9 @@ impl Janela {
         }
     }
 
-    /// Se o que a janela mostra já foi carregado.
-    pub fn pronta(&self, window: &mut Window, cx: &mut gpui::App) -> bool {
+    /// Se o que a janela mostra já foi desenhado.
+    pub fn pronta(&self, cx: &gpui::App) -> bool {
         let estreia = self.estreia.as_ref();
-        let logos = estreia.map(|e| e.read(cx).logos());
-        let mut logos = logos.into_iter().flatten();
-        logos.all(|logo| logo.get_render_image(window, cx).is_some())
+        estreia.is_none_or(|e| e.read(cx).desenhou())
     }
 }

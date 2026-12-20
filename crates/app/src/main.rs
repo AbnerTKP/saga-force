@@ -8,6 +8,7 @@ mod atualiza;
 mod camadas;
 mod campo;
 mod casa;
+mod chama;
 mod chamada;
 mod chat;
 mod computador;
@@ -302,7 +303,7 @@ async fn esperar_a_janela(
     janela.update(cx, |_, window, _| window.resize(TAMANHO))?;
     let limite = Instant::now() + Duration::from_secs(10);
     while !janela.update(cx, |janela, window, cx| {
-        window.viewport_size() == TAMANHO && janela.pronta(window, cx)
+        window.viewport_size() == TAMANHO && janela.pronta(cx)
     })? {
         if Instant::now() > limite {
             return Err(std::io::Error::other("a logo ou o tamanho não ficaram prontos").into());

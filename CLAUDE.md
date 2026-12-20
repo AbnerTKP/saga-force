@@ -196,8 +196,13 @@ de hoje fala com ele sem saber da troca.
   fecharia o app de todo mundo para sempre.
 - **A Saga antiga sai do computador quando o FORCE já entrou na conta e o servidor responde
   `/atualizacao`**, que só o novo conhece. Antes disso ela é a garantia de alguém conseguir conversar.
-- **A animação da logo (`estreia.rs`) passa em toda abertura**, a pedido do dono em 19/12/2026 ("toda vez que
-  alguém abrir, até eu pedir pra parar"). Era só na primeira, e uma cópia de teste a gastou antes de ele ver.
+- **A abertura em chamas passa toda vez** (`estreia.rs`), a pedido do dono em 19/12/2026 ("toda vez que alguém
+  abrir, até eu pedir pra parar"). A primeira versão, um círculo vermelho crescendo sobre o azul, ele achou
+  ruim: queria "algo que remetesse a uma chama mesmo, tipo queimando a logo antiga e aparecendo a nova".
+- **O fogo é uma simulação feita no processador** (`chama.rs`), porque o GPUI não deixa escrever programas para a
+  placa de vídeo. Custa de 4 a 9 ms por quadro, e só enquanto passa. O `recursos/nome.png` é o "SAGA FORCE" em
+  Figtree ExtraBold, porque a letra precisa ser um desenho para pegar fogo. `--tela estreia-1700 --foto` mostra
+  qualquer instante dela.
 - **O login herdado vale só enquanto não existe `ajustes.json`.** Quem sai da conta no FORCE não volta a
   entrar pela sessão que a Saga deixou.
 - **`Lugar::de_ensaio` põe tudo numa pasta e num canto do registro que o Windows não olha.** Teste de
