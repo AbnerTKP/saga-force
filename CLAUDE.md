@@ -203,6 +203,8 @@ de hoje fala com ele sem saber da troca.
   placa de vídeo. Custa de 4 a 9 ms por quadro, e só enquanto passa. O `recursos/nome.png` é o "SAGA FORCE" em
   Figtree ExtraBold, porque a letra precisa ser um desenho para pegar fogo. `--tela estreia-1700 --foto` mostra
   qualquer instante dela.
+- **A abertura fica por cima de tudo** (`deferred` com a prioridade mais alta, em `janela.rs`). Sem isso, o cartão
+  do Pix e os recados apareciam com a logo ainda queimando. Camada nova usa prioridade menor que a dela.
 - **O login herdado vale só enquanto não existe `ajustes.json`.** Quem sai da conta no FORCE não volta a
   entrar pela sessão que a Saga deixou.
 - **`Lugar::de_ensaio` põe tudo numa pasta e num canto do registro que o Windows não olha.** Teste de

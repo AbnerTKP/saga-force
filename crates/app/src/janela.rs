@@ -17,7 +17,7 @@ use crate::{
 use call::{Aparelhos, Call};
 use gpui::{
     App, Context, Entity, FontWeight, IntoElement, KeyBinding, MouseButton, Render, Subscription,
-    Task, Window, WindowControlArea, actions, div, prelude::*, px, rgb,
+    Task, Window, WindowControlArea, actions, deferred, div, prelude::*, px, rgb,
 };
 use nucleo::{protocolo::Sessao, tema};
 use servidor::Servidor;
@@ -649,19 +649,18 @@ impl Render for Janela {
             })
             .map(|d| {
                 let meio = div().relative().flex().flex_1().min_h_0();
+                // Por cima até do que abre por cima de tudo: o Pix, os recados, os menus.
+                let estreia = self.estreia.clone().map(|e| deferred(e).with_priority(4));
                 let meio = match &self.tela {
                     Tela::Abrindo { erro } => meio.child(self.abrindo(erro.as_ref(), cx)),
                     Tela::Atualizando { demorou } => meio.child(self.atualizando(*demorou, cx)),
                     Tela::Entrar(tela) => meio.child(tela.clone()),
                     Tela::FaltaEmail(tela) => meio.child(tela.clone()),
                     Tela::Casa(casa) => {
-                        return d.child(meio.child(casa.clone()).children(self.estreia.clone()));
+                        return d.child(meio.child(casa.clone()).children(estreia));
                     }
                 };
-                d.child(
-                    meio.child(self.camadas.clone())
-                        .children(self.estreia.clone()),
-                )
+                d.child(meio.child(self.camadas.clone()).children(estreia))
             })
     }
 }
@@ -750,14 +749,14 @@ impl Janela {
                 }
             }
             outra => {
-                // "estreia-1500" é a estreia em um segundo e meio, com a casa por baixo.
+                // "estreia-1500" é a estreia em um segundo e meio, com a casa e o cartão do Pix por baixo.
                 let instante = outra
                     .strip_prefix("estreia-")
                     .and_then(|ms| ms.parse().ok());
                 if instante.is_some() {
                     janela.estrear(Estreia::nova(instante), cx);
                 }
-                let outra = if instante.is_some() { "casa" } else { outra };
+                let outra = if instante.is_some() { "pix" } else { outra };
                 let casa = cx.new(|cx| Casa::de_mentira(outra, window, cx));
                 let aviso = janela.atualiza.clone().into();
                 casa.update(cx, |casa, cx| casa.avisar_da_versao(aviso, cx));
