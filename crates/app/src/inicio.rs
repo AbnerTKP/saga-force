@@ -5,21 +5,20 @@ use crate::{
     dados::Aconteceu,
     dialogos::novo_servidor,
     icones,
+    imagens::logo,
     pecas::{NEGRITO, Tom, avatar, botao, botao_de_icone, elo, explica, nome},
 };
-use gpui::{Context, Image, Window, div, img, prelude::*, px, rgb};
+use gpui::{Context, Window, div, prelude::*, px, rgb};
 use nucleo::tema;
-use std::sync::Arc;
 
 pub struct Inicio {
     comum: Comum,
-    logo: Arc<Image>,
 }
 
 impl Inicio {
-    pub fn novo(comum: Comum, logo: Arc<Image>, cx: &mut Context<Self>) -> Self {
+    pub fn novo(comum: Comum, cx: &mut Context<Self>) -> Self {
         cx.observe(&comum.dados, |_, _, cx| cx.notify()).detach();
-        Self { comum, logo }
+        Self { comum }
     }
 }
 
@@ -59,7 +58,7 @@ impl Render for Inicio {
                     .gap(px(12.))
                     .p(px(24.))
                     .text_center()
-                    .child(img(self.logo.clone()).size(px(76.)).rounded(px(22.)))
+                    .child(logo(76.).rounded(px(22.)))
                     .child(
                         div()
                             .mt(px(8.))

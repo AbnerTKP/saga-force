@@ -5,7 +5,10 @@ use crate::{
     filmes::{self, Filmes},
     viva::mexe,
 };
-use gpui::{App, Asset, Global, ImageCacheError, ImageSource, RenderImage, SharedString, Window};
+use gpui::{
+    App, Asset, Global, ImageCacheError, ImageSource, Img, RenderImage, SharedString, Styled,
+    Window, img, px,
+};
 use image::{AnimationDecoder, DynamicImage, Frame, ImageDecoder, RgbaImage, imageops};
 use nucleo::protocolo::Enquadramento;
 use std::{
@@ -15,7 +18,7 @@ use std::{
     io::Cursor,
     path::PathBuf,
     sync::{
-        Arc, Mutex, OnceLock,
+        Arc, Mutex, OnceLock, PoisonError,
         atomic::{AtomicUsize, Ordering},
     },
     time::{Duration, Instant, SystemTime},
@@ -318,6 +321,26 @@ pub fn parada_ou_viva(url: SharedString, como: Como) -> ImageSource {
         let parada = pronta(chave, window, cx);
         viva.flatten().flatten().map(Ok).or(parada)
     })
+}
+
+pub const LOGO: &[u8] = include_bytes!("../recursos/logo-256.png");
+
+/// A logo, encolhida aqui até o tamanho exato em que aparece. Deixada para a placa de vídeo, que pula
+/// pontos ao encolher muito, a da faixa sai serrilhada.
+pub fn logo(lado: f32) -> Img {
+    static PRONTAS: Mutex<Vec<(u32, Arc<RenderImage>)>> = Mutex::new(Vec::new());
+    let fonte = uma_resposta(move |window, _| {
+        let pontos = (lado * window.scale_factor()).round() as u32;
+        let mut prontas = PRONTAS.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, pronta)) = prontas.iter().find(|(p, _)| *p == pontos) {
+            return Some(Ok(pronta.clone()));
+        }
+        let imagem = decodificar(LOGO, Como::Caber(pontos, pontos)).ok()?;
+        let pronta = Arc::new(RenderImage::new([Frame::new(imagem)]));
+        prontas.push((pontos, pronta.clone()));
+        Some(Ok(pronta))
+    });
+    img(fonte).size(px(lado))
 }
 
 /// Uma foto de celular, aberta para encolher, passa de cinquenta megas. Numa sala cheia delas, abrem-se

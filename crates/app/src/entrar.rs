@@ -4,12 +4,13 @@ use crate::{
     camadas::Camadas,
     campo::{Campo, Evento},
     config::folha::{com_nome, segmento, segmentos},
+    imagens::logo,
     pecas::{NEGRITO, PRETO, Tom, botao, elo, explica, recado},
     saga,
 };
 use gpui::{
-    Context, Div, Entity, EventEmitter, Focusable, Image, SharedString, Stateful, Subscription,
-    Task, Window, div, img, prelude::*, px, rgb,
+    Context, Div, Entity, EventEmitter, Focusable, SharedString, Stateful, Subscription, Task,
+    Window, div, prelude::*, px, rgb,
 };
 use nucleo::{
     codigo::{self, parece_email},
@@ -17,7 +18,6 @@ use nucleo::{
     tema,
 };
 use servidor::{Erro, Servidor};
-use std::sync::Arc;
 
 pub struct Entrou {
     pub servidor: Servidor,
@@ -37,7 +37,6 @@ enum Modo {
 }
 
 pub struct TelaDeEntrar {
-    logo: Arc<Image>,
     camadas: Entity<Camadas>,
     servidor: Servidor,
     modo: Modo,
@@ -58,7 +57,7 @@ impl EventEmitter<Entrou> for TelaDeEntrar {}
 
 impl TelaDeEntrar {
     pub fn nova(
-        (logo, camadas): (Arc<Image>, Entity<Camadas>),
+        camadas: Entity<Camadas>,
         servidor: Servidor,
         quem: &str,
         erro: Option<String>,
@@ -85,7 +84,6 @@ impl TelaDeEntrar {
         let pergunta = servidor.clone();
         let manda = cx.background_spawn(async move { pergunta.manda_email() });
         Self {
-            logo,
             camadas,
             servidor,
             modo: Modo::Entrar,
@@ -340,7 +338,7 @@ impl Render for TelaDeEntrar {
         };
         let recuperando = self.recuperando();
         let elos = self.elos(cx).into_iter();
-        cartao(&self.logo, "entrar", |d| {
+        cartao("entrar", |d| {
             d.child(
                 segmentos("modo")
                     .child(aba("Entrar", Modo::Entrar))
@@ -372,16 +370,12 @@ impl Render for TelaDeEntrar {
 }
 
 /// O cartão do meio da janela, com a logo no alto. Rola quando a janela é baixa.
-pub fn cartao(
-    logo: &Arc<Image>,
-    id: &'static str,
-    dentro: impl FnOnce(Div) -> Div,
-) -> Stateful<Div> {
+pub fn cartao(id: &'static str, dentro: impl FnOnce(Div) -> Div) -> Stateful<Div> {
     let cabeca = div()
         .flex()
         .items_center()
         .gap(px(14.))
-        .child(img(logo.clone()).size(px(52.)))
+        .child(logo(52.))
         .child(
             div()
                 .child(

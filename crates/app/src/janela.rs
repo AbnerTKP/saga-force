@@ -10,18 +10,19 @@ use crate::{
     falta_email::{FaltaEmail, Resolveu},
     heranca::{self, Heranca},
     icones::{self, icone},
+    imagens::logo,
     pecas::{Tom, botao, elo, recado},
     sistema::{self, Depois},
 };
 use call::{Aparelhos, Call};
 use gpui::{
-    App, Context, Entity, FontWeight, Image, ImageFormat, IntoElement, KeyBinding, MouseButton,
-    Render, Subscription, Task, Window, WindowControlArea, actions, div, img, prelude::*, px, rgb,
+    App, Context, Entity, FontWeight, IntoElement, KeyBinding, MouseButton, Render, Subscription,
+    Task, Window, WindowControlArea, actions, div, prelude::*, px, rgb,
 };
 use nucleo::{protocolo::Sessao, tema};
 use servidor::Servidor;
 use som::Saida;
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
 /// A altura da faixa da Saga, para quem vier dela não estranhar.
 const FAIXA: f32 = 34.;
@@ -61,7 +62,6 @@ const PARA_LER: Duration = Duration::from_millis(1500);
 const PACIENCIA: Duration = Duration::from_secs(20);
 
 pub struct Janela {
-    logo: Arc<Image>,
     endereco: String,
     tela: Tela,
     /// Só na primeira vez: cobre a tela até a logo azul virar a vermelha.
@@ -84,9 +84,7 @@ impl Janela {
     fn vazia(pasta: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let endereco = endereco();
         let atualiza = cx.new(|_| Atualiza::nova(Servidor::novo(&endereco), pasta));
-        let logo = include_bytes!("../recursos/logo-256.png").to_vec();
         Self {
-            logo: Arc::new(Image::from_bytes(ImageFormat::Png, logo)),
             endereco,
             tela: Tela::Abrindo { erro: None },
             estreia: None,
@@ -106,7 +104,7 @@ impl Janela {
         let ensaio = sistema::ensaio().map(|p| p.join("dados"));
         let pasta = ensaio.clone().or_else(ajustes::pasta);
         let mut janela = Self::vazia(pasta.clone(), window, cx);
-        if let Some(estreia) = Estreia::da_primeira_vez(pasta.as_deref(), janela.logo.clone()) {
+        if let Some(estreia) = Estreia::da_primeira_vez(pasta.as_deref()) {
             janela.estrear(estreia, cx);
         }
         #[cfg(feature = "foto")]
@@ -300,7 +298,7 @@ impl Janela {
 
     fn pedir_conta(&mut self, erro: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let servidor = Servidor::novo(&self.endereco);
-        let com = (self.logo.clone(), self.camadas.clone());
+        let camadas = self.camadas.clone();
         let quem = match &self.heranca {
             Some(h) => h.apelido().unwrap_or_default().to_owned(),
             None => {
@@ -310,7 +308,7 @@ impl Janela {
                     .unwrap_or_default()
             }
         };
-        let tela = cx.new(|cx| TelaDeEntrar::nova(com, servidor, &quem, erro, window, cx));
+        let tela = cx.new(|cx| TelaDeEntrar::nova(camadas, servidor, &quem, erro, window, cx));
         self._ouve =
             Some(
                 cx.subscribe_in(&tela, window, |this, _, entrou: &Entrou, window, cx| {
@@ -360,8 +358,8 @@ impl Janela {
         if !sessao.email.precisa_de_email {
             return self.mostrar_a_casa(servidor, sessao, window, cx);
         }
-        let (logo, camadas) = (self.logo.clone(), self.camadas.clone());
-        let tela = cx.new(|cx| FaltaEmail::nova(logo, camadas, servidor, sessao, window, cx));
+        let camadas = self.camadas.clone();
+        let tela = cx.new(|cx| FaltaEmail::nova(camadas, servidor, sessao, window, cx));
         self._ouve = Some(cx.subscribe_in(
             &tela,
             window,
@@ -413,9 +411,8 @@ impl Janela {
             }
         };
         let despedida = servidor.clone();
-        let logo = self.logo.clone();
-        let casa =
-            cx.new(|cx| Casa::nova(servidor, sessao, (call, saida), logo, pasta, window, cx));
+
+        let casa = cx.new(|cx| Casa::nova(servidor, sessao, (call, saida), pasta, window, cx));
         let aviso = self.atualiza.clone().into();
         casa.update(cx, |casa, cx| {
             casa.avisar_da_versao(aviso, cx);
@@ -480,7 +477,7 @@ impl Janela {
                     })
                     // A logo vermelha aqui contaria o fim da estreia antes da hora.
                     .when(estreando, |d| d.opacity(0.))
-                    .child(img(self.logo.clone()).size(px(18.)))
+                    .child(logo(18.))
                     .child(
                         div()
                             .text_size(px(13.))
@@ -534,7 +531,7 @@ impl Janela {
             .items_center()
             .justify_center()
             .gap(px(18.))
-            .child(img(self.logo.clone()).size(px(96.)))
+            .child(logo(96.))
     }
 
     fn atualizando(&self, demorou: bool, cx: &Context<Self>) -> impl IntoElement {
@@ -755,16 +752,15 @@ impl Janela {
                 }
             }
             outra => {
-                let logo = janela.logo.clone();
                 // "estreia-1500" é a estreia em um segundo e meio, com a casa por baixo.
                 let instante = outra
                     .strip_prefix("estreia-")
                     .and_then(|ms| ms.parse().ok());
                 if instante.is_some() {
-                    janela.estrear(Estreia::nova(logo.clone(), instante), cx);
+                    janela.estrear(Estreia::nova(instante), cx);
                 }
                 let outra = if instante.is_some() { "casa" } else { outra };
-                let casa = cx.new(|cx| Casa::de_mentira(outra, logo, window, cx));
+                let casa = cx.new(|cx| Casa::de_mentira(outra, window, cx));
                 let aviso = janela.atualiza.clone().into();
                 casa.update(cx, |casa, cx| casa.avisar_da_versao(aviso, cx));
                 janela.tela = Tela::Casa(casa);
@@ -795,6 +791,9 @@ impl Janela {
 
     /// Se o que a janela mostra já foi carregado.
     pub fn pronta(&self, window: &mut Window, cx: &mut gpui::App) -> bool {
-        self.logo.clone().get_render_image(window, cx).is_some()
+        let estreia = self.estreia.as_ref();
+        let logos = estreia.map(|e| e.read(cx).logos());
+        let mut logos = logos.into_iter().flatten();
+        logos.all(|logo| logo.get_render_image(window, cx).is_some())
     }
 }

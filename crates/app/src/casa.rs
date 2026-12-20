@@ -21,8 +21,8 @@ use crate::{
 };
 use call::Call;
 use gpui::{
-    AnyElement, AnyView, App, Context, Entity, EventEmitter, Image, Subscription, Window, div,
-    prelude::*, rgb,
+    AnyElement, AnyView, App, Context, Entity, EventEmitter, Subscription, Window, div, prelude::*,
+    rgb,
 };
 use nucleo::{
     protocolo::{Movimento, Sala, Sessao},
@@ -30,7 +30,7 @@ use nucleo::{
 };
 use servidor::Servidor;
 use som::Saida;
-use std::{path::PathBuf, rc::Rc, sync::Arc};
+use std::{path::PathBuf, rc::Rc};
 
 /// Por que se voltou à tela de entrar.
 pub enum Saiu {
@@ -59,7 +59,6 @@ impl Casa {
         servidor: Servidor,
         sessao: Sessao,
         (call, saida): (Call, Saida),
-        logo: Arc<Image>,
         pasta: Option<PathBuf>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -118,7 +117,7 @@ impl Casa {
             membros: cx.new(|cx| Membros::novo(comum.clone(), cx)),
             voz: cx.new(|cx| Voz::nova(comum.clone(), cx)),
             chat: cx.new(|cx| Chat::novo(comum.clone(), window, cx)),
-            inicio: cx.new(|cx| Inicio::novo(comum.clone(), logo, cx)),
+            inicio: cx.new(|cx| Inicio::novo(comum.clone(), cx)),
             amigos: None,
             gente_a_vista: true,
             comum,
@@ -620,17 +619,12 @@ pub mod de_mentira {
     }
 
     impl Casa {
-        pub fn de_mentira(
-            qual: &str,
-            logo: Arc<Image>,
-            window: &mut Window,
-            cx: &mut Context<Self>,
-        ) -> Self {
+        pub fn de_mentira(qual: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
             let call = Call::nova(call::Aparelhos::DeMentira).expect("a thread da call abre");
             let som = (call, Saida::muda());
             let sessao = Sessao::default();
             let servidor = Servidor::novo("http://127.0.0.1:9");
-            let mut casa = Self::nova(servidor, sessao, som, logo, None, window, cx);
+            let mut casa = Self::nova(servidor, sessao, som, None, window, cx);
             let comum = casa.comum.clone();
             comum.dados.update(cx, |d, _| {
                 encher(d);

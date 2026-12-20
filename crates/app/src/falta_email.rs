@@ -9,8 +9,7 @@ use crate::{
     pecas::{Tom, botao, elo, explica, recado},
 };
 use gpui::{
-    Context, Entity, EventEmitter, Focusable, Image, Subscription, Task, Window, div, prelude::*,
-    px, rgb,
+    Context, Entity, EventEmitter, Focusable, Subscription, Task, Window, div, prelude::*, px, rgb,
 };
 use nucleo::{
     codigo::{self, parece_email},
@@ -18,7 +17,6 @@ use nucleo::{
     tema,
 };
 use servidor::{Erro, Servidor};
-use std::sync::Arc;
 
 pub enum Resolveu {
     Segue(Servidor, Box<Sessao>),
@@ -33,7 +31,6 @@ enum Pedido {
 }
 
 pub struct FaltaEmail {
-    logo: Arc<Image>,
     camadas: Entity<Camadas>,
     servidor: Servidor,
     sessao: Sessao,
@@ -53,7 +50,6 @@ impl EventEmitter<Resolveu> for FaltaEmail {}
 
 impl FaltaEmail {
     pub fn nova(
-        logo: Arc<Image>,
         camadas: Entity<Camadas>,
         servidor: Servidor,
         sessao: Sessao,
@@ -78,7 +74,6 @@ impl FaltaEmail {
                     _ => cx.notify(),
                 })
             }),
-            logo,
             camadas,
             servidor,
             sessao,
@@ -234,7 +229,7 @@ impl Render for FaltaEmail {
             let elo = elo("sem-email", "entrar sem e-mail por agora").on_click(segue);
             div().flex().justify_center().child(elo)
         });
-        cartao(&self.logo, "falta-email", |d| {
+        cartao("falta-email", |d| {
             d.child(pede)
                 .child(campo)
                 .children(self.erro.clone().map(recado))

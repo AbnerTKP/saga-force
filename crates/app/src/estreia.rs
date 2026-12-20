@@ -2,6 +2,7 @@
 //! app já vai entrando na conta, e aparece quando ela acaba.
 
 use crate::{
+    imagens::LOGO as VERMELHA,
     pecas::{PRETO, explica},
     sistema,
 };
@@ -88,7 +89,7 @@ impl EventEmitter<Passou> for Estreia {}
 
 impl Estreia {
     /// `None` se ela já passou aqui. Sem pasta não dá para saber, e aí também não passa.
-    pub fn da_primeira_vez(pasta: Option<&Path>, vermelha: Arc<Image>) -> Option<Self> {
+    pub fn da_primeira_vez(pasta: Option<&Path>) -> Option<Self> {
         let marca = pasta?.join(MARCA);
         if marca.exists() {
             return None;
@@ -96,17 +97,22 @@ impl Estreia {
         // Marca-se no começo: se algo der errado no meio, ela não volta a cada abertura.
         std::fs::create_dir_all(pasta?).ok()?;
         std::fs::write(marca, crate::VERSAO).ok()?;
-        Some(Self::nova(vermelha, None))
+        Some(Self::nova(None))
     }
 
-    pub fn nova(vermelha: Arc<Image>, parada: Option<f32>) -> Self {
-        let azul = include_bytes!("../recursos/logo-azul-256.png").to_vec();
+    pub fn nova(parada: Option<f32>) -> Self {
+        let abrir = |png: &[u8]| Arc::new(Image::from_bytes(ImageFormat::Png, png.to_vec()));
         Self {
-            azul: Arc::new(Image::from_bytes(ImageFormat::Png, azul)),
-            vermelha,
+            azul: abrir(include_bytes!("../recursos/logo-azul-256.png")),
+            vermelha: abrir(VERMELHA),
             comecou: None,
             parada,
         }
+    }
+
+    #[cfg(feature = "foto")]
+    pub fn logos(&self) -> [Arc<Image>; 2] {
+        [self.azul.clone(), self.vermelha.clone()]
     }
 
     /// Que instante desenhar agora. Antes de a janela aparecer e de as logos abrirem, é o começo.
@@ -318,9 +324,7 @@ mod testes {
 
     #[gpui::test]
     fn anda_sozinha_e_da_lugar_ao_app(cx: &mut gpui::TestAppContext) {
-        let logo = include_bytes!("../recursos/logo-256.png").to_vec();
-        let logo = Arc::new(Image::from_bytes(ImageFormat::Png, logo));
-        let janela = cx.add_window(|_, _| Estreia::nova(logo, None));
+        let janela = cx.add_window(|_, _| Estreia::nova(None));
         let acabou = std::rc::Rc::new(std::cell::Cell::new(false));
         let (avisa, estreia) = (acabou.clone(), janela.root(cx).unwrap());
         let _ouve = cx.update(|cx| cx.subscribe(&estreia, move |_, _: &Passou, _| avisa.set(true)));
@@ -350,8 +354,7 @@ mod testes {
     #[test]
     fn so_na_primeira_vez() {
         let pasta = std::env::temp_dir().join(format!("saga-force-estreia-{}", std::process::id()));
-        let logo = Arc::new(Image::from_bytes(ImageFormat::Png, Vec::new()));
-        let vem = |pasta| Estreia::da_primeira_vez(pasta, logo.clone()).is_some();
+        let vem = |pasta| Estreia::da_primeira_vez(pasta).is_some();
         assert!(vem(Some(&pasta)));
         assert!(!vem(Some(&pasta)));
         assert!(!vem(None));
