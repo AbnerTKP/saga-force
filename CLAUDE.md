@@ -155,6 +155,11 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
   programa vem por trás (antes, a música a esperava). **A causa no computador do amigo não foi vista**: o
   registro dele (`[música]`) é que diz. O `tar` do Windows também não abre caminho com letra fora da tabela do
   sistema, e por isso roda dentro da pasta, só com o nome da versão.
+- **O que já se descartou dessa falha, medido em 20/12/2026 no Windows do dono:** falta de motor de JavaScript
+  (36 de 36 músicas que o grupo já tinha pedido foram achadas sem ele), o arquivo não virar som (webm e m4a, do
+  começo e do meio: `toda_musica_baixada_vira_som`), a permissão do cargo e a escolha do anfitrião. A versão 1.0.0
+  não anotava por que a busca falhou; da 1.0.1 em diante o registro diz. A versão do `yt-dlp` se pergunta por dois
+  caminhos, como na Saga: a página do GitHub e, se ela falhar, a API.
 - **O download recusado é refeito na hora, até três vezes, em vez de a música ser pulada** (`insistir`, em
   `musica/src/lib.rs`). O YouTube acha a música e recusa o arquivo ao acaso (HTTP 403). Medido em
   19/12/2026, com 80 músicas: 18 recusadas na primeira, 13 delas vieram na segunda e as outras 5 na
