@@ -5,6 +5,11 @@ lugar: o servidor novo abre o mesmo banco. O app de cada um se troca sozinho, pe
 
 Tudo abaixo mexe na produção ou chega aos amigos, então só se faz com o sim do dono naquele momento.
 
+**Aconteceu em 19/12/2026.** O servidor trocou às 23:51, com 2 segundos sem atender e uma call de cinco pessoas
+seguindo sem perda. O Release `v1.0.0` saiu logo depois, só com o Windows: o dono quis o Mac em seguida. O
+ensaio da instalação passou nas partes de 1 a 6 e foi parado antes da 7, porque um terminal piscava na tela dele
+no meio de um jogo.
+
 ## Antes
 
 1. **Os pacotes.** Uma tag `v1.0.0` aqui faz o GitHub compilar tudo: em Actions, sistemas, baixe
@@ -38,8 +43,9 @@ Tudo abaixo mexe na produção ou chega aos amigos, então só se faz com o sim 
    ferramentas/publicar-app.sh 1.0.0 "A Saga agora é o SAGA FORCE: cara nova, e a mesma conta de sempre"
    ```
 
-   Não prometa que ele pesa menos antes de medir os dois no computador do dono, com o mesmo uso. Em
-   19/12/2026 pesava mais, por causa das imagens; isso foi corrigido, e a medida de verdade ainda falta.
+   Rode com os três instaladores na pasta: uma versão só entra na lista uma vez, e um sistema que faltou
+   espera a próxima. O peso foi medido em 19/12/2026 no computador do dono, com os dois na mesma call: 79 MB
+   de memória contra 385, e 3,3% de processador contra 6,5.
 3. **O app de quem já usa.** No repositório da Saga, crie o Release `v1.0.0` como o mais recente, com o
    `.exe`, o `.AppImage`, o `.dmg`, o `latest.yml` e o `latest-linux.yml`. É isto que chega a todos, e é
    o passo que não tem volta. Em até quinze minutos cada Saga aberta baixa e oferece reiniciar.
