@@ -873,7 +873,7 @@ checksum = "cd17eb909a8c6a894926bfcc3400a4bb0e732f5a57d37b1f14e8b29e329bace8"
 
 [[package]]
 name = "call"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "block2 0.6.2",
  "dispatch2",
@@ -973,7 +973,7 @@ dependencies = [
 
 [[package]]
 name = "central"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -3712,7 +3712,7 @@ dependencies = [
 
 [[package]]
 name = "instalador"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "embed-resource",
  "windows 0.62.2",
@@ -4527,7 +4527,7 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
 name = "musica"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "log",
  "nucleo",
@@ -4778,7 +4778,7 @@ dependencies = [
 
 [[package]]
 name = "nucleo"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chrono",
  "serde",
@@ -6740,7 +6740,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "saga-force"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "arboard",
  "call",
@@ -7006,7 +7006,7 @@ dependencies = [
 
 [[package]]
 name = "servidor"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "nucleo",
  "serde",
@@ -7205,7 +7205,7 @@ dependencies = [
 
 [[package]]
 name = "som"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "cpal",
  "nnnoiseless",
