@@ -13,6 +13,8 @@ use crate::membros;
 use crate::participantes::em_call_por_sala;
 use crate::plataforma;
 use crate::registro::dizer;
+use crate::relatos;
+use crate::relogio::agora;
 
 pub fn contas(c: &Central, p: &Pedido) -> Res<Value> {
     let eu = quem::conta(c, p)?;
@@ -43,6 +45,25 @@ pub async fn recuperacao(c: &Arc<Central>, p: &mut Pedido) -> Res<Value> {
         emitida.apelido, eu.apelido
     ));
     Ok(emitida.resposta)
+}
+
+pub fn relatos(c: &Central, p: &Pedido) -> Res<Value> {
+    let eu = quem::conta(c, p)?;
+    Ok(json!({ "relatos": relatos::listar(&c.db(), eu.id)? }))
+}
+
+pub fn registro_do_relato(c: &Central, p: &Pedido) -> Res<Value> {
+    let eu = quem::conta(c, p)?;
+    let id = js::id_do_texto(p.consulta("id").as_deref());
+    Ok(json!({ "registro": relatos::registro(&c.db(), eu.id, id)? }))
+}
+
+pub async fn decidir_relato(c: &Arc<Central>, p: &mut Pedido) -> Res<Value> {
+    let eu = quem::conta(c, p)?;
+    let corpo = p.json().await?;
+    let id = js::id(corpo.get("id"));
+    let relato = relatos::decidir(&c.db(), eu.id, id, corpo.get("estado"), agora())?;
+    Ok(json!({ "relato": relato }))
 }
 
 pub async fn servidores(c: &Arc<Central>, p: &mut Pedido) -> Res<Value> {

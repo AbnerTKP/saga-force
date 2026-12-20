@@ -4,6 +4,7 @@ use central::mensagens::{
     Anexo, Conteudo, Onde, QUANTAS, QuemApaga, apagadas_desde, apagar, contar_nao_lidas, enviar,
     listar,
 };
+use central::plataforma::garantir_dono_da_saga;
 use central::relogio::agora;
 use central::{relatos, salas};
 use serde_json::{Value, json};
@@ -204,4 +205,53 @@ fn cada_um_tem_o_seu_teto_de_relatos_por_hora() {
         relatar(None, 20_000 + i).unwrap();
     }
     recusou(relatar(None, 30_000), 429, "");
+}
+
+#[test]
+fn so_o_dono_da_saga_le_os_relatos_e_decide() {
+    let casa = Casa::nova();
+    let (abner, juninho) = (casa.conta("abner").id, casa.conta("juninho").id);
+    garantir_dono_da_saga(&casa.db, "abner").unwrap();
+    let relatar = |quem, texto: &str, registro: Option<&str>, em| {
+        let pedido = json!({ "tipo": "erro", "texto": texto, "registro": registro,
+            "contexto": { "versao": "FORCE 1.0.1" } });
+        relatos::relatar(&casa.db, quem, &pedido, em).unwrap()
+    };
+    let velho = relatar(
+        Some(juninho),
+        "o som sumiu",
+        Some("linha do registro"),
+        1000,
+    );
+    let sem_conta = relatar(None, "não consigo entrar", None, 2000);
+
+    let de_fora = "dono da Saga";
+    let decide =
+        |quem, id, estado: &str| relatos::decidir(&casa.db, quem, id, Some(&json!(estado)), 5000);
+    recusou(relatos::listar(&casa.db, juninho), 403, de_fora);
+    recusou(relatos::registro(&casa.db, juninho, velho), 403, de_fora);
+    recusou(decide(juninho, velho, "feito"), 403, de_fora);
+
+    let todos = || relatos::listar(&casa.db, abner).unwrap();
+    let ids = || -> Vec<i64> { todos().iter().map(id).collect() };
+    assert_eq!(ids(), [sem_conta, velho], "o mais novo em cima");
+    let lidos = todos();
+    assert_eq!(lidos[0]["quem"], Value::Null);
+    assert_eq!(lidos[0]["temRegistro"], false);
+    assert_eq!(lidos[1]["quem"]["apelido"], "juninho");
+    assert_eq!(lidos[1]["contexto"]["versao"], "FORCE 1.0.1");
+    assert_eq!(lidos[1]["temRegistro"], true);
+    assert!(lidos[1].get("registro").is_none(), "só vem quando se pede");
+    let registro = relatos::registro(&casa.db, abner, velho).unwrap();
+    assert_eq!(registro, "linha do registro");
+    recusou(relatos::registro(&casa.db, abner, sem_conta), 404, "");
+
+    let decidido = decide(abner, sem_conta, "feito").unwrap();
+    assert_eq!(decidido["estado"], "feito");
+    assert_eq!(decidido["decididoEm"], 5000);
+    assert_eq!(ids(), [velho, sem_conta], "o que falta decidir vem antes");
+    let de_volta = decide(abner, sem_conta, "novo").unwrap();
+    assert_eq!(de_volta["decididoEm"], Value::Null);
+    recusou(decide(abner, velho, "talvez"), 400, "");
+    recusou(decide(abner, 9999, "feito"), 404, "");
 }

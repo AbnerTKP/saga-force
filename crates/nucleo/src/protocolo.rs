@@ -521,6 +521,47 @@ pub struct ContaDaSaga {
     pub recuperacao_ate: Option<i64>,
 }
 
+/// O que o dono da Saga decidiu sobre um relato.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EstadoDoRelato {
+    #[default]
+    Novo,
+    Aceito,
+    Feito,
+    Recusado,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct ContextoDoRelato {
+    pub versao: Option<String>,
+    pub sistema: Option<String>,
+    pub servidor: Option<String>,
+    pub tela: Option<String>,
+}
+
+/// Um erro ou uma ideia, mandado pelo botão "Relatar".
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct RelatoDaSaga {
+    pub id: i64,
+    pub tipo: String,
+    pub texto: String,
+    pub contexto: ContextoDoRelato,
+    pub estado: EstadoDoRelato,
+    pub tem_registro: bool,
+    pub criado_em: i64,
+    pub decidido_em: Option<i64>,
+    pub quem: Option<ContaDaSaga>,
+}
+
+impl RelatoDaSaga {
+    pub fn e_ideia(&self) -> bool {
+        self.tipo == "melhoria"
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ContagemDeSalas {
