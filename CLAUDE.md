@@ -26,9 +26,10 @@ lendo o login e os ajustes `cantinho.*` que a Saga guardou naquele computador.
 O esqueleto, a primeira call, o dia a dia, a live inteira, o servidor em Rust e o ensaio da troca estão
 escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
 
-- **Uma call de verdade, com gente dos dois lados.** Nada de som, microfone, câmera ou live foi
-  confirmado por uma pessoa, e a regra do dono continua valendo: se a voz não for e voltar sem eco e a
-  live não aparecer em 1080p, o caminho muda antes da troca. O que não
+- **A call de verdade, com gente dos dois lados, começou em 19/12/2026**, com o FORCE instalado no computador
+  do dono e os amigos na Saga. A voz vai e volta; um amigo ainda a ouviu um pouco abafada, e falta ele dizer se
+  os consertos de `eco.rs` e dos 80 kb/s resolveram. A regra do dono continua valendo: se a voz não for e voltar
+  sem eco e a live não aparecer em 1080p, o caminho muda antes da troca. O que não
   depende de ouvido foi provado em 19/12/2026 com duas contas e um LiveKit neste PC (`call_inteira.rs`): o
   mudo do moderador, o aviso de quem é movido, a própria live, e o servidor de voz caindo e voltando no meio
   de uma live, que volta sozinha em uns 4,5 s.
@@ -58,6 +59,18 @@ escritos (18 e 19/12/2026). Falta o que só acontece fora daqui:
   no mesmo microfone. O Chromium pede cru, e o cpal não sabe pedir, então quem abre somos nós. O
   registro diz se abriu com ou sem os filtros. Não se diz ao Windows que é uma conversa: pela
   documentação, ele baixaria o volume do jogo.
+- **De fone, o cancelamento de eco sai do caminho** (`eco.rs`). Com duas pessoas falando juntas, ele tomava a
+  voz de uma pelo eco da outra: nos primeiros dez segundos sumia 48% da fala, e aos cinquenta, 7%. Sem ele,
+  0,3%. É fone quando algo toca e o microfone continua quieto; volta a ser caixa de som quando o volume do
+  microfone sobe e desce junto com o que toca. Na dúvida, o cancelamento fica, e com ele ligado as vozes
+  juntas continuam se engolindo. Medido em 19/12/2026 com fala sintética; a Saga não se conseguiu medir nisso.
+- **A voz vai a 80 kb/s, e não aos 48 de sempre do SDK e da Saga.** A 48 ou 64, a compressão tirava de 2 a
+  3 dB entre 4 e 8 kHz, que é onde a fala fica clara; a 80 chega igual. No resto do caminho (ganho, ruído, RNNoise),
+  os dois apps deram o mesmo espectro, com a mesma fala.
+- **Pelo IPv6, a VPS fica a 132 ms; pelo IPv4, a 8.** O LiveKit oferece os dois, e no meio de uma call o WebRTC
+  pode trocar de um para o outro: em 19/12/2026 o dono ficou onze minutos com 118 ms e voltou sozinho. O
+  conserto é no `livekit.yaml` da VPS (`rtc: ips: excludes: ["::/0"]`), provado aqui na mesma versão 1.9.12,
+  e só entra com o sim do dono, porque pede reiniciar o LiveKit. O SDK não deixa escolher pelo app.
 - **Escolhido, um microfone ou uma saída de som vale de novo assim que reconecta.** Enquanto está fora, vale
   o do sistema. No microfone é o Windows que avisa (`aparelhos/windows.rs`); na saída, pergunta-se a cada
   segundo, e só enquanto se toca na de reserva (`saida.rs`). Sem isso, um fone que piscava deixava a pessoa
