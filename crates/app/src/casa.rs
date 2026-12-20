@@ -148,9 +148,15 @@ impl Casa {
 
     /// A introdução do FORCE, uma vez só, e só para quem tinha a Saga neste computador.
     pub fn apresentar(&self, window: &mut Window, cx: &mut App) {
-        let teve_a_saga = || crate::heranca::pasta_da_saga().is_some_and(|p| p.is_dir());
-        if !self.comum.dados.read(cx).ajustes().apresentado && teve_a_saga() {
+        if self.comum.dados.read(cx).ajustes().apresentado {
+            return;
+        }
+        if crate::heranca::pasta_da_saga().is_some_and(|p| p.is_dir()) {
             crate::introducao::abrir(&self.comum, window, cx);
+        } else {
+            // Não há o que contar a quem nunca teve a Saga, e a próxima abertura já não é a primeira.
+            let dados = &self.comum.dados;
+            dados.update(cx, |d, cx| d.ajustar(cx).apresentado = true);
         }
     }
 

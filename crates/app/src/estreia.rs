@@ -1,6 +1,6 @@
 //! Toda vez que o app abre, até o dono pedir para parar: a logo azul da Saga queima, a vermelha aparece em
 //! brasa, e o nome ganha o FORCE. Por baixo, o app já vai entrando na conta, e aparece quando ela acaba. Um
-//! clique pula.
+//! clique pula, menos na primeira vez.
 
 use crate::{
     chama::{ABAIXO, ALTURA, Chama, FIM as SAI, LARGURA},
@@ -28,6 +28,8 @@ pub struct Estreia {
     chama: Option<Chama>,
     quadro: Option<Arc<RenderImage>>,
     comecou: Option<Instant>,
+    /// Um clique a pula.
+    pula: bool,
     /// Numa foto, o instante que se quer ver.
     parada: Option<f32>,
 }
@@ -35,11 +37,12 @@ pub struct Estreia {
 impl EventEmitter<Passou> for Estreia {}
 
 impl Estreia {
-    pub fn nova(parada: Option<f32>) -> Self {
+    pub fn nova(parada: Option<f32>, pula: bool) -> Self {
         Self {
             chama: None,
             quadro: None,
             comecou: None,
+            pula,
             parada,
         }
     }
@@ -106,7 +109,8 @@ impl Render for Estreia {
                     // Quem tem pressa clica, e ela sai do mesmo jeito que sairia.
                     let ja = Duration::from_secs_f32(SAI / 1000.);
                     let sai = Instant::now().checked_sub(ja);
-                    if this.comecou.is_some_and(|c| c.elapsed() < ja) && sai.is_some() {
+                    let anda = this.comecou.is_some_and(|c| c.elapsed() < ja);
+                    if this.pula && anda && sai.is_some() {
                         this.comecou = sai;
                         cx.notify();
                     }
@@ -130,7 +134,7 @@ mod testes {
 
     #[gpui::test]
     fn anda_sozinha_e_da_lugar_ao_app(cx: &mut gpui::TestAppContext) {
-        let janela = cx.add_window(|_, _| Estreia::nova(None));
+        let janela = cx.add_window(|_, _| Estreia::nova(None, true));
         let acabou = std::rc::Rc::new(std::cell::Cell::new(false));
         let (avisa, estreia) = (acabou.clone(), janela.root(cx).unwrap());
         let _ouve = cx.update(|cx| cx.subscribe(&estreia, move |_, _: &Passou, _| avisa.set(true)));
@@ -155,5 +159,21 @@ mod testes {
         assert!(!acabou.get());
         pular_para(FIM as u64);
         assert!(acabou.get());
+    }
+
+    #[gpui::test]
+    fn um_clique_pula_menos_na_primeira_vez(cx: &mut gpui::TestAppContext) {
+        for pula in [true, false] {
+            let (estreia, cx) = cx.add_window_view(|_, _| Estreia::nova(None, pula));
+            cx.run_until_parked();
+            estreia.update(cx, |e, cx| {
+                e.comecou = Some(Instant::now());
+                cx.notify();
+            });
+            cx.run_until_parked();
+            cx.simulate_click(gpui::point(px(40.), px(40.)), gpui::Modifiers::default());
+            let passou = estreia.read_with(cx, |e, _| e.comecou.unwrap().elapsed());
+            assert_eq!(passou.as_secs_f32() * 1000. >= SAI, pula);
+        }
     }
 }

@@ -1,4 +1,5 @@
 //! A introdução de quem vem da Saga, uma vez só: o que mudou de nome, quanto ele gasta a menos, e o Rust.
+//! Não se pula: passa-se pelas três telas, e a do consumo só anda depois de queimar.
 
 use crate::{
     barras::{Barras, LADO, LARGURA as LARGURA_DAS_BARRAS, LINHA, SAGA, TOPO},
@@ -68,6 +69,8 @@ pub struct Introducao {
     barras: Option<Barras>,
     quadro: Option<Arc<RenderImage>>,
     comecou: Option<Instant>,
+    /// As barras já queimaram até o fim uma vez.
+    queimou: bool,
     /// Numa foto, o instante que se quer ver.
     parada: Option<f32>,
 }
@@ -91,6 +94,7 @@ pub fn abrir(comum: &Comum, window: &mut Window, cx: &mut App) -> Entity<Introdu
         barras: None,
         quadro: None,
         comecou: None,
+        queimou: false,
         parada: None,
     });
     let caixa = vista.clone();
@@ -193,6 +197,7 @@ impl Introducao {
 
     fn consumo(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let ms = self.instante(window, cx);
+        self.queimou |= ms >= Barras::fim(MEDIDAS.len());
         let acabou = ms >= Barras::fim(MEDIDAS.len()) && self.parada.is_none();
         // Depois de apagar, o último desenho fica.
         if !acabou || self.quadro.is_none() || self.barras.is_some() {
@@ -388,6 +393,7 @@ impl Render for Introducao {
                 .bg(rgb(cor))
         });
         let ultima = tela + 1 == QUANTAS;
+        let espera = tela == 1 && !self.queimou;
         moldura(LARGURA)
             .overflow_hidden()
             .text_size(px(14.))
@@ -408,20 +414,11 @@ impl Render for Introducao {
                     .h(px(PE))
                     .px(px(LADO))
                     .child(div().flex().flex_1().gap(px(6.)).children(pontos))
-                    .child(
-                        botao(
-                            "voltar",
-                            Tom::Comum,
-                            None,
-                            if tela == 0 { "Pular" } else { "Voltar" },
+                    .children(tela.checked_sub(1).map(|antes| {
+                        botao("voltar", Tom::Comum, None, "Voltar").on_click(
+                            cx.listener(move |this, _, window, cx| this.ir(antes, window, cx)),
                         )
-                        .on_click(cx.listener(
-                            move |this, _, window, cx| match tela.checked_sub(1) {
-                                Some(antes) => this.ir(antes, window, cx),
-                                None => this.acabar(window, cx),
-                            },
-                        )),
-                    )
+                    }))
                     .child(
                         botao(
                             "continuar",
@@ -429,8 +426,12 @@ impl Render for Introducao {
                             None,
                             if ultima { "Começar" } else { "Continuar" },
                         )
+                        .when(espera, |b| b.opacity(0.4).cursor_default())
                         .on_click(cx.listener(
                             move |this, _, window, cx| {
+                                if espera {
+                                    return;
+                                }
                                 if ultima {
                                     this.acabar(window, cx);
                                 } else {

@@ -103,8 +103,11 @@ impl Janela {
     pub fn nova(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let ensaio = sistema::ensaio().map(|p| p.join("dados"));
         let pasta = ensaio.clone().or_else(ajustes::pasta);
+        // Na primeira vez ninguém pula a abertura nem a introdução: foi o que o dono pediu.
+        let ajustes = pasta.as_ref().map(|p| p.join(ajustes::ARQUIVO));
+        let ja_viu = ajustes.is_some_and(|a| Ajustes::ler(&a).apresentado);
         let mut janela = Self::vazia(pasta, window, cx);
-        janela.estrear(Estreia::nova(None), cx);
+        janela.estrear(Estreia::nova(None, ja_viu), cx);
         #[cfg(feature = "foto")]
         if ensaio.is_some() {
             assert_ne!(janela.endereco, servidor::PRODUCAO, "diga o SAGA_SERVIDOR");
@@ -755,7 +758,7 @@ impl Janela {
                     .strip_prefix("estreia-")
                     .and_then(|ms| ms.parse().ok());
                 if instante.is_some() {
-                    janela.estrear(Estreia::nova(instante), cx);
+                    janela.estrear(Estreia::nova(instante, true), cx);
                 }
                 let outra = if instante.is_some() { "pix" } else { outra };
                 let casa = cx.new(|cx| Casa::de_mentira(outra, window, cx));
