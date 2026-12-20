@@ -6,9 +6,10 @@ lugar: o servidor novo abre o mesmo banco. O app de cada um se troca sozinho, pe
 Tudo abaixo mexe na produção ou chega aos amigos, então só se faz com o sim do dono naquele momento.
 
 **Aconteceu em 19/12/2026.** O servidor trocou às 23:51, com 2 segundos sem atender e uma call de cinco pessoas
-seguindo sem perda. O Release `v1.0.0` saiu logo depois, só com o Windows: o dono quis o Mac em seguida. O
+seguindo sem perda. O Release `v1.0.0` saiu logo depois, primeiro com o Windows. O
 ensaio da instalação passou nas partes de 1 a 6 e foi parado antes da 7, porque um terminal piscava na tela dele
-no meio de um jogo.
+no meio de um jogo. O Mac e o Linux entraram no mesmo Release às 23:59. O `.dmg` foi compilado e nunca aberto: a cota do
+GitHub acabou naquela hora, e o ramo `mac` ficou esperando por ela.
 
 ## Antes
 
