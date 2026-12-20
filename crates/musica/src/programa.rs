@@ -239,9 +239,30 @@ fn abrir_pacote(pasta: &Path, versao: &str) -> Result<(), Erro> {
     Err(Erro::Outro(format!("abrir o pacote do yt-dlp: {motivo}")))
 }
 
-/// Pelo endereço para onde a página da última versão manda. A API responde o mesmo, mas aceita
-/// poucas perguntas por hora de cada casa.
+/// Sem saber a versão, o primeiro `/tocar` de um computador não tem o que baixar: são dois caminhos.
 fn ultima_versao() -> Result<String, Erro> {
+    pela_pagina().or_else(|erro| {
+        anotar(&format!("{erro}; perguntando à API"));
+        pela_api().map_err(|da_api| Erro::Outro(format!("{erro}; a API: {da_api}")))
+    })
+}
+
+/// Aceita poucas perguntas por hora de cada casa, e por isso fica de reserva.
+fn pela_api() -> Result<String, Erro> {
+    let url = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
+    versao_da_api(&baixar(url, Duration::from_secs(15))?)
+}
+
+fn versao_da_api(resposta: &[u8]) -> Result<String, Erro> {
+    let lida: serde_json::Value = serde_json::from_slice(resposta).unwrap_or_default();
+    let versao = lida["tag_name"].as_str().filter(|v| versao_valida(v));
+    versao
+        .map(str::to_owned)
+        .ok_or_else(|| Erro::Outro("resposta sem a versão".into()))
+}
+
+/// Pelo endereço para onde a página da última versão manda.
+fn pela_pagina() -> Result<String, Erro> {
     let agente: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(15)))
         .max_redirects(0)
@@ -452,6 +473,28 @@ mod testes {
         for ruim in ["", "../fora", "a/b", "a\\b", "1..2"] {
             assert!(!versao_valida(ruim), "{ruim}");
         }
+    }
+
+    #[test]
+    fn a_api_diz_a_versao_e_resposta_estranha_nao_vira_pasta() {
+        let diz = |r: &str| versao_da_api(r.as_bytes()).ok();
+        let certa = diz(r#"{"tag_name": "2026.12.12", "name": "yt-dlp"}"#);
+        assert_eq!(certa.as_deref(), Some("2026.12.12"));
+        for ruim in [
+            "",
+            "<html>",
+            "{}",
+            r#"{"tag_name": "../.."}"#,
+            r#"{"tag_name": 3}"#,
+        ] {
+            assert_eq!(diz(ruim), None, "{ruim}");
+        }
+    }
+
+    #[test]
+    #[ignore = "pergunta ao GitHub"]
+    fn os_dois_caminhos_dizem_a_mesma_versao() {
+        assert_eq!(pela_pagina().unwrap(), pela_api().unwrap());
     }
 
     #[test]
