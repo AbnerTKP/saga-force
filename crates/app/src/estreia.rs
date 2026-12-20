@@ -1,5 +1,5 @@
-//! A primeira vez que o app abre: a logo azul da Saga vira a vermelha, e o nome ganha o FORCE. Por baixo, o
-//! app já vai entrando na conta, e aparece quando ela acaba.
+//! Toda vez que o app abre, até o dono pedir para parar: a logo azul da Saga vira a vermelha, e o nome ganha o
+//! FORCE. Por baixo, o app já vai entrando na conta, e aparece quando ela acaba. Um clique pula.
 
 use crate::{
     imagens::LOGO as VERMELHA,
@@ -13,13 +13,10 @@ use gpui::{
 };
 use nucleo::tema;
 use std::{
-    path::Path,
     sync::Arc,
     time::{Duration, Instant},
 };
 
-/// Marca, na pasta do app, que ela já passou neste computador.
-const MARCA: &str = "estreia";
 /// O lado da logo, e o tamanho do nome.
 const LOGO: f32 = 148.;
 const NOME: f32 = 34.;
@@ -88,18 +85,6 @@ pub struct Estreia {
 impl EventEmitter<Passou> for Estreia {}
 
 impl Estreia {
-    /// `None` se ela já passou aqui. Sem pasta não dá para saber, e aí também não passa.
-    pub fn da_primeira_vez(pasta: Option<&Path>) -> Option<Self> {
-        let marca = pasta?.join(MARCA);
-        if marca.exists() {
-            return None;
-        }
-        // Marca-se no começo: se algo der errado no meio, ela não volta a cada abertura.
-        std::fs::create_dir_all(pasta?).ok()?;
-        std::fs::write(marca, crate::VERSAO).ok()?;
-        Some(Self::nova(None))
-    }
-
     pub fn nova(parada: Option<f32>) -> Self {
         let abrir = |png: &[u8]| Arc::new(Image::from_bytes(ImageFormat::Png, png.to_vec()));
         Self {
@@ -349,15 +334,5 @@ mod testes {
         assert!(!acabou.get());
         pular_para(FIM as u64);
         assert!(acabou.get());
-    }
-
-    #[test]
-    fn so_na_primeira_vez() {
-        let pasta = std::env::temp_dir().join(format!("saga-force-estreia-{}", std::process::id()));
-        let vem = |pasta| Estreia::da_primeira_vez(pasta).is_some();
-        assert!(vem(Some(&pasta)));
-        assert!(!vem(Some(&pasta)));
-        assert!(!vem(None));
-        std::fs::remove_dir_all(pasta).unwrap();
     }
 }

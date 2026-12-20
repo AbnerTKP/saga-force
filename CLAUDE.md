@@ -196,6 +196,8 @@ de hoje fala com ele sem saber da troca.
   fecharia o app de todo mundo para sempre.
 - **A Saga antiga sai do computador quando o FORCE já entrou na conta e o servidor responde
   `/atualizacao`**, que só o novo conhece. Antes disso ela é a garantia de alguém conseguir conversar.
+- **A animação da logo (`estreia.rs`) passa em toda abertura**, a pedido do dono em 19/12/2026 ("toda vez que
+  alguém abrir, até eu pedir pra parar"). Era só na primeira, e uma cópia de teste a gastou antes de ele ver.
 - **O login herdado vale só enquanto não existe `ajustes.json`.** Quem sai da conta no FORCE não volta a
   entrar pela sessão que a Saga deixou.
 - **`Lugar::de_ensaio` põe tudo numa pasta e num canto do registro que o Windows não olha.** Teste de

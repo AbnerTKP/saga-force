@@ -64,7 +64,7 @@ const PACIENCIA: Duration = Duration::from_secs(20);
 pub struct Janela {
     endereco: String,
     tela: Tela,
-    /// Só na primeira vez: cobre a tela até a logo azul virar a vermelha.
+    /// Ao abrir: cobre a tela até a logo azul virar a vermelha.
     estreia: Option<Entity<Estreia>>,
     /// O que abre por cima enquanto não se entra. Dentro da conta, a casa tem as suas.
     camadas: Entity<Camadas>,
@@ -103,12 +103,8 @@ impl Janela {
     pub fn nova(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let ensaio = sistema::ensaio().map(|p| p.join("dados"));
         let pasta = ensaio.clone().or_else(ajustes::pasta);
-        let mut janela = Self::vazia(pasta.clone(), window, cx);
-        // Uma cópia de teste não a gasta: ela é de quem instala.
-        let aqui = pasta.as_deref().filter(|_| sistema::instalado());
-        if let Some(estreia) = Estreia::da_primeira_vez(aqui) {
-            janela.estrear(estreia, cx);
-        }
+        let mut janela = Self::vazia(pasta, window, cx);
+        janela.estrear(Estreia::nova(None), cx);
         #[cfg(feature = "foto")]
         if ensaio.is_some() {
             assert_ne!(janela.endereco, servidor::PRODUCAO, "diga o SAGA_SERVIDOR");
