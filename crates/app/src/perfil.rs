@@ -292,6 +292,8 @@ impl Render for Perfil {
                     .absolute()
                     .top(px(10.))
                     .right(px(10.))
+                    // Está em cima da capa: sem isto, o clique que fecha o perfil também abria a capa.
+                    .occlude()
                     .rounded_full()
                     .bg(gpui::rgba(0x00000073))
                     .text_color(rgb(0xffffff))
