@@ -232,6 +232,11 @@ impl Atualiza {
         if self.mandou_instalar || self.ja_tentou {
             return;
         }
+        // Desligando, o Windows mataria o instalador no meio, e a versão contaria como já tentada. Ao
+        // ligar de novo, o app entra nela sozinho.
+        if sistema::desligando() {
+            return;
+        }
         if let Err(erro) = self.chamar_o_instalador(&instalador, Depois::Nada) {
             anotar("versão nova", &format!("o instalador não abriu: {erro}"));
         }

@@ -5,6 +5,7 @@ mod ajustes;
 mod amigos;
 mod atividade;
 mod atualiza;
+mod bandeja;
 mod barras;
 mod camadas;
 mod campo;
@@ -188,7 +189,7 @@ fn main() {
             while let Some(unico) = &mut unico
                 && unico.chamaram.next().await.is_some()
             {
-                let _ = janela.update(cx, |_, window, _| window.activate_window());
+                let _ = janela.update(cx, |_, window, _| sistema::trazer(window));
             }
         })
         .detach();

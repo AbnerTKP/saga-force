@@ -194,7 +194,10 @@ pub fn aposentar_a_saga() {
 
 pub fn pedir_para_fechar() {
     #[cfg(windows)]
-    instalador::dizer("O SAGA FORCE está aberto. Feche a janela dele e tente de novo.");
+    instalador::dizer(
+        "O SAGA FORCE está aberto. Clique com o botão direito no ícone dele, ao lado do relógio, escolha \
+         Sair e tente de novo.",
+    );
 }
 
 /// O que Aplicativos instalados chama. A pessoa já disse lá que quer tirar; aqui confirma-se uma vez.
@@ -212,21 +215,25 @@ pub fn desinstalar() {
     }
 }
 
+#[cfg(windows)]
+fn alca(window: &Window) -> Option<windows_sys::Win32::Foundation::HWND> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match HasWindowHandle::window_handle(window).ok()?.as_raw() {
+        RawWindowHandle::Win32(a) => Some(a.hwnd.get() as _),
+        _ => None,
+    }
+}
+
 /// Aberto pelo arranque do computador, o app vem encolhido e sem tomar o teclado: quem ligou a
 /// máquina ia fazer outra coisa. Ao clicar nele, abre do tamanho e no lugar de sempre.
 pub fn encolher(window: &Window, limites: Bounds<Pixels>) {
     #[cfg(windows)]
-    {
-        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    if let Some(alca) = alca(window) {
         use windows_sys::Win32::{
             Foundation::RECT,
             UI::WindowsAndMessaging::{
                 GetWindowPlacement, SW_SHOWMINNOACTIVE, SetWindowPlacement, WINDOWPLACEMENT,
             },
-        };
-        let alca = HasWindowHandle::window_handle(window).map(|a| a.as_raw());
-        let Ok(RawWindowHandle::Win32(alca)) = alca else {
-            return;
         };
         let escala = window.scale_factor();
         let em_pontos = |p: Pixels| (p.as_f32() * escala).round() as i32;
@@ -236,7 +243,7 @@ pub fn encolher(window: &Window, limites: Bounds<Pixels>) {
         };
         // SAFETY: a janela é nossa e está aberta; `lugar` diz o próprio tamanho.
         unsafe {
-            GetWindowPlacement(alca.hwnd.get() as _, &mut lugar);
+            GetWindowPlacement(alca, &mut lugar);
             lugar.showCmd = SW_SHOWMINNOACTIVE as u32;
             lugar.rcNormalPosition = RECT {
                 left: em_pontos(limites.left()),
@@ -244,7 +251,7 @@ pub fn encolher(window: &Window, limites: Bounds<Pixels>) {
                 right: em_pontos(limites.right()),
                 bottom: em_pontos(limites.bottom()),
             };
-            SetWindowPlacement(alca.hwnd.get() as _, &lugar);
+            SetWindowPlacement(alca, &lugar);
         }
     }
     #[cfg(not(windows))]
@@ -254,20 +261,60 @@ pub fn encolher(window: &Window, limites: Bounds<Pixels>) {
     }
 }
 
-pub fn esta_encolhido(window: &Window) -> bool {
+/// Encolhida na barra de tarefas ou escondida na bandeja.
+pub fn fora_da_vista(window: &Window) -> bool {
     #[cfg(windows)]
     {
-        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        use windows_sys::Win32::UI::WindowsAndMessaging::IsIconic;
-        let alca = HasWindowHandle::window_handle(window).map(|a| a.as_raw());
-        // SAFETY: a janela é nossa e está aberta, e a função só a consulta.
-        matches!(alca, Ok(RawWindowHandle::Win32(a)) if unsafe { IsIconic(a.hwnd.get() as _) } != 0)
+        use windows_sys::Win32::UI::WindowsAndMessaging::{IsIconic, IsWindowVisible};
+        // SAFETY: a janela é nossa e está aberta, e as funções só a consultam.
+        alca(window).is_some_and(|a| unsafe { IsIconic(a) != 0 || IsWindowVisible(a) == 0 })
     }
     #[cfg(not(windows))]
     {
         let _ = window;
         false
     }
+}
+
+/// Tira a janela da tela e da barra de tarefas. O app continua, com a call e tudo.
+pub fn esconder(window: &Window) {
+    #[cfg(windows)]
+    if let Some(alca) = alca(window) {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindowAsync};
+        // SAFETY: a janela é nossa e está aberta.
+        unsafe { ShowWindowAsync(alca, SW_HIDE) };
+    }
+    #[cfg(not(windows))]
+    let _ = window;
+}
+
+/// Põe a janela na frente, de onde quer que ela esteja.
+pub fn trazer(window: &Window) {
+    #[cfg(windows)]
+    if let Some(alca) = alca(window) {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            IsWindowVisible, SW_SHOW, ShowWindowAsync,
+        };
+        // SAFETY: a janela é nossa e está aberta.
+        unsafe {
+            if IsWindowVisible(alca) == 0 {
+                ShowWindowAsync(alca, SW_SHOW);
+            }
+        }
+    }
+    window.activate_window();
+}
+
+/// Se o computador está desligando, ou a pessoa saindo da conta do Windows.
+pub fn desligando() -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
+        // SAFETY: só consulta o sistema.
+        unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) != 0 }
+    }
+    #[cfg(not(windows))]
+    false
 }
 
 /// Em call, com um jogo pesado na frente, o Windows deixa a voz para depois: ela passa a vir antes

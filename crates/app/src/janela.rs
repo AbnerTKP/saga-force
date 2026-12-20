@@ -3,6 +3,7 @@
 use crate::{
     ajustes::{self, Ajustes},
     atualiza::{Atualiza, Fase, barra, em_porcento},
+    bandeja::{Bandeja, Pedido},
     camadas::Camadas,
     casa::{Casa, Saiu},
     entrar::{Entrou, TelaDeEntrar, do_registro},
@@ -15,6 +16,7 @@ use crate::{
     sistema::{self, Depois},
 };
 use call::{Aparelhos, Call};
+use futures::StreamExt;
 use gpui::{
     App, Context, Entity, FontWeight, IntoElement, KeyBinding, MouseButton, Render, Subscription,
     Task, Window, WindowControlArea, actions, deferred, div, prelude::*, px, rgb,
@@ -72,6 +74,8 @@ pub struct Janela {
     heranca: Option<Heranca>,
     atualiza: Entity<Atualiza>,
     aposentou: bool,
+    /// O ícone ao lado do relógio, para onde o X manda a janela.
+    bandeja: Option<Bandeja>,
     _ve_a_versao: Subscription,
     _ouve: Option<Subscription>,
     _tarefa: Option<Task<()>>,
@@ -91,6 +95,7 @@ impl Janela {
             camadas: cx.new(Camadas::nova),
             heranca: None,
             aposentou: false,
+            bandeja: None,
             _ve_a_versao: cx.observe_in(&atualiza, window, Self::andou_a_versao),
             atualiza,
             _ouve: None,
@@ -108,6 +113,7 @@ impl Janela {
         let ja_viu = ajustes.is_some_and(|a| Ajustes::ler(&a).apresentado);
         let mut janela = Self::vazia(pasta, window, cx);
         janela.estrear(Estreia::nova(None, ja_viu), cx);
+        janela.por_na_bandeja(window, cx);
         #[cfg(feature = "foto")]
         if ensaio.is_some() {
             assert_ne!(janela.endereco, servidor::PRODUCAO, "diga o SAGA_SERVIDOR");
@@ -135,6 +141,45 @@ impl Janela {
         janela
     }
 
+    fn por_na_bandeja(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let (pede, mut pedidos) = futures::channel::mpsc::unbounded();
+        self.bandeja = Bandeja::nova(pede);
+        cx.spawn_in(window, async move |_, cx| {
+            while let Some(pedido) = pedidos.next().await {
+                let _ = cx.update(|window, cx| match pedido {
+                    Pedido::Abrir => sistema::trazer(window),
+                    Pedido::Sair => cx.quit(),
+                });
+            }
+        })
+        .detach();
+        let este = cx.weak_entity();
+        window.on_window_should_close(cx, move |window, cx| {
+            este.update(cx, |this, cx| this.fechar(window, cx))
+                .unwrap_or(true)
+        });
+    }
+
+    /// O X, o Alt+F4 e o "Fechar janela" da barra de tarefas só escondem a janela, como no Discord.
+    /// Devolve se é para fechar de verdade.
+    fn fechar(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        if NO_MAC {
+            cx.hide();
+            return false;
+        }
+        // Sem o ícone, esconder seria sumir com o app.
+        let Some(bandeja) = self.bandeja.as_ref().filter(|b| b.a_vista()) else {
+            return true;
+        };
+        sistema::esconder(window);
+        if let Tela::Casa(casa) = &self.tela
+            && casa.update(cx, |casa, cx| casa.estreia_da_bandeja(cx))
+        {
+            bandeja.avisar();
+        }
+        false
+    }
+
     fn estrear(&mut self, estreia: Estreia, cx: &mut Context<Self>) {
         let estreia = cx.new(|_| estreia);
         cx.subscribe(&estreia, |this, _, _: &Passou, cx| {
@@ -151,6 +196,7 @@ impl Janela {
             casa.update(cx, |casa, cx| casa.encerrar(cx));
         }
         self.atualiza.update(cx, |a, _| a.ao_fechar());
+        self.bandeja = None;
     }
 
     /// Achou versão nova logo ao abrir: entra-se já nela.
@@ -181,7 +227,7 @@ impl Janela {
                         cx.background_executor().timer(PARA_LER).await;
                         let _ = this.update_in(cx, |this: &mut Self, window, cx| {
                             if matches!(this.tela, Tela::Atualizando { .. }) {
-                                let depois = match sistema::esta_encolhido(window) {
+                                let depois = match sistema::fora_da_vista(window) {
                                     true => Depois::AbreEncolhido,
                                     false => Depois::Abre,
                                 };

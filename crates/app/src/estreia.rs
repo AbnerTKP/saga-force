@@ -57,7 +57,7 @@ impl Estreia {
         if let Some(parada) = self.parada {
             return parada;
         }
-        if self.comecou.is_none() && self.chama.is_some() && !sistema::esta_encolhido(window) {
+        if self.comecou.is_none() && self.chama.is_some() && !sistema::fora_da_vista(window) {
             self.comecou = Some(Instant::now());
         }
         let passou = self.comecou.map_or(Duration::ZERO, |c| c.elapsed());

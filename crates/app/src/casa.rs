@@ -161,6 +161,17 @@ impl Casa {
     }
 
     /// Sai da sala antes de a janela acabar, para ninguém ficar vendo um fantasma na call.
+    /// Se é a primeira vez que alguém esconde a janela neste computador.
+    pub fn estreia_da_bandeja(&self, cx: &mut App) -> bool {
+        self.comum.dados.update(cx, |d, cx| {
+            let estreia = !d.ajustes().sabe_da_bandeja;
+            if estreia {
+                d.ajustar(cx).sabe_da_bandeja = true;
+            }
+            estreia
+        })
+    }
+
     pub fn encerrar(&mut self, cx: &mut App) {
         self.comum.dados.update(cx, |d, _| d.gravar_ja());
         self.comum.chamada.update(cx, |c, _| c.encerrar());

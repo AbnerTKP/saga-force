@@ -220,6 +220,14 @@ de hoje fala com ele sem saber da troca.
 - **A introdução (`introducao.rs`) aparece uma vez por computador**, e só onde a Saga já esteve: quem nunca a
   teve não precisa saber que ela mudou. O dono pediu "uns modais com gráficos mostrando a % do consumo e dizendo
   que é em rust agora", e entre três desenhos escolheu a barra que queima (`barras.rs`). Só os botões a fecham.
+- **O X não fecha, esconde** (`bandeja.rs`), a pedido do dono em 20/12/2026: "quero só que ele se esconda igual o
+  discord e fique la no canto". O app fica no ícone ao lado do relógio, com a call e tudo; sai-se dele pelo botão
+  direito, em Sair. Na primeira vez o Windows conta isso num aviso. **Sem o ícone no lugar, o X fecha de verdade**:
+  esconder seria sumir com o app. O ícone tem a própria linha de execução, porque o menu aberto para quem o abriu.
+  No Mac o X esconde o app, que fica no Dock; no Linux, fecha. `ferramentas/ensaiar-bandeja.py` prova tudo isso
+  sem mostrar nada na tela de ninguém.
+- **Com o app sempre aberto, é ao ligar o computador que a versão nova entra.** Desligando, o instalador não é
+  chamado: o Windows o mataria no meio, e a versão contaria como já tentada.
 - **O fogo é um só** (`fogo.rs`), para a abertura e para as barras. Ao mexer nele, compare a abertura com a de
   antes: o mesmo instante dá sempre o mesmo desenho.
 - **A abertura fica por cima de tudo** (`deferred` com a prioridade mais alta, em `janela.rs`). Sem isso, o cartão

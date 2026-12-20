@@ -21,6 +21,8 @@ pub struct Ajustes {
     pub apelido: String,
     /// Já viu a introdução do FORCE neste computador.
     pub apresentado: bool,
+    /// Já soube que o X só esconde a janela, e onde o app fica.
+    pub sabe_da_bandeja: bool,
     /// O estado que a pessoa escolheu: online, ausente ou ocupado.
     pub status: String,
     /// Por conta, para duas pessoas no mesmo computador não dividirem as leituras.
@@ -58,6 +60,7 @@ impl Default for Ajustes {
         Self {
             apelido: String::new(),
             apresentado: false,
+            sabe_da_bandeja: false,
             status: "online".into(),
             contas: BTreeMap::new(),
             volumes: BTreeMap::new(),
