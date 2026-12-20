@@ -149,7 +149,8 @@ try:
     for n in ('000005.ldb', '000008.ldb'): shutil.copy(F / 'crates/nucleo/testes/guardado' / n, ldb)
     tira = E / 'Uninstall Saga.exe'
     fonte = E / 't.cs'; fonte.write_text('class T{static void Main(string[] a){System.IO.File.WriteAllText(System.AppDomain.CurrentDomain.BaseDirectory+"tirou.txt",string.Join(" ",a));}}')
-    subprocess.run([r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe', '/nologo', f'/out:{tira}', str(fonte)], check=True, stdout=subprocess.DEVNULL)
+    # De janela: o Windows 11 abre o terminal de um programa de console na tela da pessoa, mesmo chamado daqui.
+    subprocess.run([r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe', '/nologo', '/target:winexe', f'/out:{tira}', str(fonte)], check=True, stdout=subprocess.DEVNULL)
     anotar(rf'Uninstall\{CHAVE}', 'DisplayName', 'Saga 0.83.2')
     anotar(rf'Uninstall\{CHAVE}', 'UninstallString', f'"{tira}" /currentuser')
     anotar('Run', 'Saga', '"Saga.exe" --ao-iniciar')
@@ -238,7 +239,7 @@ finally:
     for h, t, p in janelas():  # só o que este ensaio abriu
         if str(E).lower() in caminho(p).lower() or p in abertos:
             x = k.OpenProcess(1, False, p); x and k.TerminateProcess(W.HANDLE(x), 1)
-    srv.kill(); srv.wait(); apagar(REG); adv.CredDeleteW(f'SAGA FORCE {BASE}', 1, 0); u.CloseDesktop(W.HANDLE(mesa))
+    srv.kill(); srv.wait(); apagar(REG); adv.CredDeleteW(f'zed:url=SAGA FORCE {BASE}', 1, 0); u.CloseDesktop(W.HANDLE(mesa))
     time.sleep(1); shutil.rmtree(E, ignore_errors=True)
     for f in pathlib.Path(os.environ['TEMP']).glob('saga-force-*.velho'):
         try: f.unlink()
