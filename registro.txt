@@ -1,0 +1,3190 @@
+linux: success, no commit cc8c7c32177dc424a8890bb0389df34e97ce4660
+Setting up libwayland-dev:amd64 (1.20.0-1ubuntu0.1) ...
+Setting up libva-dev:amd64 (2.14.0-1) ...
+Setting up libv4l-0:amd64 (1.22.1-2build1) ...
+Setting up libclang-cpp21 (1:21.1.8~++20251221032842+2078da43e25a-1~exp1~20251221153008.77) ...
+Setting up clang-21 (1:21.1.8~++20251221032842+2078da43e25a-1~exp1~20251221153008.77) ...
+Setting up libxkbcommon-x11-dev:amd64 (1.4.0-1) ...
+Setting up libv4l-dev:amd64 (1.22.1-2build1) ...
+Processing triggers for libc-bin (2.35-0ubuntu3.19) ...
+Processing triggers for man-db (2.10.2-1) ...
+Not building database; man-db/auto-update is not 'true'.
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+info: syncing channel updates for 1.100.1-x86_64-unknown-linux-gnu
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: downloading 5 components
+warn: the missing active toolchain `1.100.1-x86_64-unknown-linux-gnu` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded futures-io v0.3.34
+  Downloaded futures v0.3.34
+  Downloaded form_urlencoded v1.2.3
+  Downloaded futures-core v0.3.34
+  Downloaded fs2 v0.4.3
+  Downloaded from_variants_impl v1.0.2
+  Downloaded accesskit v0.24.1
+  Downloaded from_variants v1.0.2
+  Downloaded fontconfig-parser v0.5.9
+  Downloaded fontdb v0.23.0
+  Downloaded getrandom v0.2.17
+  Downloaded futures-executor v0.3.34
+  Downloaded hyper-rustls v0.27.11
+  Downloaded fontdb v0.24.0
+  Downloaded futures-concurrency v7.7.1
+  Downloaded generic-array v0.14.7
+  Downloaded gif v0.14.2
+  Downloaded glob v0.3.4
+  Downloaded gpui_bench_metrics v0.3.0
+  Downloaded gpui_derive_refineable v0.3.0
+  Downloaded gpui_http_client v0.3.0
+  Downloaded http-body v1.1.0
+  Downloaded imgref v1.12.3
+  Downloaded percent-encoding v2.3.2
+  Downloaded phf_generator v0.13.1
+  Downloaded pico-args v0.5.0
+  Downloaded font-types v0.11.3
+  Downloaded hex v0.4.3
+  Downloaded phf_macros v0.13.1
+  Downloaded pin-project v1.2.0
+  Downloaded pin-project-lite v0.2.19
+  Downloaded piper v0.2.5
+  Downloaded heck v0.5.0
+  Downloaded pbkdf2 v0.13.0
+  Downloaded perf-event-open-sys2 v5.0.6
+  Downloaded pin-project-internal v1.2.0
+  Downloaded itertools v0.14.0
+  Downloaded plotters-svg v0.3.7
+  Downloaded pkg-config v0.3.34
+  Downloaded is-docker v0.2.0
+  Downloaded polycool v0.4.0
+  Downloaded rand v0.8.8
+  Downloaded icu_locale_fallback_data v2.4.0
+  Downloaded pollster v0.2.5
+  Downloaded pollster v0.4.0
+  Downloaded presser v0.3.1
+  Downloaded quote v1.0.47
+  Downloaded powerfmt v0.2.1
+  Downloaded profiling-procmacros v1.0.18
+  Downloaded polling v3.12.0
+  Downloaded plotters-backend v0.3.7
+  Downloaded proptest v1.12.0
+  Downloaded rand v0.9.5
+  Downloaded quick-error v2.0.1
+  Downloaded prost-build v0.14.6
+  Downloaded qrcodegen v1.8.0
+  Downloaded inout v0.2.6
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded realfft v3.5.1
+  Downloaded profiling v1.0.18
+  Downloaded rand_core v0.9.5
+  Downloaded rand_xorshift v0.5.0
+  Downloaded futures-sink v0.3.34
+  Downloaded primal-check v0.3.4
+  Downloaded rand_chacha v0.9.0
+  Downloaded rand_core v0.10.1
+  Downloaded futures-task v0.3.34
+  Downloaded home v0.5.12
+  Downloaded futures-macro v0.3.34
+  Downloaded gpui_shared_string v0.3.0
+  Downloaded ident_case v1.0.1
+  Downloaded gethostname v1.1.0
+  Downloaded hash32 v0.3.1
+  Downloaded is-wsl v0.4.0
+  Downloaded cpubits v0.1.1
+  Downloaded gpui_refineable v0.3.0
+  Downloaded gpui_util v0.3.0
+  Downloaded idna_adapter v1.2.2
+  Downloaded rand_chacha v0.3.1
+  Downloaded cast v0.3.0
+  Downloaded clap_lex v1.1.2
+  Downloaded color_quant v1.1.0
+  Downloaded const-random-macro v0.1.18
+  Downloaded font-types v0.12.7
+  Downloaded generic_singleton v0.5.3
+  Downloaded gobject-sys v0.21.5
+  Downloaded gpui-macros v0.3.0
+  Downloaded gpui_scheduler v0.3.0
+  Downloaded http-body-util v0.1.5
+  Downloaded httparse v1.10.1
+  Downloaded icu_collections v2.4.0
+  Downloaded icu_locale_fallback v2.4.0
+  Downloaded imagesize v0.15.0
+  Downloaded inventory v0.3.27
+  Downloaded ipnet v2.12.3
+  Downloaded quick-error v1.2.3
+  Downloaded rand_core v0.6.4
+  Downloaded rand_pcg v0.10.3
+  Downloaded ref-cast v1.0.27
+  Downloaded renderdoc-sys v1.1.0
+  Downloaded rustc-hash v1.1.0
+  Downloaded rustc-hash v2.1.5
+  Downloaded rustc_version v0.4.1
+  Downloaded crossbeam-deque v0.8.8
+  Downloaded cxxbridge-flags v1.0.206
+  Downloaded darling v0.14.4
+  Downloaded darling_macro v0.14.4
+  Downloaded dasp_sample v0.11.0
+  Downloaded data-encoding v2.11.1
+  Downloaded extended v0.1.0
+  Downloaded filedescriptor v0.8.3
+  Downloaded sync_wrapper v1.0.3
+  Downloaded sys-locale v0.3.2
+  Downloaded termcolor v1.4.1
+  Downloaded tower-service v0.3.3
+  Downloaded try-lock v0.2.5
+  Downloaded wait-timeout v0.2.1
+  Downloaded waker-fn v1.2.0
+  Downloaded wayland-cursor v0.31.14
+  Downloaded wgpu-core-deps-linux-android-bsd v31.0.1
+  Downloaded futures-channel v0.3.34
+  Downloaded futures-lite v2.7.0
+  Downloaded getrandom v0.3.4
+  Downloaded gpui_sum_tree v0.3.0
+  Downloaded half v2.7.1
+  Downloaded hmac v0.13.0
+  Downloaded iana-time-zone v0.1.65
+  Downloaded icu_locale_core v2.4.0
+  Downloaded icu_provider v2.4.0
+  Downloaded peeking_take_while v0.1.2
+  Downloaded perf-event-data v0.1.8
+  Downloaded phf v0.13.1
+  Downloaded phf_shared v0.13.1
+  Downloaded potential_utf v0.1.6
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded proc-macro2 v1.0.107
+  Downloaded proptest-macro v0.6.0
+  Downloaded prost v0.14.6
+  Downloaded prost-derive v0.14.6
+  Downloaded quinn v0.11.12
+  Downloaded quinn-udp v0.5.16
+  Downloaded ravif v0.13.0
+  Downloaded raw-window-handle v0.6.2
+  Downloaded ref-cast-impl v1.0.27
+  Downloaded rgb v0.8.53
+  Downloaded rustc-demangle v0.1.28
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded rustversion v1.0.23
+  Downloaded rusty-fork v0.3.1
+  Downloaded cfg-expr v0.20.11
+  Downloaded chacha20 v0.10.2
+  Downloaded codespan-reporting v0.13.1
+  Downloaded cookie_store v0.22.1
+  Downloaded ctutils v0.4.9
+  Downloaded darling_core v0.14.4
+  Downloaded data-url v0.3.2
+  Downloaded deranged v0.5.9
+  Downloaded fax v0.2.7
+  Downloaded fdeflate v0.3.7
+  Downloaded smol_str v0.3.7
+  Downloaded snap v1.1.2
+  Downloaded symphonia v0.6.1
+  Downloaded symphonia-bundle-flac v0.6.1
+  Downloaded symphonia-format-ogg v0.6.1
+  Downloaded synstructure v0.14.0
+  Downloaded thiserror v1.0.69
+  Downloaded thiserror v2.0.21
+  Downloaded thiserror-impl v1.0.69
+  Downloaded thiserror-impl v2.0.21
+  Downloaded tokio-stream v0.1.19
+  Downloaded tokio-tungstenite v0.29.0
+  Downloaded tree_magic_mini v3.2.2
+  Downloaded webrtc-sys-build v0.3.22
+  Downloaded wgpu-naga-bridge v31.0.1
+  Downloaded xcursor v0.3.12
+  Downloaded yoke-derive v0.8.4
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded getrandom v0.4.4
+  Downloaded gio-sys v0.21.5
+  Downloaded glib-macros v0.21.5
+  Downloaded glib-sys v0.21.5
+  Downloaded global-hotkey v0.11.0
+  Downloaded gpu-allocator v0.28.0
+  Downloaded hybrid-array v0.4.16
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded image-webp v0.2.5
+  Downloaded perf-event2 v0.7.4
+  Downloaded prettyplease v0.2.37
+  Downloaded prost-types v0.14.6
+  Downloaded qoi v0.4.1
+  Downloaded rangemap v1.9.0
+  Downloaded roxmltree v0.21.3
+  Downloaded rtrb v0.3.6
+  Downloaded rustls-native-certs v0.8.5
+  Downloaded crossbeam-channel v0.5.17
+  Downloaded cxxbridge-macro v1.0.206
+  Downloaded derive_more v2.1.1
+  Downloaded fastrand v2.5.0
+  Downloaded socket2 v0.6.7
+  Downloaded spin v0.9.9
+  Downloaded unicode-script v0.5.9
+  Downloaded ureq-proto v0.7.2
+  Downloaded uuid v1.29.3
+  Downloaded wayland-backend v0.3.17
+  Downloaded wayland-client v0.31.15
+  Downloaded yoke v0.8.4
+  Downloaded zbus_utils v6.2.0
+  Downloaded zbus_xml v5.2.1
+  Downloaded zcheapstr v1.4.0
+  Downloaded zgvariant_derive v2.0.0
+  Downloaded zmij v1.0.23
+  Downloaded zstd v0.13.6
+  Downloaded gpui_platform v0.3.0
+  Downloaded gpui_renderer_wgpu v0.3.0
+  Downloaded hashbrown v0.14.5
+  Downloaded indexmap v2.15.0
+  Downloaded itoa v1.0.19
+  Downloaded jiff-static v0.2.46
+  Downloaded jobserver v0.1.36
+  Downloaded khronos-egl v6.0.0
+  Downloaded lazy_static v1.5.1
+  Downloaded lazycell v1.3.0
+  Downloaded lebe v0.5.3
+  Downloaded naga-types v31.0.1
+  Downloaded new_debug_unreachable v1.0.6
+  Downloaded nokhwa-bindings-linux v0.1.4
+  Downloaded plotters v0.3.7
+  Downloaded png v0.18.1
+  Downloaded prettyplease v0.3.0
+  Downloaded rand v0.10.5
+  Downloaded rayon-core v1.13.0
+  Downloaded regex-lite v0.1.9
+  Downloaded resvg v0.49.0
+  Downloaded rustls-webpki v0.103.17
+  Downloaded cxx-build v1.0.206
+  Downloaded ureq v3.6.0
+  Downloaded zocket v0.2.1
+  Downloaded futures-util v0.3.34
+  Downloaded glow v0.18.0
+  Downloaded hashbrown v0.15.5
+  Downloaded hashbrown v0.16.1
+  Downloaded hashbrown v0.17.2
+  Downloaded heapless v0.9.4
+  Downloaded http v1.6.0
+  Downloaded hyper-util v0.1.22
+  Downloaded icu_properties v2.4.0
+  Downloaded idna v1.1.0
+  Downloaded itertools v0.13.0
+  Downloaded nanorand v0.7.0
+  Downloaded nokhwa-bindings-macos v0.2.4
+  Downloaded nokhwa-bindings-windows v0.4.6
+  Downloaded noop_proc_macro v0.3.0
+  Downloaded num v0.4.3
+  Downloaded num-conv v0.2.2
+  Downloaded option-ext v0.2.0
+  Downloaded rayon v1.12.0
+  Downloaded regex v1.13.2
+  Downloaded reqwest v0.12.28
+  Downloaded cfg-if v1.0.5
+  Downloaded device-info v0.1.1
+  Downloaded ttf-parser v0.25.1
+  Downloaded zgvariant v2.0.0
+  Downloaded gpui_platform_linux v0.3.0
+  Downloaded hkdf v0.13.0
+  Downloaded hyper v1.13.1
+  Downloaded icu_properties_data v2.4.0
+  Downloaded keyboard-types v0.8.3
+  Downloaded no_std_io2 v0.9.4
+  Downloaded nokhwa-core v0.1.9
+  Downloaded notify-rust v4.19.0
+  Downloaded num-complex v0.4.6
+  Downloaded num-derive v0.4.2
+  Downloaded num-integer v0.1.47
+  Downloaded num-iter v0.1.46
+  Downloaded num-rational v0.4.2
+  Downloaded num-traits v0.2.19
+  Downloaded num_cpus v1.17.0
+  Downloaded once_cell v1.21.4
+  Downloaded oorandom v11.1.5
+  Downloaded open v5.4.5
+  Downloaded openssl-probe v0.2.2
+  Downloaded ordered-float v5.5.1
+  Downloaded quick-xml v0.41.0
+  Downloaded quinn-proto v0.11.19
+  Downloaded same-file v1.0.6
+  Downloaded schemars_derive v1.2.3
+  Downloaded scoped-tls v1.0.1
+  Downloaded scopeguard v1.2.0
+  Downloaded scratch v1.0.9
+  Downloaded seahash v4.1.0
+  Downloaded semver v1.0.28
+  Downloaded serde_bytes v0.11.19
+  Downloaded serde_derive_internals v0.30.0
+  Downloaded serde_repr v0.1.21
+  Downloaded serde_spanned v1.1.3
+  Downloaded serde_urlencoded v0.7.1
+  Downloaded sha1 v0.10.7
+  Downloaded ciborium v0.2.2
+  Downloaded compression-codecs v0.4.49
+  Downloaded core_detect v1.0.0
+  Downloaded digest v0.10.7
+  Downloaded digest v0.11.3
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded fixedbitset v0.5.9
+  Downloaded simd-adler32 v0.3.10
+  Downloaded simd_helpers v0.1.1
+  Downloaded simdutf8 v0.1.5
+  Downloaded simplecss v0.2.2
+  Downloaded siphasher v1.0.5
+  Downloaded slab v0.4.12
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded static_assertions v1.1.0
+  Downloaded strict-num v0.1.1
+  Downloaded subtle v2.6.1
+  Downloaded svg_fmt v0.4.5
+  Downloaded harfrust v0.5.2
+  Downloaded jiff-core v0.1.8
+  Downloaded libloading v0.8.9
+  Downloaded linebender_resource_handle v0.1.1
+  Downloaded link-cplusplus v1.0.12
+  Downloaded livekit-common v0.2.3
+  Downloaded nokhwa v0.10.11
+  Downloaded nom v7.1.3
+  Downloaded num-bigint v0.4.8
+  Downloaded num-bigint-dig v0.9.1
+  Downloaded oo7 v0.7.3
+  Downloaded os_pipe v1.2.4
+  Downloaded ryu v1.0.23
+  Downloaded self_cell v1.3.0
+  Downloaded serde v1.0.230
+  Downloaded serde_core v1.0.230
+  Downloaded serde_derive v1.0.230
+  Downloaded chrono v0.4.46
+  Downloaded cpal v0.18.2
+  Downloaded derive_more-impl v2.1.1
+  Downloaded slotmap v1.1.1
+  Downloaded smallvec v1.16.6
+  Downloaded spin v0.10.1
+  Downloaded spirv v0.4.0+sdk-1.4.341.0
+  Downloaded strength_reduce v0.2.4
+  Downloaded strsim v0.10.0
+  Downloaded strsim v0.11.1
+  Downloaded strum v0.28.0
+  Downloaded strum_macros v0.28.0
+  Downloaded svgtypes v0.16.2
+  Downloaded symphonia-codec-pcm v0.6.1
+  Downloaded symphonia-codec-vorbis v0.6.1
+  Downloaded symphonia-common v0.6.1
+  Downloaded symphonia-format-mkv v0.6.1
+  Downloaded symphonia-format-riff v0.6.1
+  Downloaded system-deps v7.0.8
+  Downloaded v4l v0.14.0
+  Downloaded xcb v1.7.1
+  Downloaded zbus v5.19.0
+  Downloaded zed-font-kit v0.3.0
+  Downloaded zed-xim v0.3.0
+  Downloaded zlib-rs v0.6.10
+  Downloaded zstd-safe v7.4.2
+  Downloaded zune-core v0.5.5
+  Downloaded harfrust v0.12.0
+  Downloaded litemap v0.8.3
+  Downloaded nnnoiseless v0.5.2
+  Downloaded nom v8.0.0
+  Downloaded ordered-stream v0.2.0
+  Downloaded os_info v3.15.0
+  Downloaded regex-syntax v0.8.12
+  Downloaded rustfft v6.4.1
+  Downloaded rustls v0.23.49
+  Downloaded schemars v1.2.3
+  Downloaded sha1_smol v1.0.1
+  Downloaded sha2 v0.11.3
+  Downloaded accesskit_atspi_common v0.19.1
+  Downloaded accesskit_consumer v0.38.0
+  Downloaded addr2line v0.27.1
+  Downloaded adler2 v2.0.1
+  Downloaded crunchy v0.2.4
+  Downloaded crypto-common v0.1.7
+  Downloaded crypto-common v0.2.2
+  Downloaded cxx v1.0.206
+  Downloaded dirs v6.0.0
+  Downloaded dirs-sys v0.5.0
+  Downloaded dlib v0.5.3
+  Downloaded document-features v0.2.12
+  Downloaded downcast-rs v1.2.1
+  Downloaded dyn-clone v1.0.20
+  Downloaded enumn v0.1.14
+  Downloaded exr v1.74.3
+  Downloaded symphonia-bundle-mp3 v0.6.1
+  Downloaded symphonia-codec-aac v0.6.1
+  Downloaded symphonia-format-isomp4 v0.6.1
+  Downloaded symphonia-metadata v0.6.1
+  Downloaded url v2.5.9
+  Downloaded wayland-protocols-plasma v0.3.12
+  Downloaded zip v9.10.0
+  Downloaded gimli v0.34.1
+  Downloaded glib v0.21.5
+  Downloaded image v0.25.10
+  Downloaded kurbo v0.13.2
+  Downloaded libwebrtc v0.5.1
+  Downloaded litrs v1.1.0
+  Downloaded postage v0.5.0
+  Downloaded read-fonts v0.37.0
+  Downloaded rustix v0.38.44
+  Downloaded rustix v1.1.6
+  Downloaded serde_json v1.0.157
+  Downloaded accesskit_unix v0.22.1
+  Downloaded aes v0.9.4
+  Downloaded criterion-plot v0.8.2
+  Downloaded crossbeam-epoch v0.9.21
+  Downloaded crossbeam-queue v0.3.14
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded displaydoc v0.2.7
+  Downloaded dunce v1.0.5
+  Downloaded easyfft v0.4.2
+  Downloaded either v1.19.0
+  Downloaded embed-resource v3.0.12
+  Downloaded endi v1.1.1
+  Downloaded enumflags2 v0.7.12
+  Downloaded enumflags2_derive v0.7.12
+  Downloaded equator v0.4.2
+  Downloaded equator-macro v0.4.2
+  Downloaded symphonia-core v0.6.1
+  Downloaded sysinfo v0.31.4
+  Downloaded tungstenite v0.29.0
+  Downloaded unicode-segmentation v1.14.0
+  Downloaded wayland-protocols v0.32.13
+  Downloaded wgpu-sync v31.0.1
+  Downloaded which v4.4.2
+  Downloaded writeable v0.6.4
+  Downloaded y4m v0.8.0
+  Downloaded yeslogic-fontconfig-sys v6.0.2
+  Downloaded zbus-lockstep v0.5.2
+  Downloaded zbus-lockstep-macros v0.5.2
+  Downloaded zed-xim-ctext v0.3.0
+  Downloaded zerofrom v0.1.8
+  Downloaded zeroize v1.9.2
+  Downloaded zeroize_derive v1.5.0
+  Downloaded zerovec-derive v0.11.7
+  Downloaded libm v0.2.16
+  Downloaded livekit-region v0.1.2
+  Downloaded livekit-rpc v0.4.3
+  Downloaded loop9 v0.1.5
+  Downloaded lru-slab v0.1.3
+  Downloaded memoffset v0.9.1
+  Downloaded page_size v0.6.0
+  Downloaded parking v2.2.1
+  Downloaded aligned-vec v0.6.4
+  Downloaded ciborium-io v0.2.2
+  Downloaded cpufeatures v0.2.17
+  Downloaded criterion v0.8.2
+  Downloaded equivalent v1.0.3
+  Downloaded swash v0.2.11
+  Downloaded syn v1.0.109
+  Downloaded target-features v0.1.6
+  Downloaded time-core v0.1.9
+  Downloaded v4l2-sys-mit v0.3.0
+  Downloaded wgpu-hal v31.0.1
+  Downloaded wl-clipboard-rs v0.9.5
+  Downloaded x11 v2.21.0
+  Downloaded xkbcommon v0.8.0
+  Downloaded xmlwriter v0.1.0
+  Downloaded yazi v0.2.2
+  Downloaded zbus_macros v5.19.0
+  Downloaded zbus_macros v6.7.0
+  Downloaded zbus_names v4.3.5
+  Downloaded zed-xim-parser v0.3.0
+  Downloaded zeno v0.3.3
+  Downloaded zvariant_derive v5.15.1
+  Downloaded zvariant_utils v4.2.0
+  Downloaded livekit-data-stream v0.3.3
+  Downloaded livekit-datatrack v0.4.0
+  Downloaded livekit-net v0.2.1
+  Downloaded lock_api v0.4.14
+  Downloaded log v0.4.35
+  Downloaded lyon_path v1.0.19
+  Downloaded macro_rules_attribute v0.2.3
+  Downloaded macro_rules_attribute-proc_macro v0.2.3
+  Downloaded maybe-rayon v0.1.1
+  Downloaded md-5 v0.11.0
+  Downloaded memmap2 v0.9.12
+  Downloaded parking_lot v0.12.5
+  Downloaded parking_lot_core v0.9.12
+  Downloaded paste v1.0.15
+  Downloaded pastey v0.1.1
+  Downloaded pathfinder_geometry v0.5.1
+  Downloaded pbjson v0.9.0
+  Downloaded read-fonts v0.41.0
+  Downloaded aligned v0.4.3
+  Downloaded alloca v0.4.0
+  Downloaded anymap3 v1.1.0
+  Downloaded errno v0.3.15
+  Downloaded event-listener-strategy v0.5.4
+  Downloaded float-cmp v0.9.0
+  Downloaded float-ord v0.3.2
+  Downloaded fnv v1.0.7
+  Downloaded syn v2.0.119
+  Downloaded syn v3.0.10
+  Downloaded target-lexicon v0.13.5
+  Downloaded tempfile v3.27.0
+  Downloaded time-macros v0.2.32
+  Downloaded tiny-keccak v2.0.2
+  Downloaded tiny-skia-path v0.12.0
+  Downloaded tinystr v0.8.5
+  Downloaded tinytemplate v1.2.1
+  Downloaded tinyvec v1.13.3
+  Downloaded tokio-macros v2.7.2
+  Downloaded tokio-rustls v0.26.6
+  Downloaded xkeysym v0.2.1
+  Downloaded zerotrie v0.2.5
+  Downloaded zune-inflate v0.2.55
+  Downloaded zvariant v5.15.1
+  Downloaded livekit-signaling v0.4.2
+  Downloaded lyon_geom v1.0.20
+  Downloaded memchr v2.8.4
+  Downloaded minimal-lexical v0.2.1
+  Downloaded miniz_oxide v0.8.9
+  Downloaded multimap v0.10.1
+  Downloaded multiversion v0.8.1
+  Downloaded multiversion-macros v0.8.1
+  Downloaded multiversion_no_op v1.0.0
+  Downloaded nix v0.31.4
+  Downloaded object v0.40.0
+  Downloaded pastey v0.2.3
+  Downloaded pathfinder_simd v0.5.7
+  Downloaded pbjson-build v0.9.0
+  Downloaded regex-automata v0.4.19
+  Downloaded ahash v0.8.17
+  Downloaded allocator-api2 v0.2.22
+  Downloaded alsa-sys v0.4.0
+  Downloaded anes v0.1.6
+  Downloaded anstyle v1.0.15
+  Downloaded anyhow v1.0.105
+  Downloaded arboard v3.7.0
+  Downloaded arg_enum_proc_macro v0.3.4
+  Downloaded array-init v2.1.0
+  Downloaded arrayref v0.3.9
+  Downloaded as-raw-xcb-connection v1.0.1
+  Downloaded as-slice v0.2.1
+  Downloaded etagere v0.2.15
+  Downloaded event-listener v5.4.2
+  Downloaded foldhash v0.1.5
+  Downloaded shlex v1.3.0
+  Downloaded skrifa v0.40.0
+  Downloaded skrifa v0.44.0
+  Downloaded smol v2.0.2
+  Downloaded tiff v0.11.3
+  Downloaded toml v1.2.3+spec-1.1.0
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded tower-layer v0.3.3
+  Downloaded unarray v0.1.4
+  Downloaded unicode-vo v0.1.0
+  Downloaded wayland-protocols-wlr v0.3.12
+  Downloaded wgpu-types v31.0.1
+  Downloaded winnow v1.0.5
+  Downloaded zerocopy-derive v0.8.66
+  Downloaded zerovec v0.11.9
+  Downloaded livekit v0.14.0
+  Downloaded miniz_oxide v0.9.1
+  Downloaded mio v1.2.6
+  Downloaded pbjson-types v0.9.0
+  Downloaded aho-corasick v1.1.5
+  Downloaded alsa v0.11.0
+  Downloaded arrayvec v0.7.9
+  Downloaded async-broadcast v0.7.2
+  Downloaded async-channel v2.5.0
+  Downloaded async-executor v1.14.1
+  Downloaded async-fs v2.3.0
+  Downloaded async-io v2.7.0
+  Downloaded atomic v0.5.3
+  Downloaded atomic-waker v1.1.2
+  Downloaded ciborium-ll v0.2.2
+  Downloaded euclid v0.22.14
+  Downloaded flate2 v1.1.11
+  Downloaded flume v0.11.1
+  Downloaded flume v0.12.0
+  Downloaded foldhash v0.2.0
+  Downloaded shlex v2.0.1
+  Downloaded signal-hook-registry v1.4.9
+  Downloaded skrifa v0.50.0
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded toml_writer v1.2.0+spec-1.1.0
+  Downloaded tracing-attributes v0.1.32
+  Downloaded tracing-core v0.1.37
+  Downloaded transpose v0.2.3
+  Downloaded unicode-linebreak v0.1.5
+  Downloaded usvg v0.49.0
+  Downloaded wayland-scanner v0.31.11
+  Downloaded zune-jpeg v0.5.17
+  Downloaded icu_normalizer v2.4.0
+  Downloaded async-compression v0.4.54
+  Downloaded async-lock v3.5.0
+  Downloaded async-net v2.0.0
+  Downloaded async-process v2.6.0
+  Downloaded async-recursion v1.2.0
+  Downloaded async-signal v0.2.15
+  Downloaded async-trait v0.1.92
+  Downloaded atspi v0.29.0
+  Downloaded atspi-proxies v0.13.0
+  Downloaded autocfg v1.5.2
+  Downloaded cpufeatures v0.3.2
+  Downloaded tokio-util v0.7.20
+  Downloaded toml_edit v0.25.22+spec-1.1.0
+  Downloaded tracing v0.1.45
+  Downloaded typenum v1.20.1
+  Downloaded unicode-ident v1.0.27
+  Downloaded untrusted v0.9.0
+  Downloaded v_frame v0.3.9
+  Downloaded x11rb v0.13.2
+  Downloaded petgraph v0.8.3
+  Downloaded ashpd v0.14.3
+  Downloaded async-task v4.8.0
+  Downloaded av1-grain v0.2.5
+  Downloaded avif-serialize v0.8.9
+  Downloaded base64 v0.22.1
+  Downloaded bit-set v0.11.1
+  Downloaded bit-vec v0.10.2
+  Downloaded bit_field v0.10.4
+  Downloaded bitflags v1.3.2
+  Downloaded block-buffer v0.10.4
+  Downloaded block-buffer v0.12.3
+  Downloaded block-padding v0.4.2
+  Downloaded blocking v1.7.0
+  Downloaded bmrng v0.5.2
+  Downloaded byteorder-lite v0.1.0
+  Downloaded calloop-wayland-source v0.4.2
+  Downloaded time v0.3.55
+  Downloaded tiny-skia v0.12.0
+  Downloaded tower v0.5.3
+  Downloaded typed-path v0.13.0
+  Downloaded unicode-bidi v0.3.18
+  Downloaded utf8-zero v0.8.1
+  Downloaded utf8_iter v1.1.0
+  Downloaded version-compare v0.2.2
+  Downloaded version_check v0.9.5
+  Downloaded want v0.3.2
+  Downloaded moxcms v0.8.2
+  Downloaded ashpd v0.13.13
+  Downloaded backtrace v0.3.77
+  Downloaded base64 v0.21.7
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded byteorder v1.5.1
+  Downloaded c-enum v0.2.3
+  Downloaded cbc v0.2.1
+  Downloaded cfg_aliases v0.2.2
+  Downloaded cipher v0.5.2
+  Downloaded cmake v0.1.58
+  Downloaded utf_types v1.0.0
+  Downloaded walkdir v2.5.1
+  Downloaded webpki-roots v0.26.11
+  Downloaded zerocopy v0.8.66
+  Downloaded zruntime v0.2.5
+  Downloaded base64 v0.23.1
+  Downloaded bitflags v2.13.2
+  Downloaded bitstream-io v4.10.0
+  Downloaded built v0.8.1
+  Downloaded bytemuck v1.25.2
+  Downloaded cexpr v0.6.0
+  Downloaded clang-sys v1.9.1
+  Downloaded compression-core v0.4.34
+  Downloaded const-random v0.1.20
+  Downloaded core_maths v0.1.1
+  Downloaded web-time v1.1.0
+  Downloaded weezl v0.1.12
+  Downloaded atspi-common v0.13.0
+  Downloaded borsh-derive v1.9.0
+  Downloaded bytes v1.12.2
+  Downloaded calloop v0.14.5
+  Downloaded clap v4.6.10
+  Downloaded cmov v0.5.4
+  Downloaded concurrent-queue v2.5.0
+  Downloaded wasm-bindgen-macro v0.2.130
+  Downloaded wasm-bindgen-shared v0.2.130
+  Downloaded constant_time_eq v0.6.2
+  Downloaded convert_case v0.10.0
+  Downloaded taffy v0.16.1
+  Downloaded tower-http v0.6.11
+  Downloaded wasm-bindgen v0.2.130
+  Downloaded wayland-sys v0.31.11
+  Downloaded read-fonts v0.47.0
+  Downloaded bumpalo v3.20.4
+  Downloaded const-oid v0.10.3
+  Downloaded convert_case v0.11.0
+  Downloaded cookie v0.18.4
+  Downloaded borsh v1.9.0
+  Downloaded wasm-bindgen-macro-support v0.2.130
+  Downloaded crc32fast v1.5.6
+  Downloaded wgpu-core v31.0.1
+  Downloaded cc v1.15.0
+  Downloaded clap_builder v4.6.10
+  Downloaded pxfm v0.2.2
+  Downloaded bindgen v0.65.1
+  Downloaded unicode-width v0.2.3
+  Downloaded zbus v6.7.0
+  Downloaded aws-lc-rs v1.20.0
+  Downloaded webpki-roots v1.0.12
+  Downloaded wgpu v31.0.1
+  Downloaded jiff v0.2.46
+  Downloaded encoding_rs v0.8.44
+  Downloaded x11rb-protocol v0.13.2
+  Downloaded unsafe-libopus v0.2.0
+  Downloaded libc v0.2.191
+  Downloaded ash v0.38.0+1.3.281
+  Downloaded av-scenechange v0.14.1
+  Downloaded zstd-sys v2.2.0+zstd.1.6.0
+  Downloaded rav1e v0.8.1
+  Downloaded ring v0.17.14
+  Downloaded tokio v1.54.2
+  Downloaded naga v31.0.1
+  Downloaded webrtc-sys v0.4.1
+  Downloaded livekit-protocol v0.12.0
+  Downloaded linux-raw-sys v0.4.15
+  Downloaded icu_segmenter_data v2.4.0
+  Downloaded linux-raw-sys v0.12.1
+  Downloaded cosmic-text v0.19.0
+  Downloaded freetype-sys v0.20.1
+  Downloaded icu_segmenter v2.4.0
+  Downloaded gpui v0.3.0
+  Downloaded zed-scap v0.3.0
+  Downloaded aws-lc-sys v0.48.0
+   Compiling quote v1.0.47
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+    Checking cfg-if v1.0.5
+   Compiling serde_core v1.0.230
+   Compiling libc v0.2.191
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling autocfg v1.5.2
+    Checking bitflags v2.13.2
+    Checking log v0.4.35
+   Compiling pkg-config v0.3.34
+   Compiling jobserver v0.1.36
+   Compiling libm v0.2.16
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling cc v1.15.0
+    Checking smallvec v1.16.6
+   Compiling serde v1.0.230
+   Compiling num-traits v0.2.19
+    Checking once_cell v1.21.4
+    Checking pin-project-lite v0.2.19
+    Checking memchr v2.8.4
+    Checking futures-core v0.3.34
+   Compiling synstructure v0.14.0
+   Compiling serde_derive v1.0.230
+   Compiling zeroize_derive v1.5.0
+   Compiling zerofrom-derive v0.1.8
+   Compiling bytemuck_derive v1.12.1
+   Compiling winnow v1.0.5
+   Compiling yoke-derive v0.8.4
+    Checking bytemuck v1.25.2
+    Checking foldhash v0.2.0
+    Checking futures-io v0.3.34
+   Compiling equivalent v1.0.3
+    Checking bytes v1.12.2
+   Compiling hashbrown v0.17.2
+   Compiling zerovec-derive v0.11.7
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling indexmap v2.15.0
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+    Checking zeroize v1.9.2
+   Compiling displaydoc v0.2.7
+   Compiling crc32fast v1.5.6
+   Compiling crossbeam-utils v0.8.23
+    Checking slab v0.4.12
+    Checking simd-adler32 v0.3.10
+    Checking adler2 v2.0.1
+   Compiling zerocopy v0.8.66
+    Checking miniz_oxide v0.9.1
+   Compiling zerocopy-derive v0.8.66
+    Checking typenum v1.20.1
+    Checking itoa v1.0.19
+   Compiling ring v0.17.14
+    Checking scopeguard v1.2.0
+    Checking futures-sink v0.3.34
+    Checking stable_deref_trait v1.2.1
+    Checking errno v0.3.15
+    Checking zlib-rs v0.6.10
+   Compiling rustix v1.1.6
+    Checking rand_core v0.10.1
+   Compiling heck v0.5.0
+    Checking signal-hook-registry v1.4.9
+    Checking zerofrom v0.1.8
+    Checking linux-raw-sys v0.12.1
+    Checking flate2 v1.1.11
+   Compiling thiserror v2.0.21
+   Compiling getrandom v0.4.4
+    Checking yoke v0.8.4
+   Compiling thiserror-impl v2.0.21
+   Compiling icu_properties_data v2.4.0
+   Compiling httparse v1.10.1
+   Compiling icu_normalizer_data v2.4.0
+   Compiling anyhow v1.0.105
+    Checking futures-channel v0.3.34
+    Checking lock_api v0.4.14
+   Compiling futures-macro v0.3.34
+    Checking futures-task v0.3.34
+   Compiling version_check v0.9.5
+    Checking http v1.6.0
+   Compiling parking_lot_core v0.9.12
+    Checking percent-encoding v2.3.2
+    Checking futures-util v0.3.34
+   Compiling toml_edit v0.25.22+spec-1.1.0
+   Compiling aho-corasick v1.1.5
+    Checking libloading v0.8.9
+   Compiling regex-syntax v0.8.12
+   Compiling zmij v1.0.23
+   Compiling either v1.19.0
+   Compiling proc-macro-crate v3.5.0
+    Checking zerovec v0.11.9
+    Checking num-complex v0.4.6
+   Compiling regex-automata v0.4.19
+   Compiling cmake v0.1.58
+   Compiling serde_json v1.0.157
+   Compiling rustversion v1.0.23
+   Compiling dunce v1.0.5
+   Compiling aws-lc-sys v0.48.0
+    Checking parking_lot v0.12.5
+   Compiling tracing-attributes v0.1.32
+    Checking parking v2.2.1
+    Checking writeable v0.6.4
+   Compiling cfg_aliases v0.2.2
+    Checking tracing-core v0.1.37
+    Checking tracing v0.1.45
+   Compiling regex v1.13.2
+    Checking hybrid-array v0.4.16
+    Checking getrandom v0.2.17
+    Checking fastrand v2.5.0
+    Checking atomic-waker v1.1.2
+    Checking tinystr v0.8.5
+   Compiling serde_spanned v1.1.3
+    Checking sha1_smol v1.0.1
+    Checking lazy_static v1.5.1
+   Compiling toml_writer v1.2.0+spec-1.1.0
+    Checking litemap v0.8.3
+    Checking base64 v0.23.1
+   Compiling aws-lc-rs v1.20.0
+    Checking icu_locale_core v2.4.0
+   Compiling toml v1.2.3+spec-1.1.0
+    Checking uuid v1.29.3
+    Checking potential_utf v0.1.6
+    Checking zerotrie v0.2.5
+    Checking rustls-pki-types v1.16.0
+    Checking utf_types v1.0.0
+    Checking subtle v2.6.1
+    Checking icu_provider v2.4.0
+    Checking utf8_iter v1.1.0
+   Compiling tokio-macros v2.7.2
+    Checking socket2 v0.6.7
+    Checking mio v1.2.6
+    Checking untrusted v0.9.0
+   Compiling semver v1.0.28
+    Checking tokio v1.54.2
+    Checking icu_collections v2.4.0
+    Checking crypto-common v0.2.2
+    Checking half v2.7.1
+    Checking iana-time-zone v0.1.65
+   Compiling rustls v0.23.49
+   Compiling getrandom v0.3.4
+    Checking chrono v0.4.46
+    Checking futures-lite v2.7.0
+    Checking concurrent-queue v2.5.0
+   Compiling crossbeam-epoch v0.9.21
+   Compiling cpufeatures v0.3.2
+    Checking event-listener v5.4.2
+   Compiling itertools v0.14.0
+   Compiling enumflags2_derive v0.7.12
+   Compiling async-trait v0.1.92
+    Checking num-integer v0.1.47
+   Compiling glob v0.3.4
+   Compiling target-lexicon v0.13.5
+   Compiling target-features v0.1.6
+    Checking cmov v0.5.4
+   Compiling crossbeam-deque v0.8.8
+   Compiling prost-derive v0.14.6
+    Checking ctutils v0.4.9
+    Checking icu_normalizer v2.4.0
+    Checking icu_properties v2.4.0
+    Checking event-listener-strategy v0.5.4
+    Checking rand_core v0.9.5
+    Checking webpki-roots v1.0.12
+    Checking block-buffer v0.12.3
+    Checking dlib v0.5.3
+    Checking ppv-lite86 v0.2.21
+   Compiling zvariant_utils v4.2.0
+   Compiling rayon-core v1.13.0
+    Checking const-oid v0.10.3
+    Checking digest v0.11.3
+   Compiling zvariant_derive v5.15.1
+    Checking rand_chacha v0.9.0
+    Checking idna_adapter v1.2.2
+    Checking symphonia-core v0.6.1
+   Compiling constant_time_eq v0.6.2
+    Checking http-body v1.1.0
+    Checking form_urlencoded v1.2.3
+    Checking miniz_oxide v0.8.9
+   Compiling wayland-sys v0.31.11
+    Checking async-task v4.8.0
+   Compiling cfg-expr v0.20.11
+    Checking idna v1.1.0
+    Checking rand v0.9.5
+   Compiling prost v0.14.6
+    Checking fdeflate v0.3.7
+    Checking zcheapstr v1.4.0
+   Compiling version-compare v0.2.2
+    Checking quick-error v2.0.1
+    Checking endi v1.1.1
+    Checking zune-core v0.5.5
+   Compiling foldhash v0.1.5
+    Checking arrayvec v0.7.9
+    Checking weezl v0.1.12
+   Compiling prettyplease v0.3.0
+   Compiling hashbrown v0.15.5
+    Checking zune-jpeg v0.5.17
+   Compiling system-deps v7.0.8
+    Checking png v0.18.1
+   Compiling multiversion-macros v0.8.1
+   Compiling prost-types v0.14.6
+    Checking url v2.5.9
+    Checking async-channel v2.5.0
+    Checking polling v3.12.0
+    Checking byteorder-lite v0.1.0
+    Checking color_quant v1.1.0
+   Compiling fixedbitset v0.5.9
+    Checking regex-lite v0.1.9
+   Compiling petgraph v0.8.3
+    Checking symphonia-metadata v0.6.1
+    Checking image-webp v0.2.5
+    Checking gif v0.14.2
+    Checking multiversion v0.8.1
+   Compiling tempfile v3.27.0
+    Checking rayon v1.12.0
+   Compiling sync_wrapper v1.0.3
+   Compiling generic-array v0.14.7
+    Checking zune-inflate v0.2.55
+   Compiling async-io v2.7.0
+   Compiling multimap v0.10.1
+    Checking bit_field v0.10.4
+    Checking static_assertions v1.1.0
+    Checking arrayref v0.3.9
+   Compiling syn v1.0.109
+    Checking lebe v0.5.3
+   Compiling tower-service v0.3.3
+   Compiling snap v1.1.2
+    Checking base64 v0.22.1
+   Compiling try-lock v0.2.5
+    Checking fax v0.2.7
+    Checking pxfm v0.2.2
+   Compiling want v0.3.2
+    Checking tiff v0.11.3
+    Checking exr v1.74.3
+   Compiling prost-build v0.14.6
+    Checking moxcms v0.8.2
+   Compiling rustls-webpki v0.103.17
+   Compiling pbjson-build v0.9.0
+   Compiling clang-sys v1.9.1
+   Compiling enumflags2 v0.7.12
+    Checking futures-executor v0.3.34
+    Checking qoi v0.4.1
+    Checking ryu v1.0.23
+   Compiling prettyplease v0.2.37
+   Compiling rustix v0.38.44
+    Checking image v0.25.10
+    Checking serde_urlencoded v0.7.1
+   Compiling zvariant v5.15.1
+   Compiling hyper v1.13.1
+   Compiling pbjson-types v0.9.0
+    Checking symphonia-common v0.6.1
+    Checking sha2 v0.11.3
+    Checking piper v0.2.5
+   Compiling strsim v0.10.0
+   Compiling tower-layer v0.3.3
+   Compiling ipnet v2.12.3
+   Compiling scratch v1.0.9
+   Compiling fnv v1.0.7
+   Compiling ident_case v1.0.1
+   Compiling linux-raw-sys v0.4.15
+   Compiling thiserror v1.0.69
+   Compiling openssl-probe v0.2.2
+   Compiling minimal-lexical v0.2.1
+   Compiling nom v7.1.3
+   Compiling hyper-util v0.1.22
+   Compiling darling_core v0.14.4
+   Compiling rustls-native-certs v0.8.5
+   Compiling tower v0.5.3
+    Checking blocking v1.7.0
+   Compiling tokio-rustls v0.26.6
+   Compiling zbus_names v4.3.5
+    Checking pbjson v0.9.0
+    Checking async-lock v3.5.0
+    Checking spin v0.9.9
+    Checking font-types v0.12.7
+   Compiling thiserror-impl v1.0.69
+   Compiling serde_repr v0.1.21
+    Checking ordered-stream v0.2.0
+   Compiling link-cplusplus v1.0.12
+   Compiling wayland-backend v0.3.17
+   Compiling bindgen v0.65.1
+    Checking hex v0.4.3
+   Compiling home v0.5.12
+   Compiling which v4.4.2
+   Compiling hyper-rustls v0.27.11
+   Compiling darling_macro v0.14.4
+   Compiling tower-http v0.6.11
+   Compiling cexpr v0.6.0
+    Checking nucleo v1.0.2 (/home/runner/work/saga-force/saga-force/crates/nucleo)
+    Checking block-buffer v0.10.4
+    Checking crypto-common v0.1.7
+   Compiling http-body-util v0.1.5
+   Compiling glib-sys v0.21.5
+    Checking tokio-util v0.7.20
+    Checking ureq-proto v0.7.2
+   Compiling rustc_version v0.4.1
+   Compiling slotmap v1.1.1
+   Compiling quick-xml v0.41.0
+    Checking downcast-rs v1.2.1
+   Compiling lazycell v1.3.0
+   Compiling cxxbridge-flags v1.0.206
+   Compiling unicode-width v0.2.3
+    Checking bit-vec v0.10.2
+   Compiling typed-path v0.13.0
+    Checking allocator-api2 v0.2.22
+   Compiling shlex v1.3.0
+    Checking scoped-tls v1.0.1
+   Compiling bitflags v1.3.2
+    Checking utf8-zero v0.8.1
+   Compiling termcolor v1.4.1
+   Compiling wayland-client v0.31.15
+   Compiling peeking_take_while v0.1.2
+   Compiling rustc-hash v1.1.0
+    Checking strength_reduce v0.2.4
+    Checking transpose v0.2.3
+   Compiling codespan-reporting v0.13.1
+   Compiling zip v9.10.0
+    Checking hashbrown v0.16.1
+   Compiling wayland-scanner v0.31.11
+    Checking bit-set v0.11.1
+   Compiling cxx v1.0.206
+   Compiling reqwest v0.12.28
+    Checking digest v0.10.7
+   Compiling darling v0.14.4
+    Checking livekit-protocol v0.12.0
+    Checking async-signal v0.2.15
+   Compiling gobject-sys v0.21.5
+    Checking primal-check v0.3.4
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling alsa-sys v0.4.0
+   Compiling fs2 v0.4.3
+    Checking siphasher v1.0.5
+    Checking cpufeatures v0.2.17
+    Checking sha1 v0.10.7
+    Checking naga-types v31.0.1
+   Compiling webrtc-sys-build v0.3.22
+    Checking rustfft v6.4.1
+    Checking async-process v2.6.0
+   Compiling v4l2-sys-mit v0.3.0
+   Compiling from_variants_impl v1.0.2
+   Compiling cxx-build v1.0.206
+    Checking tokio-stream v0.1.19
+   Compiling gio-sys v0.21.5
+    Checking async-executor v1.14.1
+   Compiling nix v0.31.4
+   Compiling naga v31.0.1
+    Checking roxmltree v0.21.3
+    Checking core_maths v0.1.1
+    Checking memmap2 v0.9.12
+   Compiling ash v0.38.0+1.3.281
+    Checking data-encoding v2.11.1
+    Checking compression-core v0.4.34
+    Checking raw-window-handle v0.6.2
+   Compiling macro_rules_attribute-proc_macro v0.2.3
+   Compiling pastey v0.2.3
+    Checking anymap3 v1.1.0
+   Compiling unicode-segmentation v1.14.0
+    Checking generic_singleton v0.5.3
+    Checking macro_rules_attribute v0.2.3
+    Checking compression-codecs v0.4.49
+    Checking fontconfig-parser v0.5.9
+   Compiling webrtc-sys v0.4.1
+    Checking from_variants v1.0.2
+    Checking realfft v3.5.1
+   Compiling zbus_macros v5.19.0
+   Compiling zbus_xml v5.2.1
+    Checking nokhwa-core v0.1.9
+    Checking livekit-common v0.2.3
+    Checking webpki-roots v0.26.11
+    Checking async-broadcast v0.7.2
+   Compiling zbus_utils v6.2.0
+   Compiling cxxbridge-macro v1.0.206
+   Compiling profiling-procmacros v1.0.18
+   Compiling async-recursion v1.2.0
+    Checking spirv v0.4.0+sdk-1.4.341.0
+   Compiling cpal v0.18.2
+    Checking tinyvec v1.13.3
+   Compiling khronos-egl v6.0.0
+   Compiling crunchy v0.2.4
+    Checking array-init v2.1.0
+    Checking extended v0.1.0
+    Checking float-cmp v0.9.0
+   Compiling zstd-safe v7.4.2
+    Checking strict-num v0.1.1
+    Checking symphonia-format-riff v0.6.1
+    Checking easyfft v0.4.2
+    Checking zbus v5.19.0
+    Checking ureq v3.6.0
+    Checking tungstenite v0.29.0
+    Checking tokio-tungstenite v0.29.0
+    Checking profiling v1.0.18
+   Compiling zbus-lockstep v0.5.2
+    Checking alsa v0.11.0
+    Checking async-compression v0.4.54
+    Checking wgpu-types v31.0.1
+    Checking read-fonts v0.41.0
+    Checking symphonia-bundle-flac v0.6.1
+    Checking symphonia-codec-aac v0.6.1
+    Checking symphonia-format-isomp4 v0.6.1
+    Checking symphonia-codec-vorbis v0.6.1
+    Checking symphonia-format-mkv v0.6.1
+    Checking symphonia-format-ogg v0.6.1
+    Checking polycool v0.4.0
+    Checking symphonia-codec-pcm v0.6.1
+    Checking symphonia-bundle-mp3 v0.6.1
+    Checking bmrng v0.5.2
+   Compiling wgpu-hal v31.0.1
+   Compiling glib-macros v0.21.5
+   Compiling enumn v0.1.14
+    Checking byteorder v1.5.1
+    Checking dasp_sample v0.11.0
+    Checking base64 v0.21.7
+    Checking core_detect v1.0.0
+    Checking presser v0.3.1
+   Compiling paste v1.0.15
+   Compiling tiny-keccak v2.0.2
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling nokhwa-bindings-macos v0.2.4
+   Compiling ref-cast v1.0.27
+    Checking gpu-allocator v0.28.0
+   Compiling phf_shared v0.13.1
+    Checking glib v0.21.5
+    Checking v4l v0.14.0
+    Checking livekit-net v0.2.1
+    Checking accesskit v0.24.1
+    Checking livekit-data-stream v0.3.3
+    Checking symphonia v0.6.1
+    Checking kurbo v0.13.2
+    Checking wgpu-naga-bridge v31.0.1
+    Checking os_info v3.15.0
+   Compiling zbus-lockstep-macros v0.5.2
+    Checking nnnoiseless v0.5.2
+    Checking tiny-skia-path v0.12.0
+    Checking wayland-protocols v0.32.13
+   Compiling pathfinder_simd v0.5.7
+    Checking unsafe-libopus v0.2.0
+    Checking block-padding v0.4.2
+    Checking nanorand v0.7.0
+    Checking wgpu-sync v31.0.1
+    Checking device-info v0.1.1
+    Checking livekit-region v0.1.2
+    Checking font-types v0.11.3
+   Compiling pin-project-internal v1.2.0
+   Compiling ref-cast-impl v1.0.27
+    Checking ordered-float v5.5.1
+    Checking euclid v0.22.14
+   Compiling serde_derive_internals v0.30.0
+   Compiling freetype-sys v0.20.1
+   Compiling yeslogic-fontconfig-sys v6.0.2
+    Checking zocket v0.2.1
+    Checking xcursor v0.3.12
+   Compiling livekit v0.14.0
+   Compiling icu_segmenter_data v2.4.0
+   Compiling heapless v0.9.4
+    Checking rtrb v0.3.6
+    Checking rustc-hash v2.1.5
+    Checking glow v0.18.0
+    Checking as-raw-xcb-connection v1.0.1
+    Checking unicode-bidi v0.3.18
+    Checking unicode-script v0.5.9
+    Checking renderdoc-sys v1.1.0
+    Checking gimli v0.34.1
+    Checking livekit-rpc v0.4.3
+   Compiling schemars_derive v1.2.3
+    Checking addr2line v0.27.1
+    Checking zruntime v0.2.5
+    Checking pin-project v1.2.0
+    Checking read-fonts v0.37.0
+    Checking livekit-signaling v0.4.2
+    Checking flume v0.11.1
+    Checking inout v0.2.6
+    Checking atspi-common v0.13.0
+    Checking svgtypes v0.16.2
+   Compiling zstd v0.13.6
+    Checking nokhwa-bindings-linux v0.1.4
+   Compiling phf_generator v0.13.1
+    Checking hash32 v0.3.1
+    Checking harfrust v0.12.0
+    Checking skrifa v0.44.0
+    Checking servidor v1.0.2 (/home/runner/work/saga-force/saga-force/crates/servidor)
+    Checking fontdb v0.24.0
+   Compiling zbus_macros v6.7.0
+    Checking nokhwa-bindings-windows v0.4.6
+    Checking livekit-datatrack v0.4.0
+   Compiling convert_case v0.11.0
+   Compiling convert_case v0.10.0
+    Checking ttf-parser v0.25.1
+   Compiling embed-resource v3.0.12
+    Checking read-fonts v0.47.0
+    Checking futures v0.3.34
+   Compiling encoding_rs v0.8.44
+   Compiling wgpu-core v31.0.1
+    Checking gethostname v1.1.0
+    Checking object v0.40.0
+    Checking simplecss v0.2.2
+    Checking smol_str v0.3.7
+    Checking wait-timeout v0.2.1
+    Checking x11rb-protocol v0.13.2
+    Checking data-url v0.3.2
+    Checking pico-args v0.5.0
+    Checking dyn-clone v1.0.20
+    Checking option-ext v0.2.0
+    Checking rustc-demangle v0.1.28
+   Compiling litrs v1.1.0
+    Checking imagesize v0.15.0
+    Checking unicode-vo v0.1.0
+    Checking xmlwriter v0.1.0
+    Checking quick-error v1.2.3
+   Compiling call v1.0.2 (/home/runner/work/saga-force/saga-force/crates/call)
+    Checking rusty-fork v0.3.1
+    Checking usvg v0.49.0
+    Checking skrifa v0.50.0
+   Compiling document-features v0.2.12
+    Checking backtrace v0.3.77
+    Checking dirs-sys v0.5.0
+    Checking schemars v1.2.3
+    Checking zbus v6.7.0
+    Checking x11rb v0.13.2
+   Compiling gpui v0.3.0
+   Compiling derive_more-impl v2.1.1
+   Compiling proptest-macro v0.6.0
+    Checking nokhwa v0.10.11
+    Checking icu_locale_fallback v2.4.0
+   Compiling phf_macros v0.13.1
+   Compiling instalador v1.0.2 (/home/runner/work/saga-force/saga-force/crates/instalador)
+   Compiling const-random-macro v0.1.18
+    Checking cipher v0.5.2
+    Checking wgpu-core-deps-linux-android-bsd v31.0.1
+    Checking lyon_geom v1.0.20
+    Checking som v1.0.2 (/home/runner/work/saga-force/saga-force/crates/som)
+    Checking tiny-skia v0.12.0
+    Checking flume v0.12.0
+    Checking hmac v0.13.0
+    Checking chacha20 v0.10.2
+    Checking num-bigint v0.4.8
+    Checking num-iter v0.1.46
+   Compiling wgpu v31.0.1
+   Compiling ahash v0.8.17
+    Checking rand v0.10.5
+   Compiling strum_macros v0.28.0
+    Checking rand_xorshift v0.5.0
+    Checking crossbeam-queue v0.3.14
+    Checking rgb v0.8.53
+   Compiling gpui_derive_refineable v0.3.0
+   Compiling num-bigint-dig v0.9.1
+   Compiling zed-xim-parser v0.3.0
+    Checking zeno v0.3.3
+    Checking pollster v0.2.5
+    Checking yazi v0.2.2
+    Checking same-file v1.0.6
+    Checking atomic v0.5.3
+    Checking unarray v0.1.4
+    Checking svg_fmt v0.4.5
+   Compiling multiversion_no_op v1.0.0
+    Checking jiff-core v0.1.8
+    Checking simdutf8 v0.1.5
+   Compiling zed-font-kit v0.3.0
+    Checking web-time v1.1.0
+    Checking gpui_scheduler v0.3.0
+    Checking etagere v0.2.15
+    Checking postage v0.5.0
+    Checking jiff v0.2.46
+    Checking proptest v1.12.0
+    Checking walkdir v2.5.1
+    Checking strum v0.28.0
+    Checking swash v0.2.11
+    Checking gpui_refineable v0.3.0
+    Checking resvg v0.49.0
+    Checking num-rational v0.4.2
+    Checking phf v0.13.1
+    Checking lyon_path v1.0.19
+    Checking icu_segmenter v2.4.0
+    Checking pathfinder_geometry v0.5.1
+    Checking const-random v0.1.20
+    Checking derive_more v2.1.1
+    Checking gpui_sum_tree v0.3.0
+    Checking gpui_shared_string v0.3.0
+    Checking dirs v6.0.0
+    Checking gpui_http_client v0.3.0
+    Checking fontdb v0.23.0
+    Checking atspi-proxies v0.13.0
+    Checking skrifa v0.40.0
+    Checking harfrust v0.5.2
+    Checking futures-concurrency v7.7.1
+    Checking taffy v0.16.1
+    Checking gpui_util v0.3.0
+    Checking wayland-protocols-wlr v0.3.12
+    Checking accesskit_consumer v0.38.0
+   Compiling zgvariant_derive v2.0.0
+    Checking async-fs v2.3.0
+    Checking spin v0.10.1
+   Compiling gpui-macros v0.3.0
+    Checking is-docker v0.2.0
+    Checking serde_bytes v0.11.19
+    Checking num_cpus v1.17.0
+    Checking seahash v4.1.0
+    Checking unicode-linebreak v0.1.5
+    Checking cpubits v0.1.1
+    Checking linebender_resource_handle v0.1.1
+    Checking pollster v0.4.0
+    Checking rangemap v1.9.0
+    Checking sys-locale v0.3.2
+    Checking float-ord v0.3.2
+    Checking xkeysym v0.2.1
+    Checking waker-fn v1.2.0
+    Checking inventory v0.3.27
+    Checking self_cell v1.3.0
+    Checking cosmic-text v0.19.0
+    Checking aes v0.9.4
+    Checking zgvariant v2.0.0
+    Checking is-wsl v0.4.0
+    Checking accesskit_atspi_common v0.19.1
+    Checking atspi v0.29.0
+    Checking num v0.4.3
+    Checking zed-xim-ctext v0.3.0
+    Checking ashpd v0.14.3
+    Checking hkdf v0.13.0
+    Checking pbkdf2 v0.13.0
+    Checking cbc v0.2.1
+    Checking async-net v2.0.0
+    Checking calloop v0.14.5
+    Checking md-5 v0.11.0
+    Checking nom v8.0.0
+    Checking hashbrown v0.14.5
+    Checking zed-xim v0.3.0
+    Checking calloop-wayland-source v0.4.2
+    Checking oo7 v0.7.3
+    Checking tree_magic_mini v3.2.2
+    Checking smol v2.0.2
+    Checking accesskit_unix v0.22.1
+    Checking open v5.4.5
+    Checking xkbcommon v0.8.0
+    Checking notify-rust v4.19.0
+    Checking wayland-cursor v0.31.14
+    Checking ashpd v0.13.13
+    Checking wayland-protocols-plasma v0.3.12
+    Checking filedescriptor v0.8.3
+    Checking os_pipe v1.2.4
+    Checking wl-clipboard-rs v0.9.5
+    Checking musica v1.0.2 (/home/runner/work/saga-force/saga-force/crates/musica)
+    Checking crossbeam-channel v0.5.17
+    Checking keyboard-types v0.8.3
+   Compiling saga-force v1.0.2 (/home/runner/work/saga-force/saga-force/crates/app)
+    Checking global-hotkey v0.11.0
+    Checking arboard v3.7.0
+    Checking qrcodegen v1.8.0
+    Checking gpui_renderer_wgpu v0.3.0
+    Checking gpui_platform_linux v0.3.0
+    Checking gpui_platform v0.3.0
+    Checking libwebrtc v0.5.1
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4m 15s
+   Compiling serde_core v1.0.230
+   Compiling libc v0.2.191
+   Compiling libm v0.2.16
+   Compiling smallvec v1.16.6
+   Compiling once_cell v1.21.4
+   Compiling foldhash v0.2.0
+   Compiling bytemuck v1.25.2
+   Compiling futures-io v0.3.34
+   Compiling hashbrown v0.17.2
+   Compiling num-traits v0.2.19
+   Compiling simd-adler32 v0.3.10
+   Compiling indexmap v2.15.0
+   Compiling slab v0.4.12
+   Compiling crossbeam-utils v0.8.23
+   Compiling adler2 v2.0.1
+   Compiling miniz_oxide v0.9.1
+   Compiling typenum v1.20.1
+   Compiling log v0.4.35
+   Compiling serde v1.0.230
+   Compiling zlib-rs v0.6.10
+   Compiling scopeguard v1.2.0
+   Compiling zerocopy v0.8.66
+   Compiling rand_core v0.10.1
+   Compiling futures-sink v0.3.34
+   Compiling stable_deref_trait v1.2.1
+   Compiling errno v0.3.15
+   Compiling zerofrom v0.1.8
+   Compiling signal-hook-registry v1.4.9
+   Compiling yoke v0.8.4
+   Compiling getrandom v0.4.4
+   Compiling lock_api v0.4.14
+   Compiling linux-raw-sys v0.12.1
+   Compiling thiserror v2.0.21
+   Compiling futures-channel v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling rustix v1.1.6
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.157
+   Compiling parking_lot_core v0.9.12
+   Compiling flate2 v1.1.11
+   Compiling num-complex v0.4.6
+   Compiling parking_lot v0.12.5
+   Compiling zerovec v0.11.9
+   Compiling hybrid-array v0.4.16
+   Compiling getrandom v0.2.17
+   Compiling writeable v0.6.4
+   Compiling tracing v0.1.45
+   Compiling subtle v2.6.1
+   Compiling parking v2.2.1
+   Compiling aws-lc-sys v0.48.0
+   Compiling litemap v0.8.3
+   Compiling tinystr v0.8.5
+   Compiling iana-time-zone v0.1.65
+   Compiling sha1_smol v1.0.1
+   Compiling icu_locale_core v2.4.0
+   Compiling uuid v1.29.3
+   Compiling aws-lc-rs v1.20.0
+   Compiling chrono v0.4.46
+   Compiling potential_utf v0.1.6
+   Compiling crypto-common v0.2.2
+   Compiling ring v0.17.14
+   Compiling zerotrie v0.2.5
+   Compiling mio v1.2.6
+   Compiling socket2 v0.6.7
+   Compiling icu_provider v2.4.0
+   Compiling tokio v1.54.2
+   Compiling icu_collections v2.4.0
+   Compiling half v2.7.1
+   Compiling cmov v0.5.4
+   Compiling rustls-webpki v0.103.17
+   Compiling ctutils v0.4.9
+   Compiling cpufeatures v0.3.2
+   Compiling block-buffer v0.12.3
+   Compiling webpki-roots v1.0.12
+   Compiling num-integer v0.1.47
+   Compiling rustls v0.23.49
+   Compiling const-oid v0.10.3
+   Compiling digest v0.11.3
+   Compiling proc-macro2 v1.0.107
+   Compiling getrandom v0.3.4
+   Compiling futures-lite v2.7.0
+   Compiling concurrent-queue v2.5.0
+   Compiling quote v1.0.47
+   Compiling rand_core v0.9.5
+   Compiling crossbeam-epoch v0.9.21
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling event-listener v5.4.2
+   Compiling symphonia-core v0.6.1
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.9.0
+   Compiling idna_adapter v1.2.2
+   Compiling event-listener-strategy v0.5.4
+   Compiling crossbeam-deque v0.8.8
+   Compiling syn v3.0.10
+   Compiling dlib v0.5.3
+   Compiling miniz_oxide v0.8.9
+   Compiling rayon-core v1.13.0
+   Compiling idna v1.1.0
+   Compiling rand v0.9.5
+   Compiling fdeflate v0.3.7
+   Compiling weezl v0.1.12
+   Compiling async-task v4.8.0
+   Compiling regex-lite v0.1.9
+   Compiling either v1.19.0
+   Compiling quick-error v2.0.1
+   Compiling zune-core v0.5.5
+   Compiling png v0.18.1
+   Compiling zune-jpeg v0.5.17
+   Compiling symphonia-metadata v0.6.1
+   Compiling url v2.5.9
+   Compiling snap v1.1.2
+   Compiling zcheapstr v1.4.0
+   Compiling arrayvec v0.7.9
+   Compiling arrayref v0.3.9
+   Compiling byteorder-lite v0.1.0
+   Compiling color_quant v1.1.0
+   Compiling gif v0.14.2
+   Compiling multiversion v0.8.1
+   Compiling wayland-sys v0.31.11
+   Compiling image-webp v0.2.5
+   Compiling rayon v1.12.0
+   Compiling async-channel v2.5.0
+   Compiling sha2 v0.11.3
+   Compiling polling v3.12.0
+   Compiling zune-inflate v0.2.55
+   Compiling bit_field v0.10.4
+   Compiling lebe v0.5.3
+   Compiling fax v0.2.7
+   Compiling pxfm v0.2.2
+   Compiling exr v1.74.3
+   Compiling tiff v0.11.3
+   Compiling nucleo v1.0.2 (/home/runner/work/saga-force/saga-force/crates/nucleo)
+   Compiling symphonia-common v0.6.1
+   Compiling moxcms v0.8.2
+   Compiling futures-executor v0.3.34
+   Compiling qoi v0.4.1
+   Compiling static_assertions v1.1.0
+   Compiling generic-array v0.14.7
+   Compiling serde_urlencoded v0.7.1
+   Compiling ureq-proto v0.7.2
+   Compiling utf8-zero v0.8.1
+   Compiling ureq v3.6.0
+   Compiling async-io v2.7.0
+   Compiling pbjson v0.9.0
+   Compiling spin v0.9.9
+   Compiling piper v0.2.5
+   Compiling strength_reduce v0.2.4
+   Compiling thiserror v1.0.69
+   Compiling blocking v1.7.0
+   Compiling transpose v0.2.3
+   Compiling pbjson-types v0.9.0
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling zvariant_utils v4.2.0
+   Compiling async-lock v3.5.0
+   Compiling image v0.25.10
+   Compiling enumflags2 v0.7.12
+   Compiling tokio-util v0.7.20
+   Compiling primal-check v0.3.4
+   Compiling font-types v0.12.7
+   Compiling ordered-stream v0.2.0
+   Compiling hex v0.4.3
+   Compiling rustfft v6.4.1
+   Compiling livekit-protocol v0.12.0
+   Compiling zvariant v5.15.1
+   Compiling digest v0.10.7
+   Compiling tokio-rustls v0.26.6
+   Compiling hyper v1.13.1
+   Compiling allocator-api2 v0.2.22
+   Compiling scoped-tls v1.0.1
+   Compiling downcast-rs v1.2.1
+   Compiling anymap3 v1.1.0
+   Compiling bit-vec v0.10.2
+   Compiling cpufeatures v0.2.17
+   Compiling sha1 v0.10.7
+   Compiling bit-set v0.11.1
+   Compiling hyper-util v0.1.22
+   Compiling generic_singleton v0.5.3
+   Compiling wayland-backend v0.3.17
+   Compiling hashbrown v0.16.1
+   Compiling realfft v3.5.1
+   Compiling glib-sys v0.21.5
+   Compiling zbus_names v4.3.5
+   Compiling alsa-sys v0.4.0
+   Compiling tokio-stream v0.1.19
+   Compiling async-signal v0.2.15
+   Compiling tower v0.5.3
+   Compiling data-encoding v2.11.1
+   Compiling compression-core v0.4.34
+   Compiling rustc-hash v1.1.0
+   Compiling array-init v2.1.0
+   Compiling extended v0.1.0
+   Compiling symphonia-format-riff v0.6.1
+   Compiling tower-http v0.6.11
+   Compiling tungstenite v0.29.0
+   Compiling easyfft v0.4.2
+   Compiling naga-types v31.0.1
+   Compiling compression-codecs v0.4.49
+   Compiling alsa v0.11.0
+   Compiling async-process v2.6.0
+   Compiling gobject-sys v0.21.5
+   Compiling from_variants v1.0.2
+   Compiling slotmap v1.1.1
+   Compiling wayland-client v0.31.15
+   Compiling hyper-rustls v0.27.11
+   Compiling nokhwa-core v0.1.9
+   Compiling link-cplusplus v1.0.12
+   Compiling symphonia-format-ogg v0.6.1
+   Compiling symphonia-bundle-flac v0.6.1
+   Compiling symphonia-codec-aac v0.6.1
+   Compiling symphonia-format-isomp4 v0.6.1
+   Compiling symphonia-codec-vorbis v0.6.1
+   Compiling symphonia-format-mkv v0.6.1
+   Compiling async-executor v1.14.1
+   Compiling symphonia-bundle-mp3 v0.6.1
+   Compiling symphonia-codec-pcm v0.6.1
+   Compiling webpki-roots v0.26.11
+   Compiling memmap2 v0.9.12
+   Compiling core_maths v0.1.1
+   Compiling roxmltree v0.21.3
+   Compiling dasp_sample v0.11.0
+   Compiling raw-window-handle v0.6.2
+   Compiling macro_rules_attribute v0.2.3
+   Compiling cpal v0.18.2
+   Compiling fontconfig-parser v0.5.9
+   Compiling symphonia v0.6.1
+   Compiling cxx v1.0.206
+   Compiling tokio-tungstenite v0.29.0
+   Compiling reqwest v0.12.28
+   Compiling gio-sys v0.21.5
+   Compiling v4l2-sys-mit v0.3.0
+   Compiling nix v0.31.4
+   Compiling async-compression v0.4.54
+   Compiling nnnoiseless v0.5.2
+   Compiling unsafe-libopus v0.2.0
+   Compiling async-broadcast v0.7.2
+   Compiling bmrng v0.5.2
+   Compiling codespan-reporting v0.13.1
+   Compiling spirv v0.4.0+sdk-1.4.341.0
+   Compiling float-cmp v0.9.0
+   Compiling base64 v0.21.7
+   Compiling tinyvec v1.13.3
+   Compiling livekit-net v0.2.1
+   Compiling livekit-common v0.2.3
+   Compiling livekit-data-stream v0.3.3
+   Compiling strict-num v0.1.1
+   Compiling naga v31.0.1
+   Compiling zbus v5.19.0
+   Compiling profiling v1.0.18
+   Compiling glib v0.21.5
+   Compiling os_info v3.15.0
+   Compiling v4l v0.14.0
+   Compiling webrtc-sys v0.4.1
+   Compiling wgpu-types v31.0.1
+   Compiling ash v0.38.0+1.3.281
+   Compiling zbus_xml v5.2.1
+   Compiling read-fonts v0.41.0
+   Compiling servidor v1.0.2 (/home/runner/work/saga-force/saga-force/crates/servidor)
+   Compiling polycool v0.4.0
+   Compiling nanorand v0.7.0
+   Compiling device-info v0.1.1
+   Compiling livekit-region v0.1.2
+   Compiling core_detect v1.0.0
+   Compiling rtrb v0.3.6
+   Compiling byteorder v1.5.1
+   Compiling presser v0.3.1
+   Compiling libwebrtc v0.5.1
+   Compiling accesskit v0.24.1
+   Compiling livekit-signaling v0.4.2
+   Compiling gpu-allocator v0.28.0
+   Compiling flume v0.11.1
+   Compiling kurbo v0.13.2
+   Compiling zbus-lockstep v0.5.2
+   Compiling wgpu-naga-bridge v31.0.1
+   Compiling nokhwa-bindings-linux v0.1.4
+   Compiling tiny-skia-path v0.12.0
+   Compiling livekit-rpc v0.4.3
+   Compiling livekit-datatrack v0.4.0
+   Compiling khronos-egl v6.0.0
+   Compiling nokhwa-bindings-macos v0.2.4
+   Compiling som v1.0.2 (/home/runner/work/saga-force/saga-force/crates/som)
+   Compiling wayland-protocols v0.32.13
+   Compiling nokhwa-bindings-windows v0.4.6
+   Compiling zbus_utils v6.2.0
+   Compiling block-padding v0.4.2
+   Compiling wgpu-sync v31.0.1
+   Compiling euclid v0.22.14
+   Compiling ordered-float v5.5.1
+   Compiling zocket v0.2.1
+   Compiling font-types v0.11.3
+   Compiling as-raw-xcb-connection v1.0.1
+   Compiling rustc-hash v2.1.5
+   Compiling renderdoc-sys v1.1.0
+   Compiling gimli v0.34.1
+   Compiling xcursor v0.3.12
+   Compiling unicode-bidi v0.3.18
+   Compiling unicode-script v0.5.9
+   Compiling call v1.0.2 (/home/runner/work/saga-force/saga-force/crates/call)
+   Compiling glow v0.18.0
+   Compiling read-fonts v0.37.0
+   Compiling wgpu-hal v31.0.1
+   Compiling addr2line v0.27.1
+   Compiling zruntime v0.2.5
+   Compiling ref-cast v1.0.27
+   Compiling pin-project v1.2.0
+   Compiling inout v0.2.6
+   Compiling livekit v0.14.0
+   Compiling nokhwa v0.10.11
+   Compiling svgtypes v0.16.2
+   Compiling atspi-common v0.13.0
+   Compiling skrifa v0.44.0
+   Compiling harfrust v0.12.0
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling hash32 v0.3.1
+   Compiling fontdb v0.24.0
+   Compiling ttf-parser v0.25.1
+   Compiling read-fonts v0.47.0
+   Compiling futures v0.3.34
+   Compiling tempfile v3.27.0
+   Compiling gethostname v1.1.0
+   Compiling simplecss v0.2.2
+   Compiling smol_str v0.3.7
+   Compiling wait-timeout v0.2.1
+   Compiling object v0.40.0
+   Compiling quick-error v1.2.3
+   Compiling dyn-clone v1.0.20
+   Compiling x11rb-protocol v0.13.2
+   Compiling pico-args v0.5.0
+   Compiling data-url v0.3.2
+   Compiling imagesize v0.15.0
+   Compiling unicode-vo v0.1.0
+   Compiling xmlwriter v0.1.0
+   Compiling option-ext v0.2.0
+   Compiling rustc-demangle v0.1.28
+   Compiling dirs-sys v0.5.0
+   Compiling usvg v0.49.0
+   Compiling backtrace v0.3.77
+   Compiling schemars v1.2.3
+   Compiling rusty-fork v0.3.1
+   Compiling zbus v6.7.0
+   Compiling heapless v0.9.4
+   Compiling icu_locale_fallback v2.4.0
+   Compiling wgpu-core-deps-linux-android-bsd v31.0.1
+   Compiling pathfinder_simd v0.5.7
+   Compiling cipher v0.5.2
+   Compiling icu_segmenter_data v2.4.0
+   Compiling lyon_geom v1.0.20
+   Compiling tiny-skia v0.12.0
+   Compiling x11rb v0.13.2
+   Compiling skrifa v0.50.0
+   Compiling phf_shared v0.13.1
+   Compiling flume v0.12.0
+   Compiling hmac v0.13.0
+   Compiling num-bigint v0.4.8
+   Compiling num-iter v0.1.46
+   Compiling chacha20 v0.10.2
+   Compiling rand v0.10.5
+   Compiling rand_xorshift v0.5.0
+   Compiling crossbeam-queue v0.3.14
+   Compiling rgb v0.8.53
+   Compiling svg_fmt v0.4.5
+   Compiling atomic v0.5.3
+   Compiling simdutf8 v0.1.5
+   Compiling jiff-core v0.1.8
+   Compiling web-time v1.1.0
+   Compiling zeno v0.3.3
+   Compiling yazi v0.2.2
+   Compiling unarray v0.1.4
+   Compiling same-file v1.0.6
+   Compiling pollster v0.2.5
+   Compiling postage v0.5.0
+   Compiling jiff v0.2.46
+   Compiling swash v0.2.11
+   Compiling walkdir v2.5.1
+   Compiling proptest v1.12.0
+   Compiling gpui_scheduler v0.3.0
+   Compiling encoding_rs v0.8.44
+   Compiling etagere v0.2.15
+   Compiling gpui_refineable v0.3.0
+   Compiling resvg v0.49.0
+   Compiling num-rational v0.4.2
+   Compiling strum v0.28.0
+   Compiling phf v0.13.1
+   Compiling lyon_path v1.0.19
+   Compiling icu_segmenter v2.4.0
+   Compiling pathfinder_geometry v0.5.1
+   Compiling wgpu-core v31.0.1
+   Compiling instalador v1.0.2 (/home/runner/work/saga-force/saga-force/crates/instalador)
+   Compiling const-random v0.1.20
+   Compiling gpui_sum_tree v0.3.0
+   Compiling gpui_shared_string v0.3.0
+   Compiling derive_more v2.1.1
+   Compiling dirs v6.0.0
+   Compiling fontdb v0.23.0
+   Compiling gpui_http_client v0.3.0
+   Compiling atspi-proxies v0.13.0
+   Compiling harfrust v0.5.2
+   Compiling skrifa v0.40.0
+   Compiling freetype-sys v0.20.1
+   Compiling yeslogic-fontconfig-sys v6.0.2
+   Compiling futures-concurrency v7.7.1
+   Compiling wayland-protocols-wlr v0.3.12
+   Compiling gpui_util v0.3.0
+   Compiling taffy v0.16.1
+   Compiling accesskit_consumer v0.38.0
+   Compiling async-fs v2.3.0
+   Compiling zip v9.10.0
+   Compiling itertools v0.14.0
+   Compiling spin v0.10.1
+   Compiling serde_bytes v0.11.19
+   Compiling num_cpus v1.17.0
+   Compiling is-docker v0.2.0
+   Compiling float-ord v0.3.2
+   Compiling cpubits v0.1.1
+   Compiling seahash v4.1.0
+   Compiling inventory v0.3.27
+   Compiling waker-fn v1.2.0
+   Compiling self_cell v1.3.0
+   Compiling unicode-linebreak v0.1.5
+   Compiling linebender_resource_handle v0.1.1
+   Compiling rangemap v1.9.0
+   Compiling sys-locale v0.3.2
+   Compiling xkeysym v0.2.1
+   Compiling pollster v0.4.0
+   Compiling aes v0.9.4
+   Compiling gpui v0.3.0
+   Compiling cosmic-text v0.19.0
+   Compiling zed-font-kit v0.3.0
+   Compiling is-wsl v0.4.0
+   Compiling zgvariant v2.0.0
+   Compiling accesskit_atspi_common v0.19.1
+   Compiling wgpu v31.0.1
+   Compiling atspi v0.29.0
+   Compiling ahash v0.8.17
+   Compiling num v0.4.3
+   Compiling zed-xim-ctext v0.3.0
+   Compiling zed-xim-parser v0.3.0
+   Compiling num-bigint-dig v0.9.1
+   Compiling ashpd v0.14.3
+   Compiling hkdf v0.13.0
+   Compiling pbkdf2 v0.13.0
+   Compiling cbc v0.2.1
+   Compiling async-net v2.0.0
+   Compiling calloop v0.14.5
+   Compiling md-5 v0.11.0
+   Compiling petgraph v0.8.3
+   Compiling nom v8.0.0
+   Compiling hashbrown v0.14.5
+   Compiling zed-xim v0.3.0
+   Compiling calloop-wayland-source v0.4.2
+   Compiling oo7 v0.7.3
+   Compiling smol v2.0.2
+   Compiling accesskit_unix v0.22.1
+   Compiling tree_magic_mini v3.2.2
+   Compiling open v5.4.5
+   Compiling xkbcommon v0.8.0
+   Compiling musica v1.0.2 (/home/runner/work/saga-force/saga-force/crates/musica)
+   Compiling notify-rust v4.19.0
+   Compiling wayland-protocols-plasma v0.3.12
+   Compiling ashpd v0.13.13
+   Compiling wayland-cursor v0.31.14
+   Compiling filedescriptor v0.8.3
+   Compiling os_pipe v1.2.4
+   Compiling wl-clipboard-rs v0.9.5
+   Compiling crossbeam-channel v0.5.17
+   Compiling keyboard-types v0.8.3
+   Compiling saga-force v1.0.2 (/home/runner/work/saga-force/saga-force/crates/app)
+   Compiling global-hotkey v0.11.0
+   Compiling arboard v3.7.0
+   Compiling qrcodegen v1.8.0
+   Compiling gpui_renderer_wgpu v0.3.0
+   Compiling gpui_platform_linux v0.3.0
+   Compiling gpui_platform v0.3.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 44s
+     Running unittests src/lib.rs (target/debug/build/call/085d2e2901db83fb/out/call-085d2e2901db83fb)
+
+running 27 tests
+test assistindo::testes::a_live_que_demora_a_voltar_ja_e_outra ... ok
+test assistindo::testes::a_live_que_volta_logo_continua_escolhida ... ok
+test assistindo::testes::quem_sai_da_live_nao_volta_a_ela ... ok
+test camera::testes::as_cores_chegam_no_lugar ... ok
+test camera::testes::a_minha_camera_aparece_como_num_espelho ... ok
+test camera::testes::uma_webcam_comum_abre_em_720p_fluido ... ok
+test conexao::testes::o_ping_e_o_do_caminho_em_uso ... ok
+test diario::testes::a_live_que_sai_diz_tamanho_passo_e_o_que_a_segura ... ok
+test diario::testes::a_entrada_que_falha_nao_se_anota_duas_vezes ... ok
+test diario::testes::cada_mudanca_vira_uma_linha_sem_nome_de_ninguem ... ok
+test diario::testes::da_voz_se_sabe_se_havia_som ... ok
+test eco::testes::de_fone_o_microfone_fica_quieto_enquanto_o_outro_fala ... ok
+test eco::testes::na_caixa_de_som_o_cancelamento_fica ... ok
+test fala::testes::o_anel_acende_na_hora_e_nao_pisca_entre_as_silabas ... ok
+test microfone::testes::na_proxima_call_a_falha_se_diz_de_novo ... ok
+test microfone::testes::o_microfone_que_pisca_nao_vira_erro_na_tela ... ok
+test eco::testes::sem_conhecer_a_sala_nao_se_decide ... ok
+test eco::testes::quem_tira_o_fone_ganha_o_cancelamento_de_volta ... ok
+test som_do_pc::linux::testes::le_quem_esta_tocando ... ok
+test som_do_pc::linux::testes::o_que_o_force_toca_fica_de_fora ... ignored, precisa de um PulseAudio ou PipeWire no ar
+test microfone::testes::sem_ninguem_precisando_o_microfone_nao_abre ... ok
+test tela::testes::a_tela_chega_no_tamanho_e_no_passo_pedidos ... ignored, captura a tela deste computador
+test tela::testes::cada_fonte_tem_miniatura ... ignored, captura a tela deste computador
+test vitrine::testes::o_quadro_chega_do_tamanho_em_que_aparece ... ok
+test tela::testes::a_miniatura_encolhe_pela_media ... ok
+test microfone::testes::o_que_toca_na_caixa_nao_volta_para_a_call ... ok
+test microfone::testes::de_fone_falar_junto_com_o_outro_nao_engole_a_minha_voz ... ok
+
+test result: ok. 24 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.58s
+
+     Running tests/call_inteira.rs (target/debug/build/call/faa39c213400853b/out/call_inteira-faa39c213400853b)
+
+running 5 tests
+test a_live_em_cada_qualidade ... ignored, precisa de um LiveKit de teste; ver o alto do arquivo
+test a_minha_live_aparece_para_mim ... ignored, precisa de um LiveKit de teste; ver o alto do arquivo
+test depois_de_uma_queda_inteira_a_call_continua ... ignored, precisa de um LiveKit de teste; ver o alto do arquivo
+test duas_pessoas_se_ouvem_e_uma_assiste_a_outra ... ignored, precisa de um LiveKit de teste; ver o alto do arquivo
+test quem_modera_cala_e_move ... ignored, precisa de um LiveKit de teste; ver o alto do arquivo
+
+test result: ok. 0 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/diario.rs (target/debug/build/call/696cbdc8e6d9b9ce/out/diario-696cbdc8e6d9b9ce)
+
+running 1 test
+test a_entrada_que_falha_diz_por_que ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/sem_servidor.rs (target/debug/build/call/d3c3a45141c53932/out/sem_servidor-d3c3a45141c53932)
+
+running 4 tests
+test o_certificado_da_producao_e_aceito ... ignored, fala com o servidor de produção, sem entrar em nada
+test fechar_no_meio_da_entrada_nao_prende_a_janela ... ok
+test fora_da_call_os_controles_so_guardam_a_escolha ... ok
+test servidor_que_nao_responde_vira_aviso_e_nao_trava ... ok
+
+test result: ok. 3 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running unittests src/lib.rs (target/debug/build/instalador/62543258eafc9926/out/instalador-62543258eafc9926)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/musica/c59c7a12a4efc074/out/musica-c59c7a12a4efc074)
+
+running 22 tests
+test leitura::testes::uma_musica ... ok
+test pedido::testes::listas ... ok
+test leitura::testes::o_spotify ... ok
+test pedido::testes::o_resto_e_nome_ou_recusa ... ok
+test pedido::testes::todo_link_de_video ... ok
+test programa::testes::a_api_diz_a_versao_e_resposta_estranha_nao_vira_pasta ... ok
+test programa::testes::a_soma_publicada_e_conferida ... ok
+test programa::testes::a_musica_nao_espera_a_versao_nova ... ok
+test programa::testes::a_versao_vira_pasta_so_se_for_versao ... ok
+test leitura::testes::uma_lista_com_video_apagado_e_cortada ... ok
+test programa::testes::o_github_diz_a_versao_e_as_somas ... ignored, fala com o GitHub
+test programa::testes::os_dois_caminhos_dizem_a_mesma_versao ... ignored, pergunta ao GitHub
+test testes::a_primeira_musica_de_um_computador ... ignored, baixa o yt-dlp e fala com o YouTube
+test programa::testes::o_pacote_abre_numa_pasta_com_espaco_e_acento ... ok
+test testes::o_app_fechando_encerra_o_download_e_ele_nao_recomeca ... ok
+test testes::o_erro_do_pedido_e_o_do_programa ... ok
+test testes::o_resto_da_lista_chega_em_levas ... ok
+test testes::o_youtube_de_verdade ... ignored, fala com o YouTube
+test testes::uma_lista_a_partir_do_video ... ok
+test programa::testes::o_download_conta_quanto_ja_veio ... ok
+test testes::acha_antes_de_baixar_e_baixa_uma_vez_so ... ok
+test testes::o_download_recusado_e_refeito_em_vez_de_pular_a_musica ... ok
+
+test result: ok. 18 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 2.43s
+
+     Running unittests src/lib.rs (target/debug/build/nucleo/d4926a6f44b6c5fa/out/nucleo-d4926a6f44b6c5fa)
+
+running 86 tests
+test audivel::testes::a_tela_so_chega_de_quem_se_escolheu ... ok
+test audivel::testes::voz_e_som_avulso_chegam_sempre ... ok
+test busca::testes::acha_sem_acento_e_sem_maiuscula ... ok
+test busca::testes::o_pedaco_achado_respeita_as_letras_de_dois_bytes ... ok
+test codigo::testes::letra_que_o_codigo_nao_usa_avisa ... ok
+test codigo::testes::o_que_parece_email ... ok
+test codigo::testes::o_que_se_cola_vira_o_codigo ... ok
+test colagem::testes::html_estragado_nao_derruba ... ok
+test colagem::testes::a_lista_de_uma_pagina_volta_com_marcador_sublista_e_numeros ... ok
+test colagem::testes::a_segunda_linha_do_item_fica_embaixo_do_texto_dele ... ok
+test colagem::testes::a_linha_em_branco_de_proposito_fica_e_o_item_vazio_some ... ok
+test colagem::testes::sem_lista_o_colar_de_sempre_vale ... ok
+test colagem::testes::o_envelope_da_area_de_transferencia_nao_vira_texto ... ok
+test conexao::testes::a_perda_e_a_do_que_andou ... ok
+test colagem::testes::o_que_vem_como_entidade_volta_a_ser_letra ... ok
+test conexao::testes::a_pior_das_duas_leituras_manda ... ok
+test colagem::testes::o_item_do_google_docs_traz_o_nivel_nele ... ok
+test conexao::testes::o_grafico_tem_folga_em_cima ... ok
+test conversa::testes::a_frase_de_quem_digita ... ok
+test conexao::testes::so_o_ultimo_minuto_conta ... ok
+test conversa::testes::imagem_se_conhece_pelos_bytes ... ok
+test conversa::testes::juntar_nao_repete_nem_perde_a_ordem ... ok
+test conversa::testes::seguidas_da_mesma_pessoa_dividem_o_nome ... ok
+test conversa::testes::separa_lista_de_texto ... ok
+test cor::testes::o_matiz_da_a_volta ... ok
+test cor::testes::vai_e_volta_sem_mudar_a_cor ... ok
+test enquadramento::testes::valor_estragado_vira_o_do_meio ... ok
+test flutuante::testes::nasce_no_canto_e_continua_nele_quando_a_janela_muda ... ok
+test conversa::testes::acha_os_links_e_deixa_a_pontuacao_de_fora ... ok
+test flutuante::testes::puxando_uma_quina_a_oposta_fica_parada ... ok
+test flutuante::testes::solto_perto_da_borda_cola_e_longe_fica_onde_esta ... ok
+test flutuante::testes::um_pouso_estragado_volta_ao_canto ... ok
+test guardado::testes::le_o_que_a_saga_guardou ... ok
+test enquadramento::testes::a_imagem_cobre_a_caixa_no_ponto_escolhido ... ok
+test guardado::testes::o_registro_junta_a_escrita_repartida_e_para_onde_foi_cortado ... ok
+test jogo::testes::no_steam_vale_o_que_roda_e_nao_e_ferramenta ... ok
+test jogo::testes::o_java_e_o_roblox_so_com_a_janela_deles ... ok
+test jogo::testes::o_programa_do_jogo_conta_e_o_do_lancador_nao ... ok
+test jogo::testes::o_que_a_pessoa_apontou_vem_antes_e_o_que_escondeu_nao_vem ... ok
+test jogo::testes::os_arquivos_do_steam_se_leem ... ok
+test jogo::testes::os_vistos_nao_repetem_e_tem_limite ... ok
+test jogo::testes::para_apontar_sai_o_sistema_e_cada_programa_vem_uma_vez ... ok
+test jogo::testes::para_os_outros_vai_so_o_que_eles_veem ... ok
+test musica::testes::a_playlist_continua_depois_do_pedido_de_outro ... ok
+test musica::testes::a_posicao_conta_o_tempo_daqui ... ok
+test musica::testes::a_resposta_atrasada_nao_volta_a_fila ... ok
+test musica::testes::o_cartao_diz_o_que_a_musica_e_agora ... ok
+test musica::testes::o_comando_e_o_que_vem_depois_dele ... ok
+test musica::testes::os_textos ... ok
+test permissoes::testes::apagar_mensagem ... ok
+test permissoes::testes::mudar_um_nivel_diz_quem_empata_e_quem_cai ... ok
+test permissoes::testes::ninguem_age_sobre_quem_esta_igual_ou_acima_nem_sobre_si ... ok
+test permissoes::testes::o_cargo_novo_nasce_acima_dos_outros_e_abaixo_de_mim ... ok
+test permissoes::testes::o_dono_pode_tudo_sem_precisar_de_lista ... ok
+test permissoes::testes::os_sons_sao_do_cargo_mais_alto ... ok
+test pessoas::testes::a_lista_vai_por_cargo_com_quem_esta_fora_no_fim ... ok
+test pessoas::testes::as_lives_levam_a_plateia ... ok
+test pessoas::testes::assistir_noutra_sala_e_entrar ... ok
+test pessoas::testes::o_que_fazer_com_cada_um ... ok
+test pessoas::testes::so_avisa_de_mensagem_que_chegou_depois ... ok
+test protocolo::testes::a_identidade_da_call_leva_a_conta ... ok
+test protocolo::testes::le_a_resposta_do_bot ... ok
+test protocolo::testes::le_as_salas_e_separa_as_de_voz ... ok
+test protocolo::testes::le_a_sessao_de_quem_entrou ... ok
+test protocolo::testes::o_que_um_servidor_mais_novo_inventar_nao_derruba_a_resposta ... ok
+test protocolo::testes::quem_nao_tem_servidor_entra_mesmo_assim ... ok
+test qualidade::testes::a_tela_cabe_inteira_sem_deformar ... ok
+test qualidade::testes::sem_berserk_so_ha_o_720p_a_30 ... ok
+test qualidade::testes::tamanho_estranho_nao_quebra ... ok
+test salas::testes::a_leitura_so_anda_para_a_frente ... ok
+test salas::testes::arrastar_dentro_e_entre_categorias ... ok
+test salas::testes::entrar_na_voz_nao_tira_o_chat_da_frente ... ok
+test sobreposta::testes::a_quina_oposta_fica_parada ... ok
+test sobreposta::testes::de_um_monitor_que_sumiu_ela_volta_para_a_tela ... ok
+test sobreposta::testes::nasce_no_canto_e_volta_onde_estava ... ok
+test sobreposta::testes::o_atalho_precisa_de_uma_tecla_de_apoio ... ok
+test som::testes::abaixar_alguem_nao_mexe_na_live_dele_nem_no_soundboard ... ok
+test som::testes::volume_estragado_no_disco_nao_emudece_nem_estoura ... ok
+test tema::testes::a_conta_acerta_os_extremos ... ok
+test tema::testes::o_branco_no_botao_e_o_que_foi_decidido ... ok
+test tema::testes::todo_texto_se_le_em_toda_superficie ... ok
+test tempo::testes::o_dia_se_le_como_se_fala ... ok
+test tempo::testes::tempos_e_tamanhos ... ok
+test versao::testes::compara_numero_e_nao_texto ... ok
+test guardado::testes::vale_a_ultima_escrita_venha_em_que_ordem_vier ... ok
+test guardado::testes::arquivo_estragado_nao_derruba_ninguem ... ok
+
+test result: ok. 86 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+
+     Running unittests src/main.rs (target/debug/build/saga-force/4b551c332c9b6289/out/saga_force-4b551c332c9b6289)
+
+running 46 tests
+test ajustes::testes::vai_e_volta_do_disco ... ok
+test campo::testes::palavra_por_palavra ... ok
+test campo::testes::o_limite_conta_letras_e_respeita_o_que_sai ... ok
+test campo::testes::uma_linha_nao_aceita_enter_colado ... ok
+test barras::testes::queima_ate_sobrar_so_a_vermelha ... ok
+test chamada::testes::so_e_noticia_quem_chega_depois_de_mim ... ok
+test chat::selecao::testes::a_lista_vai_com_os_marcadores ... ok
+test chat::selecao::testes::copia_o_pedaco_em_qualquer_direcao ... ok
+test chat::selecao::testes::dois_cliques_marcam_a_palavra ... ok
+test computador::copiado::testes::a_lista_copiada_chega_com_os_marcadores ... ignored, mexe na área de transferência deste computador
+test computador::este::parado::testes::le_a_resposta_do_gnome ... ok
+test computador::este::parado::testes::sem_ninguem_o_tempo_anda ... ignored, precisa de uma sessão gráfica sem ninguém mexendo
+test computador::testes::o_nome_e_o_icone_saem_da_pasta_do_steam ... ok
+test config::paginas::testes::a_administracao_e_so_do_dono_da_saga ... ok
+test config::paginas::testes::a_busca_acha_pelo_titulo_antes_do_sinonimo ... ok
+test dialogos::testes::o_codigo_colado_perde_o_que_nao_e_dele ... ok
+test barras::testes::a_borda_e_sempre_do_fundo ... ok
+test chama::testes::a_azul_queima_a_vermelha_fica_e_o_force_acende ... ok
+test filmes::testes::o_filme_recomeca_e_para_quando_ninguem_o_quer ... ok
+test filmes::testes::um_quadro_so_nao_e_filme ... ok
+test heranca::testes::le_a_pasta_da_saga_e_nao_acha_nada_onde_nao_ha ... ok
+test heranca::testes::lixo_vira_o_padrao ... ok
+test heranca::testes::os_ajustes_da_saga_viram_os_daqui ... ok
+test imagens::testes::caber_encolhe_e_nunca_estica ... ok
+test imagens::testes::encher_corta_onde_a_pessoa_escolheu ... ok
+test chama::testes::a_borda_e_sempre_do_fundo ... ok
+test imagens::testes::o_print_do_windows_vira_png ... ok
+test imagens::testes::parado_o_gif_mostra_o_quadro_do_meio ... ok
+test imagens::testes::so_se_guarda_o_que_e_do_servidor ... ok
+test imagens::testes::solta_o_que_saiu_da_tela ... ok
+test imagens::testes::trocar_de_conta_solta_as_imagens ... ok
+test pecas::testes::a_cor_do_cargo_vem_em_hexa ... ok
+test pecas::testes::o_arco_iris_cobre_o_nome_inteiro ... ok
+test pix::testes::o_qr_tem_os_tres_olhos_nos_cantos ... ok
+test registro::testes::do_que_os_outros_dizem_so_o_desenho_entra ... ok
+test registro::testes::do_registro_grande_fica_o_fim_em_linhas_inteiras ... ok
+test registro::testes::o_cracha_nunca_vai_para_o_registro ... ok
+test sobreposta::testes::o_sistema_entende_os_atalhos_que_a_pagina_aceita ... ok
+test sons::testes::a_plateia_toca_uma_vez_por_pessoa_e_por_minuto ... ok
+test sons::testes::entrar_numa_sala_cheia_e_um_toque_so ... ok
+test sons::testes::quem_chega_sai_transmite_e_se_muta ... ok
+test estreia::testes::anda_sozinha_e_da_lugar_ao_app ... ok
+test soundboard::testes::so_sobe_o_que_o_servidor_toca ... ok
+test sons::testes::todo_aviso_tem_um_som_que_abre ... ok
+test imagens::testes::o_gif_se_mexe_com_o_mouse_na_linha ... ok
+test estreia::testes::um_clique_pula_menos_na_primeira_vez ... ok
+
+test result: ok. 44 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 2.83s
+
+     Running unittests src/lib.rs (target/debug/build/servidor/d4e9312bc21ce9f3/out/servidor-d4e9312bc21ce9f3)
+
+running 7 tests
+test rotas::testes::os_parametros_vao_escapados_e_os_vazios_ficam ... ok
+test atualizacao::testes::so_aceita_o_que_foi_prometido ... ok
+test atualizacao::testes::nome_com_caminho_nao_vira_arquivo ... ok
+test rotas::testes::resposta_sem_o_campo_esperado_e_erro ... ok
+test testes::o_erro_do_servidor_chega_com_as_palavras_dele ... ok
+test testes::resposta_que_nao_e_json_vira_erro_e_nao_lista_vazia ... ok
+test atualizacao::testes::baixa_uma_vez_so_e_tira_a_versao_velha ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/dia_a_dia.rs (target/debug/build/servidor/1bff618be0595d0b/out/dia_a_dia-1bff618be0595d0b)
+
+running 1 test
+test duas_pessoas_usam_o_dia_a_dia ... ignored, sobe o servidor da Saga; ver o alto de saga_de_hoje.rs
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/saga_de_hoje.rs (target/debug/build/servidor/fde6b9234e36c532/out/saga_de_hoje-fde6b9234e36c532)
+
+running 1 test
+test entra_ve_as_salas_e_recebe_o_cracha ... ignored, sobe o servidor da Saga; ver o alto do arquivo
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/som/a123b0c1e33490f1/out/som-a123b0c1e33490f1)
+
+running 24 tests
+test decodifica::testes::o_que_nao_e_som_e_recusado_com_motivo ... ok
+test decodifica::testes::avancar_cai_no_ponto_pedido ... ok
+test decodifica::testes::toda_musica_baixada_vira_som ... ignored, precisa de músicas baixadas
+test aparelhos::testes::aparelho_que_nao_existe_nao_esta_ligado ... ok
+test decodifica::testes::um_wav_de_meio_segundo_dura_meio_segundo ... ok
+test mesa::testes::a_corrente_espera_juntar_um_pouco_antes_de_comecar ... ok
+test mesa::testes::cada_um_no_seu_volume_e_a_soma_nao_estoura ... ok
+test mesa::testes::mudar_o_volume_nao_da_um_salto ... ok
+test mesa::testes::o_atraso_acumulado_se_joga_fora ... ok
+test mesa::testes::o_que_acaba_sai_da_mesa ... ok
+test aparelhos::testes::o_microfone_sai_em_blocos_iguais_venha_como_vier ... ok
+test portao::testes::a_pausa_entre_palavras_nao_fecha_e_o_silencio_fecha ... ok
+test portao::testes::a_regua_vai_e_volta ... ok
+test portao::testes::a_voz_passa_inteira_e_o_barulho_da_casa_nao ... ok
+test portao::testes::um_grito_nao_muda_o_corte ... ok
+test reamostra::testes::em_pedacos_da_o_mesmo_que_de_uma_vez ... ok
+test reamostra::testes::mono_vai_para_os_dois_lados_e_o_surround_fica_com_a_frente ... ok
+test decodifica::testes::os_avisos_do_app_abrem_e_tem_o_volume_da_familia ... ok
+test saida::testes::a_saida_de_verdade_abre_toca_e_fecha ... ignored, abre a placa de som
+test saida::testes::largar_a_fonte_esvazia_a_mesa ... ok
+test saida::testes::sem_a_escolhida_toca_na_do_sistema ... ignored, abre a placa de som
+test reamostra::testes::o_tom_continua_no_tom_venha_de_que_taxa_vier ... ok
+test filtro::testes::o_barulho_constante_some ... ok
+test mesa::testes::relogios_diferentes_nao_fazem_buraco_nem_atraso ... ok
+
+test result: ok. 21 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 12.22s
+
+   Doc-tests call
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests instalador
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests musica
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests nucleo
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests servidor
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests som
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling quote v1.0.47
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.230
+   Compiling cfg-if v1.0.5
+   Compiling libc v0.2.191
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling bitflags v2.13.2
+   Compiling autocfg v1.5.2
+   Compiling log v0.4.35
+   Compiling smallvec v1.16.6
+   Compiling jobserver v0.1.36
+   Compiling pkg-config v0.3.34
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling cc v1.15.0
+   Compiling libm v0.2.16
+   Compiling serde v1.0.230
+   Compiling num-traits v0.2.19
+   Compiling serde_derive v1.0.230
+   Compiling pin-project-lite v0.2.19
+   Compiling futures-core v0.3.34
+   Compiling once_cell v1.21.4
+   Compiling synstructure v0.14.0
+   Compiling memchr v2.8.4
+   Compiling zerofrom-derive v0.1.8
+   Compiling winnow v1.0.5
+   Compiling yoke-derive v0.8.4
+   Compiling zeroize_derive v1.5.0
+   Compiling bytemuck_derive v1.12.1
+   Compiling futures-io v0.3.34
+   Compiling hashbrown v0.17.2
+   Compiling equivalent v1.0.3
+   Compiling foldhash v0.2.0
+   Compiling zerovec-derive v0.11.7
+   Compiling bytemuck v1.25.2
+   Compiling indexmap v2.15.0
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling displaydoc v0.2.7
+   Compiling bytes v1.12.2
+   Compiling slab v0.4.12
+   Compiling crossbeam-utils v0.8.23
+   Compiling getrandom v0.4.4
+   Compiling crc32fast v1.5.6
+   Compiling zeroize v1.9.2
+   Compiling zerocopy v0.8.66
+   Compiling zerocopy-derive v0.8.66
+   Compiling simd-adler32 v0.3.10
+   Compiling futures-sink v0.3.34
+   Compiling stable_deref_trait v1.2.1
+   Compiling errno v0.3.15
+   Compiling adler2 v2.0.1
+   Compiling heck v0.5.0
+   Compiling signal-hook-registry v1.4.9
+   Compiling zerofrom v0.1.8
+   Compiling anyhow v1.0.105
+   Compiling thiserror v2.0.21
+   Compiling rustix v1.1.6
+   Compiling icu_normalizer_data v2.4.0
+   Compiling scopeguard v1.2.0
+   Compiling icu_properties_data v2.4.0
+   Compiling yoke v0.8.4
+   Compiling thiserror-impl v2.0.21
+   Compiling linux-raw-sys v0.12.1
+   Compiling miniz_oxide v0.9.1
+   Compiling futures-channel v0.3.34
+   Compiling futures-macro v0.3.34
+   Compiling ring v0.17.14
+   Compiling version_check v0.9.5
+   Compiling futures-task v0.3.34
+   Compiling typenum v1.20.1
+   Compiling futures-util v0.3.34
+   Compiling itoa v1.0.19
+   Compiling lock_api v0.4.14
+   Compiling zlib-rs v0.6.10
+   Compiling httparse v1.10.1
+   Compiling parking v2.2.1
+   Compiling toml_edit v0.25.22+spec-1.1.0
+   Compiling aho-corasick v1.1.5
+   Compiling libloading v0.8.9
+   Compiling regex-syntax v0.8.12
+   Compiling either v1.19.0
+   Compiling proc-macro-crate v3.5.0
+   Compiling flate2 v1.1.11
+   Compiling zerovec v0.11.9
+   Compiling parking_lot_core v0.9.12
+   Compiling regex-automata v0.4.19
+   Compiling num-complex v0.4.6
+   Compiling tracing-attributes v0.1.32
+   Compiling rustversion v1.0.23
+   Compiling tracing-core v0.1.37
+   Compiling cfg_aliases v0.2.2
+   Compiling writeable v0.6.4
+   Compiling tracing v0.1.45
+   Compiling regex v1.13.2
+   Compiling atomic-waker v1.1.2
+   Compiling parking_lot v0.12.5
+   Compiling tinystr v0.8.5
+   Compiling http v1.6.0
+   Compiling concurrent-queue v2.5.0
+   Compiling serde_spanned v1.1.3
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling sha1_smol v1.0.1
+   Compiling litemap v0.8.3
+   Compiling percent-encoding v2.3.2
+   Compiling icu_locale_core v2.4.0
+   Compiling uuid v1.29.3
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling potential_utf v0.1.6
+   Compiling event-listener v5.4.2
+   Compiling zerotrie v0.2.5
+   Compiling enumflags2_derive v0.7.12
+   Compiling lazy_static v1.5.1
+   Compiling fastrand v2.5.0
+   Compiling utf_types v1.0.0
+   Compiling utf8_iter v1.1.0
+   Compiling icu_provider v2.4.0
+   Compiling event-listener-strategy v0.5.4
+   Compiling dlib v0.5.3
+   Compiling zvariant_utils v4.2.0
+   Compiling tokio-macros v2.7.2
+   Compiling cmake v0.1.58
+   Compiling socket2 v0.6.7
+   Compiling mio v1.2.6
+   Compiling semver v1.0.28
+   Compiling zmij v1.0.23
+   Compiling dunce v1.0.5
+   Compiling aws-lc-sys v0.48.0
+   Compiling tokio v1.54.2
+   Compiling zvariant_derive v5.15.1
+   Compiling icu_collections v2.4.0
+   Compiling futures-lite v2.7.0
+   Compiling half v2.7.1
+   Compiling wayland-sys v0.31.11
+   Compiling getrandom v0.3.4
+   Compiling async-task v4.8.0
+   Compiling serde_json v1.0.157
+   Compiling hybrid-array v0.4.16
+   Compiling zcheapstr v1.4.0
+   Compiling getrandom v0.2.17
+   Compiling arrayvec v0.7.9
+   Compiling crossbeam-epoch v0.9.21
+   Compiling target-features v0.1.6
+   Compiling endi v1.1.1
+   Compiling async-channel v2.5.0
+   Compiling itertools v0.14.0
+   Compiling polling v3.12.0
+   Compiling async-trait v0.1.92
+   Compiling target-lexicon v0.13.5
+   Compiling aws-lc-rs v1.20.0
+   Compiling base64 v0.23.1
+   Compiling crossbeam-deque v0.8.8
+   Compiling glob v0.3.4
+   Compiling rand_core v0.9.5
+   Compiling icu_properties v2.4.0
+   Compiling prost-derive v0.14.6
+   Compiling icu_normalizer v2.4.0
+   Compiling ppv-lite86 v0.2.21
+   Compiling rustls-pki-types v1.16.0
+   Compiling num-integer v0.1.47
+   Compiling async-io v2.7.0
+   Compiling rayon-core v1.13.0
+   Compiling subtle v2.6.1
+   Compiling rand_chacha v0.9.0
+   Compiling idna_adapter v1.2.2
+   Compiling enumflags2 v0.7.12
+   Compiling http-body v1.1.0
+   Compiling form_urlencoded v1.2.3
+   Compiling miniz_oxide v0.8.9
+   Compiling untrusted v0.9.0
+   Compiling zvariant v5.15.1
+   Compiling cfg-expr v0.20.11
+   Compiling idna v1.1.0
+   Compiling rand v0.9.5
+   Compiling prost v0.14.6
+   Compiling crypto-common v0.2.2
+   Compiling piper v0.2.5
+   Compiling symphonia-core v0.6.1
+   Compiling constant_time_eq v0.6.2
+   Compiling fdeflate v0.3.7
+   Compiling static_assertions v1.1.0
+   Compiling quick-error v2.0.1
+   Compiling rustls v0.23.49
+   Compiling zune-core v0.5.5
+   Compiling foldhash v0.1.5
+   Compiling weezl v0.1.12
+   Compiling version-compare v0.2.2
+   Compiling prettyplease v0.3.0
+   Compiling system-deps v7.0.8
+   Compiling hashbrown v0.15.5
+   Compiling zune-jpeg v0.5.17
+   Compiling png v0.18.1
+   Compiling blocking v1.7.0
+   Compiling prost-types v0.14.6
+   Compiling url v2.5.9
+   Compiling multiversion-macros v0.8.1
+   Compiling zbus_names v4.3.5
+   Compiling async-lock v3.5.0
+   Compiling font-types v0.12.7
+   Compiling ordered-stream v0.2.0
+   Compiling serde_repr v0.1.21
+   Compiling wayland-backend v0.3.17
+   Compiling fixedbitset v0.5.9
+   Compiling byteorder-lite v0.1.0
+   Compiling hex v0.4.3
+   Compiling color_quant v1.1.0
+   Compiling iana-time-zone v0.1.65
+   Compiling gif v0.14.2
+   Compiling chrono v0.4.46
+   Compiling image-webp v0.2.5
+   Compiling petgraph v0.8.3
+   Compiling multiversion v0.8.1
+   Compiling tempfile v3.27.0
+   Compiling rayon v1.12.0
+   Compiling sync_wrapper v1.0.3
+   Compiling rustc_version v0.4.1
+   Compiling generic-array v0.14.7
+   Compiling slotmap v1.1.1
+   Compiling zune-inflate v0.2.55
+   Compiling quick-xml v0.41.0
+   Compiling lebe v0.5.3
+   Compiling allocator-api2 v0.2.22
+   Compiling base64 v0.22.1
+   Compiling wayland-client v0.31.15
+   Compiling scoped-tls v1.0.1
+   Compiling multimap v0.10.1
+   Compiling syn v1.0.109
+   Compiling cmov v0.5.4
+   Compiling regex-lite v0.1.9
+   Compiling try-lock v0.2.5
+   Compiling tower-service v0.3.3
+   Compiling fax v0.2.7
+   Compiling downcast-rs v1.2.1
+   Compiling pxfm v0.2.2
+   Compiling bit_field v0.10.4
+   Compiling exr v1.74.3
+   Compiling symphonia-metadata v0.6.1
+   Compiling moxcms v0.8.2
+   Compiling tiff v0.11.3
+   Compiling want v0.3.2
+   Compiling ctutils v0.4.9
+   Compiling prost-build v0.14.6
+   Compiling wayland-scanner v0.31.11
+   Compiling hashbrown v0.16.1
+   Compiling rustls-webpki v0.103.17
+   Compiling pbjson-build v0.9.0
+   Compiling async-signal v0.2.15
+   Compiling webpki-roots v1.0.12
+   Compiling clang-sys v1.9.1
+   Compiling block-buffer v0.12.3
+   Compiling futures-executor v0.3.34
+   Compiling qoi v0.4.1
+   Compiling ryu v1.0.23
+   Compiling const-oid v0.10.3
+   Compiling rustix v0.38.44
+   Compiling prettyplease v0.2.37
+   Compiling rustc-hash v1.1.0
+   Compiling siphasher v1.0.5
+   Compiling arrayref v0.3.9
+   Compiling naga-types v31.0.1
+   Compiling hyper v1.13.1
+   Compiling digest v0.11.3
+   Compiling serde_urlencoded v0.7.1
+   Compiling image v0.25.10
+   Compiling async-process v2.6.0
+   Compiling pbjson-types v0.9.0
+   Compiling async-executor v1.14.1
+   Compiling naga v31.0.1
+   Compiling roxmltree v0.21.3
+   Compiling core_maths v0.1.1
+   Compiling memmap2 v0.9.12
+   Compiling scratch v1.0.9
+   Compiling ipnet v2.12.3
+   Compiling raw-window-handle v0.6.2
+   Compiling macro_rules_attribute-proc_macro v0.2.3
+   Compiling ash v0.38.0+1.3.281
+   Compiling fnv v1.0.7
+   Compiling bit-vec v0.10.2
+   Compiling tower-layer v0.3.3
+   Compiling strsim v0.10.0
+   Compiling openssl-probe v0.2.2
+   Compiling pastey v0.2.3
+   Compiling ident_case v1.0.1
+   Compiling linux-raw-sys v0.4.15
+   Compiling minimal-lexical v0.2.1
+   Compiling unicode-width v0.2.3
+   Compiling nom v7.1.3
+   Compiling codespan-reporting v0.13.1
+   Compiling macro_rules_attribute v0.2.3
+   Compiling darling_core v0.14.4
+   Compiling rustls-native-certs v0.8.5
+   Compiling tower v0.5.3
+   Compiling bit-set v0.11.1
+   Compiling hyper-util v0.1.22
+   Compiling fontconfig-parser v0.5.9
+   Compiling tokio-rustls v0.26.6
+   Compiling symphonia-common v0.6.1
+   Compiling pbjson v0.9.0
+   Compiling zbus_macros v5.19.0
+   Compiling zbus_xml v5.2.1
+   Compiling async-broadcast v0.7.2
+   Compiling spin v0.9.9
+   Compiling zbus_utils v6.2.0
+   Compiling profiling-procmacros v1.0.18
+   Compiling async-recursion v1.2.0
+   Compiling link-cplusplus v1.0.12
+   Compiling spirv v0.4.0+sdk-1.4.341.0
+   Compiling bindgen v0.65.1
+   Compiling khronos-egl v6.0.0
+   Compiling float-cmp v0.9.0
+   Compiling home v0.5.12
+   Compiling cpufeatures v0.3.2
+   Compiling crunchy v0.2.4
+   Compiling tinyvec v1.13.3
+   Compiling which v4.4.2
+   Compiling strict-num v0.1.1
+   Compiling zbus v5.19.0
+   Compiling profiling v1.0.18
+   Compiling zbus-lockstep v0.5.2
+   Compiling hyper-rustls v0.27.11
+   Compiling tower-http v0.6.11
+   Compiling darling_macro v0.14.4
+   Compiling wgpu-types v31.0.1
+   Compiling cexpr v0.6.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling read-fonts v0.41.0
+   Compiling http-body-util v0.1.5
+   Compiling glib-sys v0.21.5
+   Compiling tokio-util v0.7.20
+   Compiling polycool v0.4.0
+   Compiling wgpu-hal v31.0.1
+   Compiling enumn v0.1.14
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling tiny-keccak v2.0.2
+   Compiling cxxbridge-flags v1.0.206
+   Compiling peeking_take_while v0.1.2
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling ref-cast v1.0.27
+   Compiling bitflags v1.3.2
+   Compiling byteorder v1.5.1
+   Compiling termcolor v1.4.1
+   Compiling shlex v1.3.0
+   Compiling presser v0.3.1
+   Compiling typed-path v0.13.0
+   Compiling lazycell v1.3.0
+   Compiling zip v9.10.0
+   Compiling gpu-allocator v0.28.0
+   Compiling phf_shared v0.13.1
+   Compiling reqwest v0.12.28
+   Compiling cxx v1.0.206
+   Compiling accesskit v0.24.1
+   Compiling kurbo v0.13.2
+   Compiling wgpu-naga-bridge v31.0.1
+   Compiling digest v0.10.7
+   Compiling darling v0.14.4
+   Compiling livekit-protocol v0.12.0
+   Compiling zbus-lockstep-macros v0.5.2
+   Compiling tiny-skia-path v0.12.0
+   Compiling wayland-protocols v0.32.13
+   Compiling pathfinder_simd v0.5.7
+   Compiling gobject-sys v0.21.5
+   Compiling block-padding v0.4.2
+   Compiling wgpu-sync v31.0.1
+   Compiling font-types v0.11.3
+   Compiling ordered-float v5.5.1
+   Compiling euclid v0.22.14
+   Compiling ref-cast-impl v1.0.27
+   Compiling freetype-sys v0.20.1
+   Compiling serde_derive_internals v0.30.0
+   Compiling yeslogic-fontconfig-sys v6.0.2
+   Compiling zocket v0.2.1
+   Compiling fs2 v0.4.3
+   Compiling heapless v0.9.4
+   Compiling rustc-hash v2.1.5
+   Compiling as-raw-xcb-connection v1.0.1
+   Compiling gimli v0.34.1
+   Compiling cpufeatures v0.2.17
+   Compiling thiserror v1.0.69
+   Compiling unicode-segmentation v1.14.0
+   Compiling icu_segmenter_data v2.4.0
+   Compiling glow v0.18.0
+   Compiling renderdoc-sys v1.1.0
+   Compiling xcursor v0.3.12
+   Compiling unicode-bidi v0.3.18
+   Compiling strength_reduce v0.2.4
+   Compiling unicode-script v0.5.9
+   Compiling transpose v0.2.3
+   Compiling addr2line v0.27.1
+   Compiling convert_case v0.10.0
+   Compiling sha1 v0.10.7
+   Compiling webrtc-sys-build v0.3.22
+   Compiling zruntime v0.2.5
+   Compiling schemars_derive v1.2.3
+   Compiling read-fonts v0.37.0
+   Compiling inout v0.2.6
+   Compiling atspi-common v0.13.0
+   Compiling from_variants_impl v1.0.2
+   Compiling svgtypes v0.16.2
+   Compiling v4l2-sys-mit v0.3.0
+   Compiling phf_generator v0.13.1
+   Compiling cxx-build v1.0.206
+   Compiling skrifa v0.44.0
+   Compiling harfrust v0.12.0
+   Compiling hash32 v0.3.1
+   Compiling tokio-stream v0.1.19
+   Compiling fontdb v0.24.0
+   Compiling zbus_macros v6.7.0
+   Compiling ttf-parser v0.25.1
+   Compiling futures v0.3.34
+   Compiling embed-resource v3.0.12
+   Compiling read-fonts v0.47.0
+   Compiling gio-sys v0.21.5
+   Compiling primal-check v0.3.4
+   Compiling encoding_rs v0.8.44
+   Compiling nix v0.31.4
+   Compiling wgpu-core v31.0.1
+   Compiling gethostname v1.1.0
+   Compiling object v0.40.0
+   Compiling thiserror-impl v1.0.69
+   Compiling alsa-sys v0.4.0
+   Compiling simplecss v0.2.2
+   Compiling smol_str v0.3.7
+   Compiling option-ext v0.2.0
+   Compiling rustc-demangle v0.1.28
+   Compiling pico-args v0.5.0
+   Compiling compression-core v0.4.34
+   Compiling litrs v1.1.0
+   Compiling dyn-clone v1.0.20
+   Compiling data-encoding v2.11.1
+   Compiling snap v1.1.2
+   Compiling zstd-safe v7.4.2
+   Compiling imagesize v0.15.0
+   Compiling x11rb-protocol v0.13.2
+   Compiling unicode-vo v0.1.0
+   Compiling data-url v0.3.2
+   Compiling xmlwriter v0.1.0
+   Compiling usvg v0.49.0
+   Compiling skrifa v0.50.0
+   Compiling backtrace v0.3.77
+   Compiling x11rb v0.13.2
+   Compiling tungstenite v0.29.0
+   Compiling document-features v0.2.12
+   Compiling schemars v1.2.3
+   Compiling compression-codecs v0.4.49
+   Compiling dirs-sys v0.5.0
+   Compiling rustfft v6.4.1
+   Compiling gpui v0.3.0
+   Compiling zbus v6.7.0
+   Compiling webrtc-sys v0.4.1
+   Compiling phf_macros v0.13.1
+   Compiling icu_locale_fallback v2.4.0
+   Compiling from_variants v1.0.2
+   Compiling livekit-common v0.2.3
+   Compiling const-random-macro v0.1.18
+   Compiling cipher v0.5.2
+   Compiling wgpu-core-deps-linux-android-bsd v31.0.1
+   Compiling derive_more-impl v2.1.1
+   Compiling lyon_geom v1.0.20
+   Compiling sha2 v0.11.3
+   Compiling tiny-skia v0.12.0
+   Compiling flume v0.12.0
+   Compiling nokhwa-core v0.1.9
+   Compiling hmac v0.13.0
+   Compiling webpki-roots v0.26.11
+   Compiling num-iter v0.1.46
+   Compiling num-bigint v0.4.8
+   Compiling wgpu v31.0.1
+   Compiling ahash v0.8.17
+   Compiling strum_macros v0.28.0
+   Compiling cxxbridge-macro v1.0.206
+   Compiling rgb v0.8.53
+   Compiling gpui_derive_refineable v0.3.0
+   Compiling pin-project-internal v1.2.0
+   Compiling web-time v1.1.0
+   Compiling multiversion_no_op v1.0.0
+   Compiling jiff-core v0.1.8
+   Compiling zeno v0.3.3
+   Compiling simdutf8 v0.1.5
+   Compiling yazi v0.2.2
+   Compiling zed-xim-parser v0.3.0
+   Compiling core_detect v1.0.0
+   Compiling num-bigint-dig v0.9.1
+   Compiling svg_fmt v0.4.5
+   Compiling same-file v1.0.6
+   Compiling anymap3 v1.1.0
+   Compiling zed-font-kit v0.3.0
+   Compiling walkdir v2.5.1
+   Compiling generic_singleton v0.5.3
+   Compiling etagere v0.2.15
+   Compiling swash v0.2.11
+   Compiling jiff v0.2.46
+   Compiling pin-project v1.2.0
+   Compiling gpui_scheduler v0.3.0
+   Compiling strum v0.28.0
+   Compiling gpui_refineable v0.3.0
+   Compiling resvg v0.49.0
+   Compiling num-rational v0.4.2
+   Compiling tokio-tungstenite v0.29.0
+   Compiling phf v0.13.1
+   Compiling derive_more v2.1.1
+   Compiling lyon_path v1.0.19
+   Compiling icu_segmenter v2.4.0
+   Compiling pathfinder_geometry v0.5.1
+   Compiling const-random v0.1.20
+   Compiling realfft v3.5.1
+   Compiling gpui_sum_tree v0.3.0
+   Compiling gpui_shared_string v0.3.0
+   Compiling dirs v6.0.0
+   Compiling async-compression v0.4.54
+   Compiling gpui_http_client v0.3.0
+   Compiling fontdb v0.23.0
+   Compiling atspi-proxies v0.13.0
+   Compiling skrifa v0.40.0
+   Compiling harfrust v0.5.2
+   Compiling wayland-protocols-wlr v0.3.12
+   Compiling gpui_util v0.3.0
+   Compiling taffy v0.16.1
+   Compiling accesskit_consumer v0.38.0
+   Compiling zgvariant_derive v2.0.0
+   Compiling async-fs v2.3.0
+   Compiling bmrng v0.5.2
+   Compiling glib-macros v0.21.5
+   Compiling spin v0.10.1
+   Compiling gpui-macros v0.3.0
+   Compiling is-docker v0.2.0
+   Compiling serde_bytes v0.11.19
+   Compiling num_cpus v1.17.0
+   Compiling paste v1.0.15
+   Compiling nokhwa-bindings-macos v0.2.4
+   Compiling self_cell v1.3.0
+   Compiling waker-fn v1.2.0
+   Compiling float-ord v0.3.2
+   Compiling seahash v4.1.0
+   Compiling inventory v0.3.27
+   Compiling unicode-linebreak v0.1.5
+   Compiling linebender_resource_handle v0.1.1
+   Compiling rangemap v1.9.0
+   Compiling cpal v0.18.2
+   Compiling xkeysym v0.2.1
+   Compiling sys-locale v0.3.2
+   Compiling array-init v2.1.0
+   Compiling base64 v0.21.7
+   Compiling cpubits v0.1.1
+   Compiling extended v0.1.0
+   Compiling pollster v0.4.0
+   Compiling livekit-net v0.2.1
+   Compiling symphonia-format-riff v0.6.1
+   Compiling aes v0.9.4
+   Compiling v4l v0.14.0
+   Compiling easyfft v0.4.2
+   Compiling cosmic-text v0.19.0
+   Compiling glib v0.21.5
+   Compiling zgvariant v2.0.0
+   Compiling is-wsl v0.4.0
+   Compiling livekit-data-stream v0.3.3
+   Compiling accesskit_atspi_common v0.19.1
+   Compiling atspi v0.29.0
+   Compiling nucleo v1.0.2 (/home/runner/work/saga-force/saga-force/crates/nucleo)
+   Compiling alsa v0.11.0
+   Compiling os_info v3.15.0
+   Compiling zstd v0.13.6
+   Compiling num v0.4.3
+   Compiling zed-xim-ctext v0.3.0
+   Compiling ashpd v0.14.3
+   Compiling pbkdf2 v0.13.0
+   Compiling hkdf v0.13.0
+   Compiling cbc v0.2.1
+   Compiling symphonia-codec-vorbis v0.6.1
+   Compiling symphonia-format-mkv v0.6.1
+   Compiling symphonia-format-ogg v0.6.1
+   Compiling symphonia-bundle-flac v0.6.1
+   Compiling symphonia-codec-aac v0.6.1
+   Compiling symphonia-format-isomp4 v0.6.1
+   Compiling md-5 v0.11.0
+   Compiling async-net v2.0.0
+   Compiling symphonia-bundle-mp3 v0.6.1
+   Compiling symphonia-codec-pcm v0.6.1
+   Compiling ureq-proto v0.7.2
+   Compiling calloop v0.14.5
+   Compiling nanorand v0.7.0
+   Compiling device-info v0.1.1
+   Compiling livekit-region v0.1.2
+   Compiling nom v8.0.0
+   Compiling utf8-zero v0.8.1
+   Compiling dasp_sample v0.11.0
+   Compiling livekit v0.14.0
+   Compiling rtrb v0.3.6
+   Compiling hashbrown v0.14.5
+   Compiling zed-xim v0.3.0
+   Compiling livekit-rpc v0.4.3
+   Compiling tree_magic_mini v3.2.2
+   Compiling ureq v3.6.0
+   Compiling livekit-signaling v0.4.2
+   Compiling flume v0.11.1
+   Compiling calloop-wayland-source v0.4.2
+   Compiling symphonia v0.6.1
+   Compiling smol v2.0.2
+   Compiling oo7 v0.7.3
+   Compiling instalador v1.0.2 (/home/runner/work/saga-force/saga-force/crates/instalador)
+   Compiling gpui_renderer_wgpu v0.3.0
+   Compiling accesskit_unix v0.22.1
+   Compiling open v5.4.5
+   Compiling nnnoiseless v0.5.2
+   Compiling nokhwa-bindings-linux v0.1.4
+   Compiling xkbcommon v0.8.0
+   Compiling notify-rust v4.19.0
+   Compiling nokhwa-bindings-windows v0.4.6
+   Compiling livekit-datatrack v0.4.0
+   Compiling filedescriptor v0.8.3
+   Compiling wayland-cursor v0.31.14
+   Compiling wayland-protocols-plasma v0.3.12
+   Compiling ashpd v0.13.13
+   Compiling unsafe-libopus v0.2.0
+   Compiling os_pipe v1.2.4
+   Compiling call v1.0.2 (/home/runner/work/saga-force/saga-force/crates/call)
+   Compiling wl-clipboard-rs v0.9.5
+   Compiling som v1.0.2 (/home/runner/work/saga-force/saga-force/crates/som)
+   Compiling gpui_platform_linux v0.3.0
+   Compiling nokhwa v0.10.11
+   Compiling crossbeam-channel v0.5.17
+   Compiling keyboard-types v0.8.3
+   Compiling saga-force v1.0.2 (/home/runner/work/saga-force/saga-force/crates/app)
+   Compiling global-hotkey v0.11.0
+   Compiling musica v1.0.2 (/home/runner/work/saga-force/saga-force/crates/musica)
+   Compiling arboard v3.7.0
+   Compiling servidor v1.0.2 (/home/runner/work/saga-force/saga-force/crates/servidor)
+   Compiling gpui_platform v0.3.0
+   Compiling qrcodegen v1.8.0
+   Compiling libwebrtc v0.5.1
+    Finished `release` profile [optimized] target(s) in 10m 57s
+appimagetool, continuous build (git version 11d54c9), build 370 built on 2026-11-06 00:47:16 UTC
+Using architecture x86_64
+/tmp/tmp.sKgSdpEnba should be packaged as /home/runner/work/saga-force/saga-force/pacote/1.0.2/SAGA-FORCE-1.0.2.AppImage
+Creating .DirIcon symlink based on information from desktop file
+Generating squashfs...
+Downloading runtime file from https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+Downloaded runtime binary of size 944632
+Parallel mksquashfs: Using 4 processors
+Creating 4.0 filesystem on /home/runner/work/saga-force/saga-force/pacote/1.0.2/SAGA-FORCE-1.0.2.AppImage, block size 131072.
+[=========-                                                      ] 100/637  15%[===============================================================|] 637/637 100%
+
+Exportable Squashfs 4.0 filesystem, zstd compressed, data block size 131072
+	compressed data, compressed metadata, compressed fragments,
+	compressed xattrs, compressed ids
+	duplicates are removed
+Filesystem size 29235.83 Kbytes (28.55 Mbytes)
+	36.09% of uncompressed filesystem size (81008.61 Kbytes)
+Inode table size 1831 bytes (1.79 Kbytes)
+	62.41% of uncompressed inode table size (2934 bytes)
+Directory table size 180 bytes (0.18 Kbytes)
+	70.31% of uncompressed directory table size (256 bytes)
+Number of duplicate files found 0
+Number of inodes 12
+Number of files 6
+Number of fragments 3
+Number of symbolic links 2
+Number of device nodes 0
+Number of fifo nodes 0
+Number of socket nodes 0
+Number of directories 4
+Number of hard-links 0
+Number of ids (unique uids + gids) 1
+Number of uids 1
+	root (0)
+Number of gids 1
+	root (0)
+Embedding ELF...
+Marking the AppImage as executable...
+Embedding MD5 digest
+Success
+
+Please consider submitting your AppImage to appimage.github.io, the crowd-sourced
+central directory of available AppImages, by opening a pull request
+at https://github.com/AppImage/appimage.github.io
+/home/runner/work/saga-force/saga-force/pacote/1.0.2/SAGA-FORCE-1.0.2.AppImage: 29 MB
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+19
+   Compiling serde_core v1.0.230
+   Compiling num-traits v0.2.19
+   Compiling smallvec v1.16.6
+   Compiling bitflags v2.13.2
+   Compiling bytemuck v1.25.2
+   Compiling futures-util v0.3.34
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling zeroize v1.9.2
+   Compiling rustls-pki-types v1.16.0
+   Compiling serde_spanned v1.1.3
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling aws-lc-rs v1.20.0
+   Compiling system-deps v7.0.8
+   Compiling crc32fast v1.5.6
+   Compiling rustls-webpki v0.103.17
+   Compiling serde v1.0.230
+   Compiling zerocopy v0.8.66
+   Compiling simd-adler32 v0.3.10
+   Compiling rustls v0.23.49
+   Compiling miniz_oxide v0.9.1
+   Compiling num-complex v0.4.6
+   Compiling chrono v0.4.46
+   Compiling symphonia-core v0.6.1
+   Compiling parking_lot_core v0.9.12
+   Compiling icu_normalizer v2.4.0
+   Compiling serde_json v1.0.157
+   Compiling idna_adapter v1.2.2
+   Compiling parking_lot v0.12.5
+   Compiling flate2 v1.1.11
+   Compiling webpki-roots v1.0.12
+   Compiling symphonia-metadata v0.6.1
+   Compiling symphonia-common v0.6.1
+   Compiling idna v1.1.0
+   Compiling pbjson v0.9.0
+   Compiling futures-channel v0.3.34
+   Compiling pbjson-types v0.9.0
+   Compiling serde_urlencoded v0.7.1
+   Compiling url v2.5.9
+   Compiling tokio-util v0.7.20
+   Compiling glib-sys v0.21.5
+   Compiling ppv-lite86 v0.2.21
+   Compiling num-integer v0.1.47
+   Compiling moxcms v0.8.2
+   Compiling rand_chacha v0.9.0
+   Compiling reqwest v0.12.28
+   Compiling rand v0.9.5
+   Compiling livekit-protocol v0.12.0
+   Compiling tokio-rustls v0.26.6
+   Compiling gobject-sys v0.21.5
+   Compiling hyper v1.13.1
+   Compiling transpose v0.2.3
+   Compiling webrtc-sys-build v0.3.22
+   Compiling hyper-util v0.1.22
+   Compiling primal-check v0.3.4
+   Compiling tokio-stream v0.1.19
+   Compiling image v0.25.10
+   Compiling tower v0.5.3
+   Compiling gio-sys v0.21.5
+   Compiling toml_edit v0.25.22+spec-1.1.0
+   Compiling tungstenite v0.29.0
+   Compiling nokhwa-core v0.1.9
+   Compiling compression-codecs v0.4.49
+   Compiling proc-macro-crate v3.5.0
+   Compiling tower-http v0.6.11
+   Compiling hyper-rustls v0.27.11
+   Compiling rustfft v6.4.1
+   Compiling webrtc-sys v0.4.1
+   Compiling webpki-roots v0.26.11
+   Compiling getrandom v0.4.4
+   Compiling hybrid-array v0.4.16
+   Compiling generic_singleton v0.5.3
+   Compiling uuid v1.29.3
+   Compiling tokio-tungstenite v0.29.0
+   Compiling realfft v3.5.1
+   Compiling nix v0.31.4
+   Compiling glib-macros v0.21.5
+   Compiling async-compression v0.4.54
+   Compiling futures-executor v0.3.34
+   Compiling easyfft v0.4.2
+   Compiling livekit-net v0.2.1
+   Compiling glib v0.21.5
+   Compiling symphonia-format-riff v0.6.1
+   Compiling alsa v0.11.0
+   Compiling os_info v3.15.0
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.3
+   Compiling symphonia-codec-aac v0.6.1
+   Compiling symphonia-format-ogg v0.6.1
+   Compiling symphonia-format-isomp4 v0.6.1
+   Compiling livekit-common v0.2.3
+   Compiling livekit-data-stream v0.3.3
+   Compiling symphonia-codec-vorbis v0.6.1
+   Compiling symphonia-format-mkv v0.6.1
+   Compiling symphonia-bundle-flac v0.6.1
+   Compiling symphonia-codec-pcm v0.6.1
+   Compiling symphonia-bundle-mp3 v0.6.1
+   Compiling livekit-region v0.1.2
+   Compiling digest v0.11.3
+   Compiling unsafe-libopus v0.2.0
+   Compiling cpal v0.18.2
+   Compiling symphonia v0.6.1
+   Compiling livekit-signaling v0.4.2
+   Compiling livekit-rpc v0.4.3
+   Compiling livekit-datatrack v0.4.0
+   Compiling nucleo v1.0.2 (/home/runner/work/saga-force/saga-force/crates/nucleo)
+   Compiling nokhwa-bindings-linux v0.1.4
+   Compiling nnnoiseless v0.5.2
+   Compiling nokhwa-bindings-macos v0.2.4
+   Compiling nokhwa-bindings-windows v0.4.6
+   Compiling ureq-proto v0.7.2
+   Compiling ureq v3.6.0
+   Compiling nokhwa v0.10.11
+   Compiling som v1.0.2 (/home/runner/work/saga-force/saga-force/crates/som)
+   Compiling sha2 v0.11.3
+   Compiling servidor v1.0.2 (/home/runner/work/saga-force/saga-force/crates/servidor)
+   Compiling libwebrtc v0.5.1
+   Compiling livekit v0.14.0
+   Compiling call v1.0.2 (/home/runner/work/saga-force/saga-force/crates/call)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 04s
+     Running unittests src/lib.rs (target/debug/build/call/61656b8cf320f8da/out/call-61656b8cf320f8da)
+
+running 1 test
+o nosso 0.0, os deles 9830.4 e 9830.4; 0 amostras mudas
+test som_do_pc::linux::testes::o_que_o_force_toca_fica_de_fora ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 4.19s
+
+     Running tests/call_inteira.rs (target/debug/build/call/e5daddd4d3479999/out/call_inteira-e5daddd4d3479999)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/diario.rs (target/debug/build/call/5c84ca2966cd0da7/out/diario-5c84ca2966cd0da7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/sem_servidor.rs (target/debug/build/call/5908f13547cfbfab/out/sem_servidor-5908f13547cfbfab)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+/dev/root       146G   54G   93G  37% /
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+### as telas
+   Compiling yeslogic-fontconfig-sys v6.0.2
+   Compiling zed-font-kit v0.3.0
+   Compiling gpui_renderer_wgpu v0.3.0
+   Compiling gpui_platform_linux v0.3.0
+   Compiling gpui_platform v0.3.0
+   Compiling saga-force v1.0.2 (/home/runner/work/saga-force/saga-force/crates/app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 17.55s
+/home/runner/work/_temp/fotos/casa.png: 7251 pontos claros
+/home/runner/work/_temp/fotos/conversa.png: 4836 pontos claros
+### a troca de versão
+127.0.0.1 - - [21/Dec/2026 15:45:58] "GET /atualizacao?sistema=linux HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 15:45:59] "GET /atualizacao/SAGA-FORCE-99.0.0.AppImage HTTP/1.1" 200 -
+abriu a nova, com: 
+21/12/2026 15:45 [abriu] 1.0.2
+21/12/2026 15:45 [gpui_platform_linux::linux::x11::client] Found no xinput mouse pointers.
+21/12/2026 15:45 [wgpu_hal::vulkan::instance] GENERAL [Loader Message (0x0)] 	terminator_CreateInstance: Failed to CreateInstance in ICD 0.  Skipping ICD.
+21/12/2026 15:45 [wgpu_hal::vulkan::instance] 	objects: (type: INSTANCE, hndl: 0x5575a1a276f0, name: ?)
+21/12/2026 15:45 [gpui_renderer_wgpu::wgpu_context] Found 1 GPU adapter(s):
+21/12/2026 15:45 [gpui_renderer_wgpu::wgpu_context]   - llvmpipe (LLVM 15.0.7, 256 bits) (vendor=0x10005, device=0x0000, backend=Vulkan, type=Cpu)
+21/12/2026 15:45 [gpui_renderer_wgpu::wgpu_context] Testing adapter: llvmpipe (LLVM 15.0.7, 256 bits) (Vulkan)...
+21/12/2026 15:45 [gpui_renderer_wgpu::wgpu_context] Selected GPU (passed configuration test): llvmpipe (LLVM 15.0.7, 256 bits) (Vulkan)
+21/12/2026 15:45 [gpui_renderer_wgpu::wgpu_context] Selected GPU adapter: "llvmpipe (LLVM 15.0.7, 256 bits)" (Vulkan)
+### o AppImage neste Ubuntu
+  Map State: IsViewable
+21/12/2026 15:46 [abriu] 1.0.2
+21/12/2026 15:46 [gpui_platform_linux::linux::x11::client] Found no xinput mouse pointers.
+21/12/2026 15:46 [gpui_renderer_wgpu::wgpu_context] Found 1 GPU adapter(s):
+21/12/2026 15:46 [gpui_renderer_wgpu::wgpu_context]   - llvmpipe (LLVM 15.0.7, 256 bits) (vendor=0x10005, device=0x0000, backend=Vulkan, type=Cpu)
+21/12/2026 15:46 [gpui_renderer_wgpu::wgpu_context] Testing adapter: llvmpipe (LLVM 15.0.7, 256 bits) (Vulkan)...
+21/12/2026 15:46 [gpui_renderer_wgpu::wgpu_context] Selected GPU (passed configuration test): llvmpipe (LLVM 15.0.7, 256 bits) (Vulkan)
+21/12/2026 15:46 [gpui_renderer_wgpu::wgpu_context] Selected GPU adapter: "llvmpipe (LLVM 15.0.7, 256 bits)" (Vulkan)
+### o AppImage num Ubuntu novo
+desenhou 5431 cores
+21/12/2026 15:46 [abriu] 1.0.2
+21/12/2026 15:46 [gpui_platform_linux::linux::x11::client] Found no xinput mouse pointers.
+21/12/2026 15:46 [gpui_renderer_wgpu::wgpu_context] Found 1 GPU adapter(s):
+21/12/2026 15:46 [gpui_renderer_wgpu::wgpu_context]   - llvmpipe (LLVM 20.1.2, 256 bits) (vendor=0x10005, device=0x0000, backend=Vulkan, type=Cpu)
+21/12/2026 15:46 [gpui_renderer_wgpu::wgpu_context] Testing adapter: llvmpipe (LLVM 20.1.2, 256 bits) (Vulkan)...
+21/12/2026 15:46 [gpui_renderer_wgpu::wgpu_context] Selected GPU (passed configuration test): llvmpipe (LLVM 20.1.2, 256 bits) (Vulkan)
+21/12/2026 15:46 [gpui_renderer_wgpu::wgpu_context] Selected GPU adapter: "llvmpipe (LLVM 20.1.2, 256 bits)" (Vulkan)
+21/12/2026 15:46 [versão nova] Não consegui falar com o servidor. Confira sua internet.
+### a captura da tela, no X11
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s
+     Running unittests src/lib.rs (target/debug/build/call/61656b8cf320f8da/out/call-61656b8cf320f8da)
+
+running 1 test
+1 tela(s) e 0 janela(s)
+720p a 30: 1280x720 a 30.2 quadros
+1080p a 30: 1920x1080 a 30.1 quadros
+720p a 60: 1280x720 a 60.2 quadros
+1080p a 60: 1920x1080 a 60.2 quadros
+test tela::testes::a_tela_chega_no_tamanho_e_no_passo_pedidos ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 16.24s
+
+### o copiado e quem saiu, no X11
+
+running 2 tests
+<ul><li>pão</li><li>café</li></ul>
+test computador::copiado::testes::a_lista_copiada_chega_com_os_marcadores ... ok
+3.006s e, dois segundos depois, 5.007s
+test computador::este::parado::testes::sem_ninguem_o_tempo_anda ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 44 filtered out; finished in 5.00s
+
+### o AppImage num Fedora
+xkbcommon: ERROR: /usr/share/X11/locale/en_US.UTF-8/Compose:1661:1: unrecognized keysym "dead_hamza" on left-hand side
+xkbcommon: ERROR: /usr/share/X11/locale/en_US.UTF-8/Compose:1662:1: unrecognized keysym "dead_hamza" on left-hand side
+xkbcommon: ERROR: /usr/share/X11/locale/en_US.UTF-8/Compose:1663:1: unrecognized keysym "dead_hamza" on left-hand side
+xkbcommon: ERROR: /usr/share/X11/locale/en_US.UTF-8/Compose:1664:1: unrecognized keysym "dead_hamza" on left-hand side
+xkbcommon: ERROR: /usr/share/X11/locale/en_US.UTF-8/Compose:1665:1: unrecognized keysym "dead_hamza" on left-hand side
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+desenhou 5436 cores
+21/12/2026 15:47 [abriu] 1.0.2
+21/12/2026 15:47 [gpui_platform_linux::linux::x11::client] Found no xinput mouse pointers.
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context] Found 2 GPU adapter(s):
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context]   - llvmpipe (LLVM 23.1.6, 256 bits) (vendor=0x10005, device=0x0000, backend=Vulkan, type=Cpu)
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context]   - llvmpipe (LLVM 23.1.6, 256 bits) (vendor=0x10005, device=0x0000, backend=Gl, type=Cpu)
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context] Testing adapter: llvmpipe (LLVM 23.1.6, 256 bits) (Vulkan)...
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context] Selected GPU (passed configuration test): llvmpipe (LLVM 23.1.6, 256 bits) (Vulkan)
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context] Selected GPU adapter: "llvmpipe (LLVM 23.1.6, 256 bits)" (Vulkan)
+21/12/2026 15:47 [versão nova] Não consegui falar com o servidor. Confira sua internet.
+### o Wayland, como no Bazzite
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.6' (uid=0 pid=39 comm="/usr/libexec/xdg-desktop-portal -v" label="docker-default (enforce)")
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.freedesktop.portal.Documents' requested by ':1.6' (uid=0 pid=39 comm="/usr/libexec/xdg-desktop-portal -v" label="docker-default (enforce)")
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Successfully activated service 'org.freedesktop.portal.Documents'
+fuse: device /dev/fuse not found. Kernel module not loaded?
+error: fuse init failed: Can't mount path /root/.cache/doc
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.6' (uid=0 pid=39 comm="/usr/libexec/xdg-desktop-portal -v" label="docker-default (enforce)")
+
+(xdg-desktop-portal-gtk:59): Gtk-WARNING **: 15:47:35.798: cannot open display: 
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.6' (uid=0 pid=39 comm="/usr/libexec/xdg-desktop-portal -v" label="docker-default (enforce)")
+
+(xdg-desktop-portal-gtk:65): Gtk-WARNING **: 15:47:35.823: cannot open display: 
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.6' (uid=0 pid=39 comm="/usr/libexec/xdg-desktop-portal -v" label="docker-default (enforce)")
+
+(xdg-desktop-portal-gtk:68): Gtk-WARNING **: 15:47:35.838: cannot open display: 
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.6' (uid=0 pid=39 comm="/usr/libexec/xdg-desktop-portal -v" label="docker-default (enforce)")
+
+(xdg-desktop-portal-gtk:71): Gtk-WARNING **: 15:47:35.852: cannot open display: 
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.6' (uid=0 pid=39 comm="/usr/libexec/xdg-desktop-portal -v" label="docker-default (enforce)")
+
+(xdg-desktop-portal-gtk:74): Gtk-WARNING **: 15:47:35.866: cannot open display: 
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.6' (uid=0 pid=39 comm="/usr/libexec/xdg-desktop-portal -v" label="docker-default (enforce)")
+
+(xdg-desktop-portal-gtk:77): Gtk-WARNING **: 15:47:35.880: cannot open display: 
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.6' (uid=0 pid=39 comm="/usr/libexec/xdg-desktop-portal -v" label="docker-default (enforce)")
+
+(xdg-desktop-portal-gtk:80): Gtk-WARNING **: 15:47:35.894: cannot open display: 
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.6' (uid=0 pid=39 comm="/usr/libexec/xdg-desktop-portal -v" label="docker-default (enforce)")
+
+(xdg-desktop-portal-gtk:83): Gtk-WARNING **: 15:47:35.908: cannot open display: 
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.6' (uid=0 pid=39 comm="/usr/libexec/xdg-desktop-portal -v" label="docker-default (enforce)")
+
+(xdg-desktop-portal-gtk:86): Gtk-WARNING **: 15:47:35.922: cannot open display: 
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+running 1 test
+1 tela(s) e 0 janela(s)
+720p a 30: 1280x720 a 30.0 quadros
+1080p a 30: 1920x1080 a 30.0 quadros
+720p a 60: 1280x720 a 60.0 quadros
+1080p a 60: 1920x1080 a 60.0 quadros
+test tela::testes::a_tela_chega_no_tamanho_e_no_passo_pedidos ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 16.50s
+
+
+running 2 tests
+<ul><li>pão</li><li>café</li></ul>
+test computador::copiado::testes::a_lista_copiada_chega_com_os_marcadores ... ok
+2.999825258s e, dois segundos depois, 4.9999337s
+test computador::este::parado::testes::sem_ninguem_o_tempo_anda ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 44 filtered out; finished in 5.00s
+
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Activating service name='org.a11y.Bus' requested by ':1.18' (uid=0 pid=158 comm="/tmp/appimage_extracted_2d0f651fe84eb86f1bc758e961" label="docker-default (enforce)")
+dbus-daemon[8]: [session uid=0 pid=8 pidfd=5] Successfully activated service 'org.a11y.Bus'
+desenhou 5594 cores
+21/12/2026 15:47 [abriu] 1.0.2
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context] Found 2 GPU adapter(s):
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context]   - llvmpipe (LLVM 23.1.6, 256 bits) (vendor=0x10005, device=0x0000, backend=Vulkan, type=Cpu)
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context]   - llvmpipe (LLVM 23.1.6, 256 bits) (vendor=0x10005, device=0x0000, backend=Gl, type=Cpu)
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context] Testing adapter: llvmpipe (LLVM 23.1.6, 256 bits) (Vulkan)...
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context] Selected GPU (passed configuration test): llvmpipe (LLVM 23.1.6, 256 bits) (Vulkan)
+21/12/2026 15:47 [gpui_renderer_wgpu::wgpu_context] Selected GPU adapter: "llvmpipe (LLVM 23.1.6, 256 bits)" (Vulkan)
+21/12/2026 15:48 [versão nova] Não consegui falar com o servidor. Confira sua internet.
+Tudo certo no Linux.
