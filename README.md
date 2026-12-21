@@ -1,11 +1,12 @@
 # SAGA FORCE
 
-O app novo da Saga, em Rust, sem navegador dentro. Ele vai substituir a Saga (Legacy) num dia só,
-com as contas e as mensagens levadas junto. Até lá, a Saga continua como está, no repositório dela.
+A Saga refeita em Rust, sem navegador dentro: salas de voz e de texto, conversas privadas, perfis e cargos,
+call com câmera, live, soundboard e bot de música. Entrou no lugar da Saga antiga em 19 de dezembro de 2026,
+com as mesmas contas e mensagens. Os jogos não vieram.
 
-Ele faz o que a Saga faz, menos os jogos: salas, chat, conversas privadas, perfis e cargos, call com
-câmera, live, soundboard e bot de música. O que falta provar está no `CLAUDE.md`, e a troca tem roteiro em
-`docs/dia-da-troca.md`.
+**Para baixar:** [Windows, Mac e Linux](https://github.com/AbnerTKP/saga/releases/latest). Aqui fica só o código.
+
+O que falta provar está no `CLAUDE.md`, e como foi a troca, em `docs/dia-da-troca.md`.
 
 ## Rodar
 

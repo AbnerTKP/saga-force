@@ -1,7 +1,7 @@
 # O que o computador do dono não faz: compilar para Linux e Mac, e ensaiar a troca do servidor com
-# contêineres de verdade. O repositório é privado, e cada minuto sai de uma cota mensal (o do Mac conta
-# por dez). Por isso a cada envio roda só o Linux. O Mac roda no ramo `mac` e nas versões, e o instalador
-# do Windows, só nas versões.
+# contêineres de verdade. A cada envio roda só o Linux. O Mac roda no ramo `mac` e nas versões, e o
+# instalador do Windows, só nas versões: é o que se fazia quando o repositório era privado e cada minuto
+# saía de uma cota.
 #
 # Cada trabalho deixa o registro no ramo `ci/<nome>`: ver `ferramentas/contar.sh`.
 name: sistemas

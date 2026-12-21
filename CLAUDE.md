@@ -201,8 +201,8 @@ de hoje fala com ele sem saber da troca.
   troca. Vindo da Saga ela não aparece: a Saga já mostra a dela, que o instalador fecha no fim.
 - **Um programa aberto não se apaga, mas muda de nome.** É assim que a versão nova entra com o app ainda
   na tela, e o velho sai na próxima.
-- **Quem entrega as versões é o servidor** (`/atualizacao`), porque este repositório é privado. O app
-  confere tamanho e soma. Não há assinatura além disso e do HTTPS, como na Saga.
+- **Quem entrega as versões é o servidor** (`/atualizacao`), e não o GitHub: nasceu assim com este repositório
+  privado, e ficou porque o app já fala com ele. O app confere tamanho e soma. Não há assinatura além disso e do HTTPS, como na Saga.
 - **Uma versão que não pega é tentada uma vez só.** O número dela fica escrito antes de chamar o
   instalador; se o app voltar o mesmo, ele entra e só avisa. Sem isso, um instalador com defeito abriria e
   fecharia o app de todo mundo para sempre.
@@ -240,7 +240,9 @@ de hoje fala com ele sem saber da troca.
 ## Como trabalhamos
 
 - Commits em Conventional Commits, em pt-BR, pequenos. Sem rodapé de atribuição.
-- O repositório é privado. Nada de `.env`, chave ou dado de gente de verdade.
+- **O repositório é público desde 21/12/2026** (quem abriu foi o dono): com ele privado, o GitHub parou de compilar
+  quando a cota do mês acabou, e Mac, Linux e servidor só se fazem lá. Nada de `.env`, chave, relato ou dado de
+  gente de verdade, nem em teste, nem no registro que o CI deixa nos ramos `ci/*`.
 - Tela nova começa pelo desenho, com opções para o dono escolher, antes do código.
 - **Não abrir janela no computador do dono.** A foto escondida (ver o `README.md`) mostra a tela.
 - Teste usa `Aparelhos::DeMentira`: nem microfone nem alto-falante do dono entram em teste. E teste
