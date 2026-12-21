@@ -243,6 +243,8 @@ de hoje fala com ele sem saber da troca.
 - **O repositório é público desde 21/12/2026** (quem abriu foi o dono): com ele privado, o GitHub parou de compilar
   quando a cota do mês acabou, e Mac, Linux e servidor só se fazem lá. Nada de `.env`, chave, relato ou dado de
   gente de verdade, nem em teste, nem no registro que o CI deixa nos ramos `ci/*`.
+- **Sem Mac livre, o GitHub cancela o trabalho em quinze minutos, sem rodar nada**, e o registro em `ci/mac`
+  continua o da vez anterior. Confira a data dele, e peça de novo com `gh run rerun <n> --failed`.
 - Tela nova começa pelo desenho, com opções para o dono escolher, antes do código.
 - **Não abrir janela no computador do dono.** A foto escondida (ver o `README.md`) mostra a tela.
 - Teste usa `Aparelhos::DeMentira`: nem microfone nem alto-falante do dono entram em teste. E teste
