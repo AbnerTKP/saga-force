@@ -1,0 +1,465 @@
+servidor: success, no commit cc8c7c32177dc424a8890bb0389df34e97ce4660
+info: syncing channel updates for 1.100.1-x86_64-unknown-linux-gnu
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: downloading 5 components
+warn: the missing active toolchain `1.100.1-x86_64-unknown-linux-gnu` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+    Checking central v1.0.2 (/home/runner/work/saga-force/saga-force/crates/central)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.79s
+   Compiling central v1.0.2 (/home/runner/work/saga-force/saga-force/crates/central)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.85s
+     Running unittests src/lib.rs (target/debug/build/central/47eb26fc928368ec/out/central-47eb26fc928368ec)
+
+running 66 tests
+test ajustes::testes::os_padroes_sao_os_da_saga ... ok
+test ajustes::testes::o_que_vem_do_ambiente_manda ... ok
+test ajustes::testes::sem_as_chaves_do_livekit_nao_sobe ... ok
+test arquivos::testes::nome_que_nao_e_nosso_nao_abre_nada ... ok
+test arquivos::testes::o_nome_do_anexo_nao_vira_caminho ... ok
+test arquivos::testes::o_icone_tem_de_ser_pequeno ... ok
+test codigos::testes::limpar_aceita_o_codigo_como_a_pessoa_cola ... ok
+test arquivos::testes::o_tipo_sai_dos_bytes ... ok
+test arquivos::testes::o_mesmo_conteudo_ocupa_um_lugar_so ... ok
+test conversas::testes::a_previa_diz_o_que_foi_e_de_quem ... ok
+test codigos::testes::o_codigo_so_usa_o_que_da_para_ditar ... ok
+test digitando::testes::a_ordem_e_a_do_portugues ... ok
+test digitando::testes::o_aviso_vence_sozinho_e_some_ao_parar ... ok
+test digitando::testes::quem_pergunta_nao_se_ve_e_conversa_nao_se_mistura_com_sala ... ok
+test email::testes::a_carta_diz_o_codigo_de_um_jeito_que_da_para_copiar ... ok
+test arquivos::testes::o_anexo_chega_em_pedacos_e_o_que_falha_nao_deixa_resto ... ok
+test email::testes::so_liga_com_as_duas_metades ... ok
+test email::testes::trinta_por_hora ... ok
+test enquadramento::testes::o_que_vem_torto_fica_dentro_dos_limites ... ok
+test enquadramento::testes::mexer_num_papel_nao_mexe_no_outro ... ok
+test giphy::testes::so_o_que_e_do_giphy ... ok
+test http::testes::corpo_vazio_vale_um_objeto_vazio_e_so_objeto_serve ... ok
+test giphy::testes::do_gif_vai_so_o_que_a_tela_usa ... ok
+test giphy::testes::quantos_por_vez ... ok
+test http::testes::meio_emoji_nao_derruba_o_pedido ... ok
+test js::testes::tamanho_e_corte_contam_utf16 ... ok
+test js::testes::texto_como_no_javascript ... ok
+test livekit::testes::a_assinatura_e_a_do_jwt ... ok
+test livekit::testes::o_endereco_cifrado_e_de_quem_chegou_cifrado ... ok
+test mensagens::testes::marcadores_tortos_ficam_de_fora ... ok
+test livekit::testes::quem_pergunta_junto_leva_a_mesma_resposta ... ok
+test mensagens::testes::o_marcador_zero_pede_as_ultimas ... ok
+test musica::testes::a_call_vazia_perde_a_fila_e_o_anfitriao_que_sai_perde_o_posto ... ok
+test http::testes::o_fundo_demais_vira_nada_e_o_resto_fica ... ok
+test js::testes::numero_como_no_javascript ... ok
+test musica::testes::a_musica_que_passou_da_hora_anda_sozinha ... ok
+test musica::testes::a_fila_anda_pula_e_acaba ... ok
+test musica::testes::a_playlist_entra_aos_poucos_e_sai_inteira ... ok
+test musica::testes::a_playlist_cortada_soma_so_o_que_entrou ... ok
+test musica::testes::so_entra_musica_que_faz_sentido ... ok
+test notas::testes::a_data_e_a_de_sao_paulo ... ok
+test musica::testes::cem_e_o_teto ... ok
+test participantes::testes::as_duas_formas_do_livekit_dizem_a_mesma_coisa ... ok
+test participantes::testes::sem_microfone_e_sem_nome ... ok
+test participantes::testes::so_conta_sala_da_saga ... ok
+test permissoes::testes::mexer_num_cargo ... ok
+test permissoes::testes::apagar_mensagem ... ok
+test permissoes::testes::ninguem_da_um_cargo_do_proprio_nivel_mas_o_dono_escolhe_o_seu ... ok
+test permissoes::testes::o_soundboard_e_do_cargo_mais_alto ... ok
+test permissoes::testes::quem_criou_o_servidor_pode_tudo_e_sem_cargo_nao_se_pode_nada ... ok
+test permissoes::testes::so_se_age_sobre_quem_esta_abaixo ... ok
+test permissoes::testes::so_sobra_permissao_que_existe_e_uma_vez ... ok
+test pix::testes::cnpj_com_numeros_e_com_letras ... ok
+test pix::testes::desligado_diz_por_que_e_nunca_diz_a_chave ... ok
+test pix::testes::o_codigo_fecha_com_o_proprio_crc ... ok
+test pix::testes::o_crc_e_o_do_manual_do_banco_central ... ok
+test presenca::testes::a_atividade_chega_limpa ... ok
+test presenca::testes::a_atividade_some_com_quem_some ... ok
+test presenca::testes::o_silencio_vira_offline_e_o_status_guardado_volta ... ok
+test versoes::testes::o_navegador_recebe_o_do_sistema_dele ... ok
+test versoes::testes::sem_lista_nada_saiu_e_lista_torta_e_erro ... ok
+test versoes::testes::so_entrega_o_que_esta_na_lista ... ok
+test versoes::testes::vale_a_ultima_de_cada_sistema ... ok
+test notas::testes::publicar_de_novo_nao_repete ... ok
+test notas::testes::a_sala_de_mesmo_nome_vira_a_das_notas ... ok
+test versoes::testes::publicar_soma_confere_e_esquece_os_velhos ... ok
+
+test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running unittests src/main.rs (target/debug/build/central/64f076e8895ed217/out/saga_central-64f076e8895ed217)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/arquitetura.rs (target/debug/build/central/3beab4a61b0d7c71/out/arquitetura-3beab4a61b0d7c71)
+
+running 5 tests
+test a_conferencia_ve_toda_forma_de_escrever ... ok
+test repositorio_nao_conhece_regra ... ok
+test a_regra_nao_sabe_de_http ... ok
+test cada_repositorio_escreve_so_na_sua_tabela ... ok
+test sql_so_mora_nos_repositorios ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/conferir.rs (target/debug/build/central/72a1b7986e4045d0/out/conferir-72a1b7986e4045d0)
+
+running 3 tests
+test sem_banco_nao_inventa_um ... ok
+test confere_com_o_servidor_de_antes_no_ar_e_nao_mexe_no_banco ... ok
+test acha_o_que_impede_a_troca ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.64s
+
+     Running tests/regras/main.rs (target/debug/build/central/7977d282955db329/out/regras-7977d282955db329)
+
+running 77 tests
+test amizade::a_lista_separa_amigos_recebidos_e_enviados ... ok
+test amizade::a_quem_nao_se_pode_pedir ... ok
+test amizade::a_mensagem_e_da_conta_e_a_lista_traz_a_previa ... ok
+test amizade::desfazer_a_amizade_fecha_o_campo_e_guarda_o_que_foi_dito ... ok
+test amizade::na_conversa_cada_um_apaga_so_o_que_disse ... ok
+test amizade::o_amigo_aparece_como_conta ... ok
+test amizade::o_pedido_aceito_vira_amizade_dos_dois_lados ... ok
+test amizade::pedidos_cruzados_viram_amizade_na_hora ... ok
+test banco::nenhuma_migracao_ja_publicada_mudou ... ok
+test banco::o_que_o_dono_ajustou_sobrevive_ao_reinicio ... ok
+test amizade::sem_amizade_nao_ha_conversa_e_para_os_outros_ela_nao_existe ... ok
+test banco::apagar_leva_junto_o_que_e_daquilo ... ok
+test banco::refazer_a_tabela_de_mensagens_nao_perde_o_que_foi_dito ... ok
+test banco::quem_e_de_antes_dos_cargos_ganha_o_que_o_nivel_antigo_alcanca ... ok
+test contas::a_conta_nasce_com_a_senha_embaralhada_e_se_acha_sem_ligar_para_maiuscula ... ok
+test contas::a_sessao_vale_e_o_banco_nao_guarda_o_cracha ... ok
+test contas::a_ultima_visita_e_anotada_uma_vez_por_minuto ... ok
+test contas::a_recusa_nao_conta_quem_existe_nem_quem_tem_codigo ... ok
+test contas::o_codigo_aceita_como_a_pessoa_digita_e_o_banco_so_tem_o_hash ... ok
+test contas::cinco_erros_matam_o_codigo_e_quem_anota_fica_sabendo_uma_vez ... ok
+test contas::o_hash_torto_nao_confere_com_nada ... ok
+test contas::o_codigo_troca_a_senha_uma_vez_e_derruba_as_sessoes_de_antes ... ok
+test contas::o_que_se_recusa_no_cadastro ... ok
+test contas::so_o_codigo_que_ainda_serve_conta_como_pendente ... ok
+test contas::o_codigo_vale_uma_hora_e_o_novo_mata_o_anterior ... ok
+test correio::o_cadastro_so_olha_o_email_com_o_envio_ligado ... ok
+test contas::trocar_a_senha_encerra_as_outras_sessoes_e_o_codigo_pendente ... ok
+test correio::cinco_erros_matam_o_codigo_do_email ... ok
+test correio::o_que_nao_tem_cara_de_email ... ok
+test banco::abrir_de_novo_nao_repete_migracao_nem_perde_nada ... ok
+test correio::o_endereco_e_limpo_e_so_vale_confirmado ... ok
+test membros::a_lista_vai_do_cargo_mais_alto_ao_mais_baixo ... ok
+test membros::com_dono_escolhido_so_aquele_apelido_manda_mesmo_chegando_depois ... ok
+test membros::entrar_de_novo_nao_duplica_nem_rebaixa ... ok
+test membros::expulsar_tira_daqui_e_deixa_voltar ... ok
+test membros::moderador_nao_bane_e_quem_criou_bane ... ok
+test membros::ninguem_se_promove_nem_encosta_em_quem_criou ... ok
+test membros::o_castigo_acaba_sozinho ... ok
+test correio::o_codigo_de_senha_sai_pelo_apelido_ou_pelo_email_confirmado ... ok
+test membros::o_identificador_e_so_do_dono_da_saga ... ok
+test correio::pedir_de_novo_ou_desistir_mata_o_codigo_anterior ... ok
+test membros::o_nome_exibido_vale_so_aqui_e_vazio_volta_ao_apelido ... ok
+test membros::o_primeiro_a_entrar_manda_e_os_seguintes_sao_membros ... ok
+test membros::o_promovido_passa_a_poder_moderar ... ok
+test correio::um_endereco_e_de_uma_conta_so ... ok
+test membros::quem_criou_manda_com_qualquer_cargo_ou_sem_nenhum ... ok
+test membros::toda_conta_nasce_berserk ... ok
+test mensagens::a_mensagem_volta_com_quem_escreveu_da_mais_velha_para_a_mais_nova ... ok
+test mensagens::a_primeira_leitura_traz_so_as_ultimas ... ok
+test mensagens::apagar_a_dos_outros_e_do_cargo_e_so_de_quem_esta_abaixo ... ok
+test mensagens::nao_lida_e_a_dos_outros_depois_do_marcador ... ok
+test mensagens::cada_um_tem_o_seu_teto_de_relatos_por_hora ... ok
+test mensagens::o_relato_guarda_so_o_que_se_espera ... ok
+test mensagens::so_de_imagem_ou_so_de_anexo_vale ... ok
+test mensagens::so_o_dono_da_saga_le_os_relatos_e_decide ... ok
+test mensagens::vazia_comprida_ou_em_sala_que_nao_existe ... ok
+test plataforma::a_lista_conta_gente_presenca_call_e_mensagens_de_cada_servidor ... ok
+test plataforma::mandar_num_servidor_nao_e_mandar_na_saga ... ok
+test plataforma::o_berserk_e_dado_na_conta_pelo_dono_da_saga ... ok
+test plataforma::por_dentro_aparecem_as_privadas_os_cargos_e_os_convites_que_abrem ... ok
+test plataforma::o_vinculo_banido_nao_e_fazer_parte ... ok
+test plataforma::so_o_dono_da_saga_ve_e_ninguem_ve_o_que_foi_escrito ... ok
+test salas::a_privada_aparece_para_os_cargos_dela_e_para_quem_criou ... ok
+test salas::a_ultima_sala_nao_se_apaga ... ok
+test salas::a_sala_nova_entra_no_fim_com_o_tipo_pedido ... ok
+test salas::apagar_a_categoria_devolve_as_salas_e_a_ordem_antiga_nao_as_tira_dela ... ok
+test salas::as_salas_soltas_vem_antes_e_as_outras_na_ordem_das_categorias ... ok
+test plataforma::o_codigo_aparece_uma_vez_e_a_lista_so_diz_ate_quando_vale ... ok
+test salas::o_nome_da_categoria_e_quem_pode_criar ... ok
+test salas::ordenar_cita_todas_as_salas_uma_vez ... ok
+test salas::o_nome_da_sala ... ok
+test plataforma::o_codigo_pede_a_senha_do_dono_e_nao_serve_para_conta_de_dono ... ok
+test salas::so_quem_gere_mexe_em_sala ... ok
+test servidores::da_para_sair_menos_de_quem_se_criou ... ok
+test servidores::o_cargo_apagado_devolve_a_gente_dele_ao_mais_baixo ... ok
+test servidores::o_convite_e_a_porta ... ok
+test servidores::sem_convidar_no_cargo_nao_sai_convite ... ok
+
+test result: ok. 77 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s
+
+     Running tests/saga_de_hoje.rs (target/debug/build/central/a173728740a481e5/out/saga_de_hoje-a173728740a481e5)
+
+running 3 tests
+test o_banco_novo_e_o_mesmo_que_o_do_node ... ignored, roda o código da Saga; ver o alto do arquivo
+test o_banco_povoado_pelo_node_abre_com_tudo_dentro ... ignored, roda o código da Saga; ver o alto do arquivo
+test o_que_se_escreve_aqui_o_node_le ... ignored, roda o código da Saga; ver o alto do arquivo
+
+test result: ok. 0 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests central
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling central v1.0.2 (/home/runner/work/saga-force/saga-force/crates/central)
+    Finished `release` profile [optimized] target(s) in 18.67s
+
+### a Saga de hoje no ar
+#1 [internal] load local bake definitions
+#1 reading from stdin 369B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 702B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 ...
+
+#4 [auth] library/node:pull token for registry-1.docker.io
+#4 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 0.7s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 620B done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 529.00kB 0.0s done
+#6 DONE 0.0s
+
+#7 [1/6] FROM docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+#7 resolve docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 0.0s done
+#7 sha256:25ad975b7712601868a3a575df797d4f90fd9a626aae8f4696e85363030992ae 0B / 56.41MB 0.1s
+#7 sha256:34f7e5454db8005f1bf9cb55b9ae2c677913e09b69ffe9ff96b079a45ccc01ec 0B / 1.26MB 0.1s
+#7 sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 6.41kB / 6.41kB done
+#7 sha256:b68355f52e69a1401b0dfa53f8655f4fe906cf92729e6a5a4b25966de109c975 1.72kB / 1.72kB done
+#7 sha256:c96c11305a41cdebda62f4480db5a0603f737cb7eca27bd4646fd4d6496784b8 6.71kB / 6.71kB done
+#7 sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1 0B / 3.87MB 0.1s
+#7 extracting sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1
+#7 sha256:25ad975b7712601868a3a575df797d4f90fd9a626aae8f4696e85363030992ae 32.51MB / 56.41MB 0.4s
+#7 sha256:34f7e5454db8005f1bf9cb55b9ae2c677913e09b69ffe9ff96b079a45ccc01ec 1.26MB / 1.26MB 0.3s done
+#7 sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1 3.87MB / 3.87MB 0.2s done
+#7 extracting sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1 0.1s done
+#7 sha256:b010ad9adf5f04721b3d939e2f79006fb3dd308516cd46b158ea4a160e6b619b 443B / 443B 0.3s done
+#7 sha256:25ad975b7712601868a3a575df797d4f90fd9a626aae8f4696e85363030992ae 56.41MB / 56.41MB 0.5s
+#7 sha256:25ad975b7712601868a3a575df797d4f90fd9a626aae8f4696e85363030992ae 56.41MB / 56.41MB 0.8s done
+#7 extracting sha256:25ad975b7712601868a3a575df797d4f90fd9a626aae8f4696e85363030992ae
+#7 extracting sha256:25ad975b7712601868a3a575df797d4f90fd9a626aae8f4696e85363030992ae 1.0s done
+#7 extracting sha256:34f7e5454db8005f1bf9cb55b9ae2c677913e09b69ffe9ff96b079a45ccc01ec
+#7 extracting sha256:34f7e5454db8005f1bf9cb55b9ae2c677913e09b69ffe9ff96b079a45ccc01ec 0.0s done
+#7 extracting sha256:b010ad9adf5f04721b3d939e2f79006fb3dd308516cd46b158ea4a160e6b619b done
+#7 DONE 3.6s
+
+#8 [2/6] WORKDIR /srv
+#8 DONE 0.0s
+
+#9 [3/6] COPY package.json ./
+#9 DONE 0.0s
+
+#10 [4/6] RUN npm install --omit=dev
+#10 1.833 
+#10 1.833 added 4 packages, and audited 5 packages in 2s
+#10 1.833 
+#10 1.833 1 package is looking for funding
+#10 1.833   run `npm fund` for details
+#10 1.834 
+#10 1.834 found 0 vulnerabilities
+#10 1.835 npm notice
+#10 1.835 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+#10 1.835 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#10 1.835 npm notice To update run: npm install -g npm@12.2.3
+#10 1.835 npm notice
+#10 DONE 2.0s
+
+#11 [5/6] COPY . ./
+#11 DONE 0.0s
+
+#12 [6/6] RUN rm -f *.test.mjs
+#12 DONE 0.1s
+
+#13 exporting to image
+#13 exporting layers
+#13 exporting layers 0.9s done
+#13 writing image sha256:0e277fb22349ccb48222f7fc45f39646fa6018f3eae6035a5cc11c60a65022cf done
+#13 naming to docker.io/library/server-token done
+#13 DONE 0.9s
+
+#14 resolving provenance for metadata file
+#14 DONE 0.0s
+ token  Built
+ Container server-token-1  Creating
+ Container server-token-1  Created
+ Container server-token-1  Starting
+ Container server-token-1  Started
+
+### gente, mensagens, conversa e arquivo
+
+### conferir não muda quem atende
+=== 1. O que vai ===
+  ✓ 9.2M de programa
+=== 2. Como está o servidor ===
+  memória livre: 14542 MB, swap: 3071 MB, disco livre: 85585 MB
+=== 3. Construindo a imagem ===
+  ✓ construída, com o servidor de sempre ainda no ar
+=== 4. Conferindo uma cópia do banco ===
+  amizades: 1
+  cargos: 4
+  categorias: 0
+  conversa_pessoas: 2
+  conversas: 1
+  convites: 1
+  emails_pendentes: 0
+  garagem_festas: 0
+  garagem_recordes: 0
+  membros: 4
+  mensagens: 151
+  migracoes: 61
+  recuperacoes: 0
+  relatos: 0
+  sala_cargos: 0
+  salas: 4
+  servidores: 2
+  sessoes: 3
+  sons: 0
+  urna_eleitores: 0
+  urna_votos: 0
+  usuarios: 3
+  arquivos: 1 citados no banco, 0 fora do disco
+  ✓ o banco serve
+Só conferi. Quem está no ar é o mesmo de antes.
+
+### um servidor quebrado não tira a Saga do ar
+PAROU: o banco não serve para este servidor
+PAROU: a Saga voltou ao ar, com os mesmos dados
+
+### a troca
+=== 1. O que vai ===
+  ✓ 9.2M de programa
+=== 2. Como está o servidor ===
+  memória livre: 14484 MB, swap: 3071 MB, disco livre: 85478 MB
+=== 3. Construindo a imagem ===
+  ✓ construída, com o servidor de sempre ainda no ar
+=== 4. Conferindo uma cópia do banco ===
+  amizades: 1
+  cargos: 4
+  categorias: 0
+  conversa_pessoas: 2
+  conversas: 1
+  convites: 1
+  emails_pendentes: 0
+  garagem_festas: 0
+  garagem_recordes: 0
+  membros: 4
+  mensagens: 151
+  migracoes: 61
+  recuperacoes: 0
+  relatos: 0
+  sala_cargos: 0
+  salas: 4
+  servidores: 2
+  sessoes: 3
+  sons: 0
+  urna_eleitores: 0
+  urna_votos: 0
+  usuarios: 3
+  arquivos: 1 citados no banco, 0 fora do disco
+  ✓ o banco serve
+=== 5. Trocando ===
+ Container server-token-1  Stopping
+ Container server-token-1  Stopped
+  ✓ banco e .env guardados em /home/runner/work/_temp/saga/server/guardado-20261221-152323
+ Container saga-force-token-1  Recreate
+ Container saga-force-token-1  Recreated
+ Container saga-force-token-1  Starting
+ Container saga-force-token-1  Started
+  ✓ o servidor do FORCE está atendendo
+  token-1  | Saga em http://0.0.0.0:3001 — 2 servidor(es), o de casa é "Saga" com 2 salas
+  token-1  | banco em /dados/cantinho.db — arquivos em /dados/arquivos (4)
+  token-1  | pix: desligado
+ninguém foi atendido por 0.3 s
+
+### a volta
+=== Voltando para o servidor da Saga ===
+ Container saga-force-token-1  Stopping
+ Container saga-force-token-1  Stopped
+ Container server-token-1  Starting
+ Container server-token-1  Started
+  ✓ a Saga está atendendo
+
+### a troca outra vez, e um servidor quebrado por cima do novo
+=== 1. O que vai ===
+  ✓ 9.2M de programa
+=== 2. Como está o servidor ===
+  memória livre: 14507 MB, swap: 3071 MB, disco livre: 85460 MB
+=== 3. Construindo a imagem ===
+  ✓ construída, com o servidor de sempre ainda no ar
+=== 4. Conferindo uma cópia do banco ===
+  amizades: 1
+  cargos: 4
+  categorias: 0
+  conversa_pessoas: 2
+  conversas: 1
+  convites: 1
+  emails_pendentes: 0
+  garagem_festas: 0
+  garagem_recordes: 0
+  membros: 4
+  mensagens: 152
+  migracoes: 61
+  recuperacoes: 0
+  relatos: 0
+  sala_cargos: 0
+  salas: 4
+  servidores: 2
+  sessoes: 5
+  sons: 0
+  urna_eleitores: 0
+  urna_votos: 0
+  usuarios: 3
+  arquivos: 1 citados no banco, 0 fora do disco
+  ✓ o banco serve
+=== 5. Trocando ===
+ Container server-token-1  Stopping
+ Container server-token-1  Stopped
+  ✓ banco e .env guardados em /home/runner/work/_temp/saga/server/guardado-20261221-152336
+ Container saga-force-token-1  Starting
+ Container saga-force-token-1  Started
+  ✓ o servidor do FORCE está atendendo
+  token-1  | Saga em http://0.0.0.0:3001 — 2 servidor(es), o de casa é "Saga" com 2 salas
+  token-1  | banco em /dados/cantinho.db — arquivos em /dados/arquivos (4)
+  token-1  | pix: desligado
+  token-1  | Saga em http://0.0.0.0:3001 — 2 servidor(es), o de casa é "Saga" com 2 salas
+  token-1  | banco em /dados/cantinho.db — arquivos em /dados/arquivos (4)
+  token-1  | pix: desligado
+=== 1. O que vai ===
+  ✓ 4.0K de programa
+=== 2. Como está o servidor ===
+  memória livre: 14518 MB, swap: 3071 MB, disco livre: 85468 MB
+=== 3. Construindo a imagem ===
+  ✓ construída, com o servidor de sempre ainda no ar
+=== 4. Conferindo uma cópia do banco ===
+  ✓ o banco serve
+Só conferi. Quem está no ar é o mesmo de antes.
+PAROU: o servidor de antes voltou ao ar
+
+### a primeira versão do app
+=== 1. O que vai ===
+  ✓ SAGA-FORCE-9.9.9.exe
+  ! sem .dmg: quem usa esse sistema fica na versão de antes
+  ✓ SAGA-FORCE-9.9.9.AppImage
+=== 2. Como está o servidor ===
+  memória livre: 14637 MB, swap: 3071 MB, disco livre: 85477 MB
+=== 3. Mandando ===
+  ✓ chegaram inteiros
+=== 4. Pondo na lista ===
+a 9.9.9 saiu para windows, linux
+  ✓ o servidor já oferece a 9.9.9
+
+O ensaio da troca passou inteiro.
