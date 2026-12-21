@@ -13,5 +13,9 @@ serde_json = "1"
 sha2 = "0.11"
 ureq = "3"
 
+# O `tar` do Linux não abre zip, e o do Windows e o do Mac abrem.
+[target.'cfg(target_os = "linux")'.dependencies]
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
 [lints]
 workspace = true

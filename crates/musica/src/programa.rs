@@ -220,8 +220,18 @@ fn confere(pacote: &[u8], somas: &str, nome: &str) -> bool {
     esperada.is_some_and(|e| e.eq_ignore_ascii_case(&soma))
 }
 
-/// O Windows 10 e o 11 trazem um `tar` que abre zip; o Mac e o Linux, também. O do Windows não entende um
-/// caminho com letra de outro alfabeto: ele roda dentro da pasta, e só ouve o nome da versão.
+/// O `tar` do Linux não abre zip, e nem todo Linux traz o `unzip`.
+#[cfg(target_os = "linux")]
+fn abrir_pacote(pasta: &Path, versao: &str) -> Result<(), Erro> {
+    let zip = fs::File::open(pasta.join(format!("{versao}.zip")))?;
+    zip::ZipArchive::new(zip)
+        .and_then(|mut zip| zip.extract(pasta.join(versao)))
+        .map_err(|erro| Erro::Outro(format!("abrir o pacote do yt-dlp: {erro}")))
+}
+
+/// O Windows 10 e o 11 trazem um `tar` que abre zip, e o Mac também. O do Windows não entende um caminho com
+/// letra de outro alfabeto: ele roda dentro da pasta, e só ouve o nome da versão.
+#[cfg(not(target_os = "linux"))]
 fn abrir_pacote(pasta: &Path, versao: &str) -> Result<(), Erro> {
     let tar = match std::env::var_os("SystemRoot") {
         Some(raiz) if cfg!(windows) => PathBuf::from(raiz).join("System32").join("tar.exe"),
@@ -552,9 +562,17 @@ mod testes {
     /// O nome da pessoa no Windows vira pasta, e ele tem espaço e acento.
     #[test]
     fn o_pacote_abre_numa_pasta_com_espaco_e_acento() {
-        const ZIP: &[u8] = b"PK\x03\x04\x14\0\0\0\0\0\0\0\0\0\x6b\xbc\xd2\x97\x02\0\0\0\x02\0\0\0\x0a\0\0\0\
-            yt-dlp.exeoiPK\x01\x02\x14\0\x14\0\0\0\0\0\0\0\0\0\x6b\xbc\xd2\x97\x02\0\0\0\x02\0\0\0\x0a\0\0\0\0\0\
-            \0\0\0\0\0\0\0\0\0\0\0\0yt-dlp.exePK\x05\x06\0\0\0\0\x01\0\x01\0\x38\0\0\0\x2a\0\0\0\0\0";
+        // Comprimido e com uma pasta dentro, como o de verdade.
+        const ZIP: &[u8] = b"\
+            PK\x03\x04\x14\0\0\0\x08\0\0\0\x95]k\xbc\xd2\x97\x04\0\0\0\x02\0\0\0\x0a\
+            \0\0\0yt-dlp.exe\xcb\xcf\x04\0\
+            PK\x03\x04\x14\0\0\0\x08\0\0\0\x95]\xd9i\xf0\x13\x06\0\0\0\x14\0\0\0\x12\
+            \0\0\0_internal/base.txt\xcb\xcf\xcc\xc7\x80\0\
+            PK\x01\x02\x14\0\x14\0\0\0\x08\0\0\0\x95]k\xbc\xd2\x97\x04\0\0\0\x02\0\0\0\x0a\
+            \0\0\0\0\0\0\0\0\0\0\0\x80\x01\0\0\0\0yt-dlp.exe\
+            PK\x01\x02\x14\0\x14\0\0\0\x08\0\0\0\x95]\xd9i\xf0\x13\x06\0\0\0\x14\0\0\0\x12\
+            \0\0\0\0\0\0\0\0\0\0\0\x80\x01,\0\0\0_internal/base.txt\
+            PK\x05\x06\0\0\0\0\x02\0\x02\0x\0\0\0b\0\0\0\0\0";
         let mut falhou = Vec::new();
         for nome in ["Ana Maria", "João", "Łukasz 日本"] {
             let raiz = format!("saga-musica-{nome}-{}", std::process::id());
@@ -563,8 +581,9 @@ mod testes {
             fs::write(raiz.join("2026.12.12.zip"), ZIP).unwrap();
             let abriu = abrir_pacote(&raiz, "2026.12.12");
             let dentro = fs::read(raiz.join("2026.12.12/yt-dlp.exe")).unwrap_or_default();
+            let na_pasta = fs::read(raiz.join("2026.12.12/_internal/base.txt")).unwrap_or_default();
             let _ = fs::remove_dir_all(&raiz);
-            if dentro != b"oi" {
+            if dentro != b"oi" || na_pasta != b"oi".repeat(10) {
                 falhou.push(format!("{nome}: {abriu:?}"));
             }
         }
